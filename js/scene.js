@@ -21,9 +21,9 @@ function renderer() {
 
 /* A mounted scene: camera orbit, fitting, tap against drag, drawing on demand. */
 class View {
-  constructor(host, { theta = 0, phi = .62, ratio = () => 1, label }) {
+  constructor(host, { theta = 0, phi = .62, ratio = () => 1, cap = .78, label }) {
     this.host = host; this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(26, 1, .1, 200);
-    this.home = { theta, phi }; this.theta = theta; this.phi = phi; this.ratio = ratio; this.tweens = new Set(); this.box = [-3, 3, -3, 3, 0, .5];
+    this.home = { theta, phi }; this.theta = theta; this.phi = phi; this.ratio = ratio; this.cap = cap; this.tweens = new Set(); this.box = [-3, 3, -3, 3, 0, .5];
     const r = this.gl = renderer(); this.canvas = r.domElement; host.appendChild(this.canvas);
     this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', label);
     this.scene.add(new T.HemisphereLight(0xffffff, 0xb9c4d8, 1.55));
@@ -47,9 +47,11 @@ class View {
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host);
     this.size();
   }
+  fit() { return !!this.host.closest('.fit'); }
   size() {
     const w = this.host.clientWidth; if (!w) return;
-    const h = Math.round(Math.min(w * this.ratio(w), Math.max(320, innerHeight * .78)));
+    // In a one-screen layout the page sets the height. Elsewhere it follows the width.
+    const h = this.fit() ? this.host.clientHeight : Math.round(Math.min(w * this.ratio(w), Math.max(230, innerHeight * this.cap))); if (!h) return;
     if (w === this.w && h === this.h) return this.draw();
     this.w = w; this.h = h; this.gl.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.resized && this.resized(w); this.draw();
   }
@@ -133,7 +135,7 @@ export function board(host, o) {
   V = new View(host, { phi: .4, label: 'K-map in 3D. Drag to turn it. Use the flat view for keyboard and screen readers.', ratio: w => ratio(w) });
 
   function ratio(w) { if (stacked) return wide(w) ? .85 : 1.15; const e = extent(w); return clamp(((e[3] - e[2]) * .87 + .15) / (e[1] - e[0]), .5, 1.7); }
-  function wide(w) { return (w || (V && V.w) || host.clientWidth) > 560; }
+  function wide(w) { if (host.closest('.fit') && host.clientHeight) return host.clientWidth / host.clientHeight > 1.1; return (w || (V && V.w) || host.clientWidth) > 560; }
   function slot(i, w) {
     const many = L.maps.length, X = L.cols.length + GAP, Z = L.rows.length + GAP;
     if (many === 1) return [0, 0, 0];
@@ -267,7 +269,7 @@ export function board(host, o) {
    t: 0 truth table, 1 flat map, 2 tube, 3 ring. */
 export function fold(host, opts) {
   const n = opts.n || 4, L = K.layout(n), R = L.rows.length, Q = L.cols.length, m = L.maps[0];
-  const V = new View(host, { phi: 1.32, ratio: w => w > 560 ? .62 : .95, label: 'Truth table rows fly to a flat map, which rolls into a tube and then a ring.' });
+  const V = new View(host, { phi: 1.32, cap: opts.cap || .5, ratio: w => w > 560 ? .62 : .95, label: 'Truth table rows fly to a flat map, which rolls into a tube and then a ring.' });
   V.home.phi = 1.32; let t = opts.t || 0, sel = new Set(opts.sel || []), play = null;
   const S = 256, cv = document.createElement('canvas'); cv.width = Q * S; cv.height = R * S; const cx = cv.getContext('2d');
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;

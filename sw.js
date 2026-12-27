@@ -1,5 +1,5 @@
 /* Keeps the app working offline. Change VERSION with every release. */
-const VERSION = 'kmap-studio-1.1.0';
+const VERSION = 'kmap-studio-1.2.0';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/core.js', 'js/draw.js', 'js/learn.js', 'js/app.js', 'js/scene.js', 'js/vendor/three.module.min.js', 'js/vendor/three.core.min.js',
   'fonts/sans-400.woff2', 'fonts/sans-500.woff2', 'fonts/sans-600.woff2', 'fonts/mono-400.woff2', 'fonts/mono-600.woff2', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

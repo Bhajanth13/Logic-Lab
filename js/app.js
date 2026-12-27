@@ -55,6 +55,7 @@
   function mountMap(host, opts) {
     let o = opts, b = null, dead = false, asked = 0;
     host.innerHTML = `<div class="mapbox"><div class="stage"></div><div class="mapbar"></div></div>`;
+    const frame = host.closest('[data-fig],[data-m],[data-pad],[data-f]'); if (frame) frame.classList.add('fit', 'tall');
     const stage = $('.stage', host), bar = $('.mapbar', host), full = () => Object.assign({ layout: layoutOpts() }, o);
     const flat = () => { const f = document.activeElement && stage.contains(document.activeElement) ? document.activeElement.dataset.pos : null; stage.innerHTML = D.flatMap(full()); if (f) { $$('[data-pos]', stage).forEach(c => { c.tabIndex = c.dataset.pos === f ? 0 : -1; }); const c = $(`[data-pos="${f}"]`, stage); c && c.focus(); } };
     const drop = () => { if (b) { b.destroy(); b = null; } };
@@ -63,7 +64,7 @@
       try { const m = await scene(); if (dead || me !== asked || !want3d()) return; live.forEach(q => q !== api && q.pause()); stage.innerHTML = ''; b = m.board(stage, full()); tools(); } catch (_) { sceneBad = true; drop(); flat(); tools(); }
     }
     function tools() {
-      bar.innerHTML = (hasGL() && !sceneBad ? seg('view', [['3d', '3D'], ['flat', 'Flat']], S.settings.view, 'Map view') : '<span></span>') + `<div class="row">${b && o.n > 4 ? `<button class="btn" type="button" data-m="stack">${b.stacked ? 'Lay flat' : 'Stack layers'}</button>` : ''}${b ? '<button class="btn" type="button" data-m="top">From above</button><button class="btn" type="button" data-m="reset">Reset view</button>' : ''}</div>`;
+      bar.innerHTML = (hasGL() && !sceneBad ? seg('view', [['3d', '3D'], ['flat', 'Flat']], S.settings.view, 'Map view') : '<span></span>') + `<div class="row">${b && o.n > 4 ? `<button class="btn" type="button" data-m="stack">${b.stacked ? 'Lay flat' : 'Stack layers'}</button>` : ''}${b ? '<button class="btn xtop" type="button" data-m="top">From above</button><button class="btn" type="button" data-m="reset">Reset view</button>' : ''}</div>`;
     }
     host.onclick = e => {
       const c = e.target.closest('[data-cell]'); if (c && o.tap) return o.tap(+c.dataset.cell);
@@ -92,15 +93,15 @@
     inp.oninput = () => { t = +inp.value; f && (f.stop(), f.set(t)); mark(); };
     host.onclick = e => { const b = e.target.closest('[data-t]'); if (b) { const v = +b.dataset.t, d = Math.abs(v - t); if (f) f.to(v, 1100 * d, q => { t = q; mark(); }); else { t = v; mark(); } } };
     const stage = $('.stage', host), none = () => { $('.foldbox', host).innerHTML = '<p>The folding map needs WebGL, which this browser does not offer. On paper: roll the map so its left and right edges touch, then bend the tube so its ends meet.</p>'; };
-    if (hasGL() && !sceneBad) scene().then(m => { if (dead) return; live.forEach(q => q !== api && q.pause()); f = m.fold(stage, { n: o.n, t }); if (o.play) f.to(last, 2600 * last, q => { t = q; mark(); }); }).catch(none); else none();
-    const api = { pause() { if (f) { f.destroy(); f = null; } }, redo() { if (!f && !dead) scene().then(m => { f = m.fold(stage, { n: o.n, t }); }).catch(none); }, destroy() { dead = true; if (f) f.destroy(); live.delete(api); } }; live.add(api); return api;
+    if (hasGL() && !sceneBad) scene().then(m => { if (dead) return; live.forEach(q => q !== api && q.pause()); f = m.fold(stage, { n: o.n, t, cap: o.cap }); if (o.play) f.to(last, 2600 * last, q => { t = q; mark(); }); }).catch(none); else none();
+    const api = { pause() { if (f) { f.destroy(); f = null; } }, redo() { if (!f && !dead) scene().then(m => { f = m.fold(stage, { n: o.n, t, cap: o.cap }); }).catch(none); }, destroy() { dead = true; if (f) f.destroy(); live.delete(api); } }; live.add(api); return api;
   }
   function foldDialog(n) { let f; const held = [...live]; openDialog('Why the edges touch', '<div id="fd"></div>', { wide: true, done: () => { f && f.destroy(); held.forEach(m => live.has(m) && m.redo()); } }); f = mountFold($('#fd'), { n: n || 4, t: 1 }); }
 
   /* ---------- Drawing groups by hand ---------- */
   function mountPad(host, o) {
     const n = o.n, names = o.names || K.LETTERS.slice(0, n); let groups = (o.groups || []).map(g => g.slice()), sel = [], bad = null, hl = null;
-    host.innerHTML = `<div class="stackv"><div data-map></div><div class="row"><button class="btn main" type="button" data-p="add">Add group</button><button class="btn" type="button" data-p="undo">Undo</button><button class="btn" type="button" data-p="clear">Clear</button><span class="mute small" data-count></span></div><div class="chips" data-list></div></div>`;
+    host.innerHTML = `<div class="pad"><div data-map></div><div class="row padbar"><button class="btn main" type="button" data-p="add">Add group</button><button class="btn" type="button" data-p="undo">Undo</button><button class="btn" type="button" data-p="clear">Clear</button><span class="mute small" data-count></span></div><div class="chips" data-list></div></div>`;
     const lock = o.groups ? o.groups.length : 0;
     const view = () => ({ groups: groups.map((c, i) => ({ cells: c, color: i })), sel, hl, bad: bad || [] });
     const map = mountMap($('[data-map]', host), Object.assign({ n, names, table: o.table, tap: c => { if (o.locked && o.locked()) return; bad = null; hl = null; sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; draw(); } }, view()));
@@ -139,9 +140,9 @@
   const PRESETS = [['Worked example', 4, '0,2,5,7,8,10,13,14', '3,11,15'], ['Full adder, sum', 3, '1,2,4,7', ''], ['Full adder, carry', 3, '3,5,6,7', ''], ['Majority of 5', 5, '7,11,13,14,15,19,21,22,23,25-31', ''], ['7-segment display, segment a', 4, '0,2,3,5-9', '10-15'], ['Even parity checker', 4, '0,3,5,6,9,10,12,15', ''], ['Two equal answers', 3, '0,1,2,5,6,7', ''], ['Six variables', 6, '5,7,13,15,21,23,29,31,37,39,45,47,53,55,61,63,0,32', '16,48']];
   const undo = [], redo = [];
   views.solve = el => {
-    const P = S.solve; let res = {}, pick = 0, hl = null, lit = null, map = null, pad = null, verdict = null, texts = null, error = null;
-    el.innerHTML = `<section class="readout"><div class="wrap"><div data-r="form"></div><div class="answer" data-r="answer" aria-live="polite"></div><div class="meta" data-r="meta"></div></div></section>
-      <div class="wrap bench"><div class="stackv"><h1 class="skip">Solve a K-map</h1><div class="controls" data-r="ctl"></div><div data-r="input"></div><div data-r="map"></div><div class="row" data-r="acts"></div></div><div class="panel"><div data-r="why"></div><div data-r="tabs"></div><div data-r="out"></div></div></div>`;
+    const P = S.solve; let pane = S.solve.mode === 'try' ? 'why' : 'ask', res = {}, pick = 0, hl = null, lit = null, map = null, pad = null, verdict = null, texts = null, error = null;
+    el.innerHTML = `<div class="work"><section class="readout"><div class="wrap"><div data-r="form"></div><div class="answer" data-r="answer" aria-live="polite"></div><div class="meta" data-r="meta"></div></div></section>
+      <div class="wrap bench" data-pane="${pane}"><h1 class="skip">Solve a K-map</h1><div class="b-map fit"><div data-r="map"></div></div><div class="b-tabs" data-r="ptabs"></div><div class="b-in"><div class="controls" data-r="ctl"></div><div data-r="input"></div><div class="row" data-r="acts"></div><div data-r="why"></div></div><div class="b-out"><div data-r="tabs"></div><div data-r="out"></div></div></div></div>`;
     const part = k => $(`[data-r=${k}]`, el);
     const isVar = v => P.names.some(x => x.toUpperCase() === v.toUpperCase());
     const outName = () => { const w = P.out && !isVar(P.out) ? P.out : ''; return w || K.freeOutput(P.names); };
@@ -163,15 +164,18 @@
     function all(input) { save(); res = solved(P.form); if (input !== false) { controls(); inputs(); } board(); live2(); acts(); }
     function live2() { readout(); why(); tabs(); output(); }
 
-    function controls() { part('ctl').innerHTML = seg('n', [2, 3, 4, 5, 6].map(n => [n, n]), P.n, 'Number of variables').replace('</div>', '<span class="mute" style="align-self:center;padding:0 12px">variables</span></div>') + seg('mode', [['solve', 'Solve it for me'], ['try', 'Let me group']], P.mode, 'Who draws the groups'); }
+    function controls() { part('ctl').innerHTML = seg('mode', [['solve', 'Solve it for me'], ['try', 'Let me group']], P.mode, 'Who draws the groups') + `<div class="two"><select id="how" aria-label="How to enter the problem">${[['ask', 'Question'], ['map', 'Tap the map'], ['table', 'Truth table'], ['min', 'Minterms'], ['max', 'Maxterms'], ['expr', 'Expression']].map(([v, t]) => `<option value="${v}" ${P.input === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select id="nv" aria-label="Number of variables">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${P.n === n ? 'selected' : ''}>${n} variables</option>`).join('')}</select></div>`; }
+    /* Small screens show one panel at a time under the map. */
+    const show = p => { pane = p; $('.bench', el).dataset.pane = p; ptabs(); };
+    function ptabs() { part('ptabs').innerHTML = seg('pane', [['ask', 'Question'], ['why', mine() ? 'Check' : 'Why'], ['circuit', 'Circuit'], ['verilog', 'Verilog'], ['vhdl', 'VHDL'], ['steps', 'Steps']], pane === 'out' ? P.tab : pane, 'Panel'); }
     const listText = v => K.pick(P.table, v).join(', ');
     function inputs() {
-      const I = P.input; let h = seg('input', [['ask', 'Question'], ['map', 'Tap the map'], ['table', 'Truth table'], ['min', 'Minterms'], ['max', 'Maxterms'], ['expr', 'Expression']], I, 'How to enter the problem');
+      const I = P.input; let h = '';
       if (I === 'map') h += `<p class="mute small" style="margin-top:8px">${mine() ? 'Tap the cells of one group, then add it. Switch back to change the map.' : 'Tap a cell to change it from 0 to 1 to X.'}</p>`;
       if (I === 'ask') {
         if (!texts) texts = [listText(P.kind === 'M' ? 0 : 1), listText(2), P.names.join(', '), outName()];
         const f = (id, i, label, more) => `<input class="code" id="${id}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${label}" value="${esc(texts[i])}" ${more}>`;
-        h += `<div class="ask-eq"><div class="eq">${f('qf', 3, 'Function name', 'maxlength="12"')}<b>(</b>${f('qv', 2, 'Variables', 'placeholder="A, B, C, D"')}<b>)&nbsp;=</b></div><div class="eq">${seg('kind', [['m', 'Σm'], ['M', 'ΠM']], P.kind, 'List of minterms or maxterms')}<b>(</b>${f('qc', 0, P.kind === 'M' ? 'Cells that are 0' : 'Cells that are 1', 'inputmode="decimal" placeholder="0, 2, 5"')}<b>)</b></div><div class="eq"><b class="dc">${P.kind === 'M' ? '· d' : '+ d'}</b><b>(</b>${f('qx', 1, "Don't cares", 'inputmode="decimal" placeholder="none"')}<b>)</b></div></div><p class="mute small">Type the variables and the cell numbers. ${P.kind === 'M' ? 'ΠM lists the cells that are 0' : 'Σm lists the cells that are 1'}, and d lists the don't cares.</p>`;
+        h += `<div class="ask-eq"><div class="eq">${f('qf', 3, 'Function name', 'maxlength="12"')}<b>(</b>${f('qv', 2, 'Variables', 'placeholder="A, B, C, D"')}<b>)&nbsp;=</b></div><div class="eq cells">${seg('kind', [['m', 'Σm'], ['M', 'ΠM']], P.kind, 'List of minterms or maxterms')}<b>(</b>${f('qc', 0, P.kind === 'M' ? 'Cells that are 0' : 'Cells that are 1', 'inputmode="decimal" placeholder="0, 2, 5"')}<b>)</b></div><div class="eq"><b class="dc">${P.kind === 'M' ? '· d' : '+ d'}</b><b>(</b>${f('qx', 1, "Don't cares", 'inputmode="decimal" placeholder="none"')}<b>)</b></div></div><p class="mute small">${P.kind === 'M' ? 'ΠM lists the 0s' : 'Σm lists the 1s'}, and d lists the don't cares.</p>`;
       }
       if (I === 'table') h += `<div class="tt" style="margin-top:10px">${P.table.map((v, c) => `<div><span>${c}</span><span>${K.bin(c, P.n)}</span><button type="button" class="v${v}" data-act="row" data-v="${c}" aria-label="Row ${c}, output ${v === 2 ? 'X' : v}">${v === 2 ? 'X' : v}</button></div>`).join('')}</div>`;
       if (I === 'min' || I === 'max') { const v = I === 'min' ? 1 : 0; if (!texts) texts = [listText(v), listText(2)]; h += `<div class="lists" style="margin-top:10px"><label class="f">${I === 'min' ? 'Cells that are 1' : 'Cells that are 0'}<input class="code" id="lst" type="text" inputmode="text" autocomplete="off" value="${esc(texts[0])}" placeholder="0, 2, 5-7"></label><label class="f">Don't cares (X)<input class="code" id="lstx" type="text" autocomplete="off" value="${esc(texts[1])}" placeholder="none"></label></div>`; }
@@ -199,6 +203,8 @@
       } catch (e) { if (!(e instanceof K.InputError)) throw e; error = e; }
       showErr(); save();
     }
+    // Wide screens have room for the buttons under the map.
+    const big = matchMedia('(min-width:1180px)'), move = () => { const a = part('acts'); big.matches ? $('.b-map', el).append(a) : part('input').after(a); }; big.addEventListener('change', move); onLeave(() => big.removeEventListener('change', move)); move();
     let boardFor = '';
     function board() {
       const key = [P.mode, mine() ? P.n + P.names.join() + P.table.join('') : ''].join('|');
@@ -208,7 +214,7 @@
         map = mountMap(h, { n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit, tap });
       } else if (map) map.update({ n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit });
     }
-    function acts() { part('acts').innerHTML = `<button class="btn" type="button" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button class="btn" type="button" data-act="redo" ${redo.length ? '' : 'disabled'}>Redo</button><button class="btn" type="button" data-act="clear">Clear</button><button class="btn" type="button" data-act="random">Random</button><button class="btn" type="button" data-act="presets">Examples</button><button class="btn" type="button" data-act="png">Save picture</button>`; }
+    function acts() { part('acts').innerHTML = `<button class="btn" type="button" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button class="btn" type="button" data-act="redo" ${redo.length ? '' : 'disabled'}>Redo</button><button class="btn" type="button" data-act="clear">Clear</button><button class="btn" type="button" data-act="random">Random</button><button class="btn" type="button" data-act="presets">Examples</button><button class="btn" type="button" data-act="png">Save image</button>`; }
     function readout() {
       const s = shown(), form = mine() ? 'sop' : P.form; part('form').innerHTML = mine() ? '<span class="mute" style="color:#c3cee4;font-weight:500">Your answer</span>' : seg('form', [['sop', 'SOP'], ['pos', 'POS']], P.form, 'Answer form');
       const F = `<span class="op">${esc(outName())} =</span> `; let h;
@@ -234,7 +240,7 @@
       } else if (!mine()) h = `<p class="mute">Every ${s.constant ? '1 and X fills the map' : 'cell can be 0'}, so no groups are needed.</p>`;
       part('why').innerHTML = h;
     }
-    function tabs() { part('tabs').innerHTML = seg('tab', [['circuit', 'Circuit'], ['verilog', 'Verilog'], ['vhdl', 'VHDL'], ['steps', 'Steps']], P.tab, 'Result'); }
+    function tabs() { ptabs(); part('tabs').innerHTML = seg('tab', [['circuit', 'Circuit'], ['verilog', 'Verilog'], ['vhdl', 'VHDL'], ['steps', 'Steps']], P.tab, 'Result'); }
     const STYLES = [['flow', 'Dataflow'], ['gates', 'Gates'], ['table', 'Truth table'], ['bench', 'Testbench']];
     const hdlFor = lang => { const own = mine() && pad && pad.groups.length && pad.groups.every(g => K.cellsToCube(g, P.n)); return K.hdl(lang, P.style[lang], { n: P.n, names: P.names, table: P.table, form: own ? 'sop' : P.form, res: own ? { constant: null, best: pad.groups.map(g => K.cellsToCube(g, P.n)) } : res, module: K.nameProblem(P.module) ? 'kmap' : P.module, out: outName() }); };
     function paintCode(code, lang) {
@@ -250,7 +256,7 @@
       } else if (P.tab === 'steps') o.innerHTML = steps();
       else {
         const lang = P.tab, bad = K.nameProblem(P.module), code = hdlFor(lang);
-        const known = $('#mod', o) && o.dataset.lang === lang; if (!known) { o.dataset.lang = lang; o.innerHTML = `<div class="stackv"><div data-c="style"></div><div class="lists"><label class="f">${lang === 'verilog' ? 'Module' : 'Entity'} name<input class="code" id="mod" type="text" autocomplete="off" spellcheck="false" value="${esc(P.module)}"></label><label class="f">Output name<input class="code" id="oname" type="text" autocomplete="off" spellcheck="false" value="${esc(outName())}"></label></div><div data-c="err"></div><div class="row"><button class="btn main" type="button" data-act="copycode">Copy ${lang === 'verilog' ? 'Verilog' : 'VHDL'}</button><button class="btn" type="button" data-act="dlcode"></button></div><div class="code"><pre tabindex="0" aria-label="Code"></pre></div><p class="mute small" data-c="note"></p></div>`; }
+        const known = $('#mod', o) && o.dataset.lang === lang; if (!known) { o.dataset.lang = lang; o.innerHTML = `<div class="stackv hdl"><div data-c="style"></div><div class="lists"><label class="f">${lang === 'verilog' ? 'Module' : 'Entity'} name<input class="code" id="mod" type="text" autocomplete="off" spellcheck="false" value="${esc(P.module)}"></label><label class="f">Output name<input class="code" id="oname" type="text" autocomplete="off" spellcheck="false" value="${esc(outName())}"></label></div><div data-c="err"></div><div class="row"><button class="btn main" type="button" data-act="copycode">Copy ${lang === 'verilog' ? 'Verilog' : 'VHDL'}</button><button class="btn" type="button" data-act="dlcode"></button></div><div class="code"><pre tabindex="0" aria-label="Code"></pre></div><p class="mute small" data-c="note"></p></div>`; }
         $('[data-c=style]', o).innerHTML = seg('style', STYLES, P.style[lang], 'Code style'); $('pre', o).innerHTML = paintCode(code, lang); $('[data-act=dlcode]', o).textContent = 'Save ' + fileName(lang); if (document.activeElement !== $('#oname', o)) $('#oname', o).value = outName();
         const clash = P.out && isVar(P.out); $('[data-c=err]', o).innerHTML = bad ? `<p class="err">${esc(bad)} Using "kmap" for now.</p>` : clash ? `<p class="err">${esc(P.out)} is already an input. Using ${esc(outName())}.</p>` : '';
         $('[data-c=note]', o).textContent = { flow: 'One line, straight from the shortest answer.', gates: 'One line for each gate in the circuit.', table: "Written from the truth table. Don't cares are left for the synthesis tool to choose.", bench: `Runs ${lang === 'verilog' ? 'the module' : 'the entity'} through every input row and reports PASS or FAIL. Compile it with one of the other styles.` }[P.style[lang]];
@@ -269,13 +275,17 @@
         <p class="mute small">In a textbook: these are the prime implicants, and the ones marked Keep are essential.</p><div>${teach('minterms')}${teach('gray')}</div></div>`;
     }
     function light() { $$('.ct', el).forEach(c => { const i = +c.dataset.g; c.classList.toggle('on', hl === i); c.classList.toggle('off', hl !== null && hl !== i); }); $$('.term', el).forEach((t, i) => t.setAttribute('aria-pressed', hl === i)); }
-    function setHl(i) { hl = i; if (map) map.update({ hl }); else if (pad) pad.map.update({ hl }); light(); why(); }
+    function setHl(i) { hl = i; if (map) map.update({ hl }); else if (pad) pad.map.update({ hl }); light(); why(); if (i !== null) show('why'); }
+    el.addEventListener('change', e => {
+      const v = e.target.value;
+      if (e.target.id === 'nv') { const n = +v, t = Array(1 << n).fill(0).map((_, i) => P.table[i] || 0); if (n !== P.n) { lit = null; change({ n, table: t }); } }
+      if (e.target.id === 'how') { P.input = v; texts = null; error = null; if (v === 'expr') P.expr = K.answerText(solved(P.form), P.n, P.names, P.form); save(); inputs(); }
+    });
     el.addEventListener('click', async e => {
       const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, v = b.dataset.v;
       if (a === 'form') { P.form = v; pick = 0; hl = null; all(false); }
-      if (a === 'n') { const n = +v, t = Array(1 << n).fill(0).map((_, i) => P.table[i] || 0); if (n !== P.n) { lit = null; change({ n, table: t }); } }
-      if (a === 'mode') { P.mode = v; hl = null; lit = null; verdict = null; if (v === 'try') P.form = 'sop'; all(true); }
-      if (a === 'input') { P.input = v; texts = null; error = null; if (v === 'expr') P.expr = K.answerText(solved(P.form), P.n, P.names, P.form); save(); inputs(); }
+      if (a === 'mode') { P.mode = v; hl = null; lit = null; verdict = null; if (v === 'try') P.form = 'sop'; all(true); show(v === 'try' ? 'why' : 'ask'); }
+      if (a === 'pane') { if (v === 'ask' || v === 'why') show(v); else { P.tab = v; save(); show('out'); tabs(); output(); } }
       if (a === 'kind') { P.kind = v; inputs(); typed(); }
       if (a === 'row') { const t = P.table.slice(); t[+v] = (t[+v] + 1) % 3; const y = $('.tt', el).scrollTop; change({ table: t }); const q = $('.tt', el); q.scrollTop = y; $(`[data-act=row][data-v="${v}"]`, q).focus({ preventScroll: true }); }
       if (a === 'fixn') { const keep = texts; P.n = +v; P.names = K.moreVars(P.input === 'ask' ? K.parseVars(keep[2]) : [], P.n); if (P.input === 'ask') keep[2] = P.names.join(', '); P.table = Array(1 << P.n).fill(0); texts = keep; error = null; controls(); inputs(); typed(); all(false); }
@@ -308,14 +318,14 @@
   views.learn = el => {
     if (!S.goal) {
       el.innerHTML = `<section class="hero"><div class="wrap"><div class="stackv"><h1>Learn K-maps by folding one</h1><p>Drag the slider. A truth table becomes a map, and the map becomes a ring where the edges really touch.</p></div><div data-fold></div></div></section><div class="wrap section"><h2>What is your goal?</h2><div class="goals"><button type="button" data-goal="scratch"><b>Learn from scratch</b><span>Full lessons in order, from binary digits to 6 variables.</span></button><button type="button" data-goal="exam"><b>Exam soon</b><span>Set the date, find your first gap, and practise with timed papers.</span></button><button type="button" data-goal="refresh"><b>Refresh for work</b><span>No quiz. Pick any topic, or go straight to the calculator.</span></button></div></div>`;
-      mountFold($('[data-fold]', el), { play: true });
+      mountFold($('[data-fold]', el), { play: true, cap: .36 });
       $('.goals', el).onclick = e => { const b = e.target.closest('[data-goal]'); if (b) setGoal(b.dataset.goal); }; return;
     }
     const due = L.dueNow(S, today()), next = L.nextSkill(S), running = S.exam && !S.exam.result;
     el.innerHTML = `<section class="hero"><div class="wrap"><div class="stackv"><h1>${next ? next.name : 'Every skill is finished'}</h1><p>${next ? L.LESSONS[next.id][0] : 'Keep them fresh with reviews and mixed practice.'}</p><div class="row">${due.length ? `<button class="btn main" type="button" data-l="review">Review ${due.length} skill${due.length > 1 ? 's' : ''}</button>` : ''}${next ? `<button class="btn ${due.length ? '' : 'main'}" type="button" data-l="next">${S.skills[next.id] && S.skills[next.id].score !== null ? 'Continue' : 'Start'} lesson</button>` : ''}${S.goal === 'exam' || running ? `<a class="btn" href="#exam">${running ? 'Return to your exam' : 'Exam mode'}</a>` : ''}${!S.quiz && S.goal !== 'refresh' ? '<a class="btn" href="#quiz">Find my level</a>' : ''}</div>${S.examDate && S.examDate >= today() ? `<p>Your exam is on ${niceDay(S.examDate)}.</p>` : ''}</div><div data-fold></div></div></section>
       <div class="wrap section"><h2>Topics</h2><ol class="path">${L.SKILLS.map(s => { const [t, v] = skillState(s.id), k = S.skills[s.id]; return `<li class="${k && k.done ? 'done' : ''} ${next && next.id === s.id ? 'next' : ''}"><button type="button" data-topic="${s.id}"><b>${s.name}</b><span><span class="mute small">${t}</span><span class="meter" style="display:block;margin-top:6px"><i style="width:${v}%"></i></span></span></button></li>`; }).join('')}</ol><p class="mute small" style="margin-top:12px">Every topic is open. Each one builds on those before it.</p></div>
       <div class="wrap section" style="padding-top:0"><h2>More ways to learn</h2><div class="goals"><button type="button" data-href="practice"><b>Practice</b><span>New maps built around the mistake you make most.</span></button><button type="button" data-href="folding"><b>Folding map</b><span>See why the edges and corners touch.</span></button><button type="button" data-href="memory"><b>What we remember</b><span>See or delete everything saved on this device.</span></button></div></div>`;
-    mountFold($('[data-fold]', el), { t: 3 });
+    mountFold($('[data-fold]', el), { t: 3, cap: .3 });
     el.onclick = e => { const b = e.target.closest('[data-l],[data-topic],[data-href]'); if (!b) return; if (b.dataset.href) return go(b.dataset.href); if (b.dataset.topic) return openTopic(b.dataset.topic); b.dataset.l === 'next' ? openTopic(next.id, true) : startReviews(); };
   };
   function setGoal(g) {
@@ -468,7 +478,7 @@
   let prac = { mode: 'draw', n: 4 };
   views.practice = el => {
     R = null; const top = L.topMistake(S);
-    el.innerHTML = `<div class="wrap"><div class="lhead"><h1>Practice</h1><div class="row"><div data-mode></div><div data-size></div></div></div><p class="mute" style="margin-top:8px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
+    el.innerHTML = `<div class="wrap"><div class="lhead"><h1>Practice</h1><div class="row"><div data-mode></div><div data-size></div></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
     const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', 'Draw groups'], ['find', 'Find the mistake']], prac.mode, 'Practice mode'); $('[data-size]', el).innerHTML = seg('z', [3, 4, 5, 6].map(n => [n, n + (n === 3 ? ' variables' : '')]), prac.n, 'Variables'); };
     const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.practice(S, prac.n), { after: deal }); };
     function find(h) {
@@ -490,7 +500,7 @@
   views.daily = el => {
     const t = today(), d = dday && dday <= t ? dday : t, p = L.daily(d), rec = S.daily[d] || { checks: 0, done: false, groups: [] };
     const past = K.range(7).map(i => L.plus(t, -i));
-    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${niceDay(d)}. ${p.name}, ${p.n} variables.</p></div><label class="f small">Older puzzles<select id="dd">${past.map(x => `<option value="${x}" ${x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[x] && S.daily[x].done ? ', solved' : ''}</option>`).join('')}</select></label></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute">Everyone gets the same map today. Check as often as you like.</p><div class="row"><button class="btn main" type="button" data-c>Check my grouping</button><button class="btn bare" type="button" data-h>Hint</button></div><div data-say aria-live="polite"></div></div></div></div>`;
+    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${niceDay(d)}. ${p.name}, ${p.n} variables.</p></div><select id="dd" aria-label="Choose a day" style="width:auto">${past.map(x => `<option value="${x}" ${x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[x] && S.daily[x].done ? ', solved' : ''}</option>`).join('')}</select></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute about">Everyone gets the same map today. Check as often as you like.</p><div class="row"><button class="btn main" type="button" data-c>Check my grouping</button><button class="btn bare" type="button" data-h>Hint</button></div><div data-say aria-live="polite"></div></div></div></div>`;
     $('#dd', el).onchange = e => { dday = e.target.value; route(); };
     const drawn = rec.groups, say = $('[data-say]', el), pad = mountPad($('[data-pad]', el), { n: p.n, table: p.table, locked: () => rec.done, change: g => { rec.groups = g; } }); if (drawn.length) pad.set(drawn); let hints = 0;
     const won = () => { const s = `K-map puzzle, ${niceDay(d)}: solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}`; say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${rec.groups.map(g => K.termText(K.cellsToCube(g, p.n), p.n)).join(' + ')}</code></span><div class="row"><button class="btn main" type="button" data-share>Copy result to share</button></div></div>`; $('[data-share]', say).onclick = () => copy(s, 'Result'); };
@@ -505,7 +515,7 @@
     const E = S.exam;
     if (!E) {
       const tops = L.SKILLS.filter(s => s.n);
-      el.innerHTML = `<div class="wrap section stackv" style="max-width:760px;margin-left:auto;margin-right:auto"><h1>Exam mode</h1><p>A timed paper with no hints. Each question is out of 10: fill the map (3), draw the groups (4), read the terms (2) and write the final answer (1). One early slip is counted once.</p><fieldset style="border:0;padding:0;margin:0"><legend><h3>Topics</h3></legend>${tops.map(s => `<label class="check"><input type="checkbox" value="${s.id}" ${['map3', 'map4', 'dontcare'].includes(s.id) ? 'checked' : ''}>${s.name}</label>`).join('')}</fieldset><div class="lists"><label class="f">Questions<select id="eq">${[1, 2, 3, 5, 8].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f">Time<select id="et">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div><div><button class="btn main" type="button" data-start>Start the paper</button></div></div>`;
+      el.innerHTML = `<div class="wrap section stackv" style="max-width:760px;margin-left:auto;margin-right:auto"><h1>Exam mode</h1><p>A timed paper with no hints. Each question is out of 10: fill the map (3), draw the groups (4), read the terms (2) and write the final answer (1). One early slip is counted once.</p><fieldset style="border:0;padding:0;margin:0"><legend><h3>Topics</h3></legend><div class="tops">${tops.map(s => `<label class="check"><input type="checkbox" value="${s.id}" ${['map3', 'map4', 'dontcare'].includes(s.id) ? 'checked' : ''}>${s.name}</label>`).join('')}</div></fieldset><div class="lists"><label class="f">Questions<select id="eq">${[1, 2, 3, 5, 8].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f">Time<select id="et">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div><div><button class="btn main" type="button" data-start>Start the paper</button></div></div>`;
       $('[data-start]', el).onclick = () => { const ids = $$('fieldset input:checked', el).map(i => i.value); if (!ids.length) return toast('Choose at least one topic'); S.exam = { qs: L.paper(ids, +$('#eq').value), end: Date.now() + $('#et').value * 60000, at: 0, step: 0, result: null }; save(); route(); }; return;
     }
     if (E.result) return results(el, E);
@@ -571,7 +581,12 @@
     const me = os(), framed = self !== top, list = [me, ...Object.keys(STEPS).filter(k => k !== me)], one = k => `<ol class="steps">${STEPS[k][1].map(s => `<li>${s}</li>`).join('')}</ol>`;
     openDialog('Install K-map Studio', `${framed || !isSecureContext ? '<p class="err">This is a preview inside another page. Open the app at its own web address to install it.</p>' : ''}<p>It gets its own icon and window, and works without internet.</p><div><h3 style="margin-bottom:8px">On this device: ${STEPS[me][0]}</h3>${one(me)}</div>${list.slice(1).map(k => `<details><summary>${STEPS[k][0]}</summary>${one(k)}</details>`).join('')}`);
   };
-  if ('serviceWorker' in navigator && self === top && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* the app works without it */ }));
+  if ('serviceWorker' in navigator && self === top && /^https?:$/.test(location.protocol)) {
+    const had = !!navigator.serviceWorker.controller;
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* the app works without it */ }));
+    // A new release is ready: load it now, unless that would interrupt a question.
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !['#lesson', '#quiz', '#exam', '#practice'].includes(location.hash) && !dlg.open) location.reload(); });
+  }
 
   App.state = () => S; App.restore = o => { load(o); save(); calm(); route(); };
   route();
