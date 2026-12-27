@@ -1,8 +1,15 @@
 # K-map Studio
 
-Solve and learn Karnaugh maps for 2 to 6 variables, in 3D. It runs in the browser, installs like an app and works offline.
+Solve and learn Karnaugh maps in 3D and the Quine-McCluskey (QM) method, for 2 to 6 variables. It runs in the browser, installs like an app and works offline.
 
 ## What it does
+
+The **K-map / QM** switch at the top changes every section: Solve, Learn, Practice, Exam and Daily.
+
+**QM method**
+- Works through SOP without don't cares, SOP with don't cares, and POS.
+- Shows each step: group by 1s, join pairs, fours and eights, the prime implicant chart, essential rows, Petrick's method when it is needed, and the answer.
+- In practice, join the rows and pick from the chart yourself. Hints outline the next rows with a dotted line.
 
 **Solve**
 - Fill in a question like `F(A, B, C, D) = Σm(...) + d(...)`: only the variables and cell numbers. Or tap the map, or use a truth table, minterms, maxterms or an expression.
@@ -52,6 +59,7 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | Path | What it holds |
 | --- | --- |
 | `js/core.js` | Solver, grouping checks, expression parser, Verilog and VHDL |
+| `js/qm.js` | QM tables, chart and work pad |
 | `js/learn.js` | Skills, questions, scoring, reviews, exam marking, daily puzzle |
 | `js/draw.js` | Flat map, circuit and picture export |
 | `js/scene.js` | 3D board and folding map (Three.js) |

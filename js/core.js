@@ -156,6 +156,31 @@
     return res.best.map(g => termText(g, n, names, form)).join(form === 'pos' ? '' : ' + ');
   }
 
+  /* ---------- Quine-McCluskey, step by step ----------
+     Column 0 holds the cells, sorted by how many 1s they have. Each next column joins two rows
+     that differ in one bit. Rows that never join are the prime implicants. POS works on the 0s. */
+  const pattern = (g, n) => range(n).map(v => { const b = bitOf(n, v); return g.care & b ? (g.val & b ? '1' : '0') : '-'; }).join('');
+  function qm(table, n, form) {
+    const want = form === 'pos' ? 0 : 1, full = (1 << n) - 1, ones = pick(table, want), xs = pick(table, 2);
+    const byOnes = (a, b) => a.g - b.g || a.val - b.val || a.care - b.care;
+    let col = [...ones, ...xs].map(c => ({ care: full, val: c, g: pop(c), cells: [c], dc: table[c] === 2, from: [], used: false })).sort(byOnes);
+    const cols = [];
+    while (col.length) {
+      cols.push(col); const next = new Map();
+      for (let i = 0; i < col.length; i++) for (let j = i + 1; j < col.length; j++) {
+        const a = col[i], b = col[j], d = a.val ^ b.val; if (a.care !== b.care || pop(d) !== 1) continue;
+        a.used = b.used = true; const care = a.care & ~d, val = a.val & b.val, k = care + ':' + val;
+        if (!next.has(k)) next.set(k, { care, val, g: pop(val), cells: [...a.cells, ...b.cells].sort((x, y) => x - y), from: [], used: false }); next.get(k).from.push([i, j]);
+      }
+      col = [...next.values()].sort(byOnes);
+    }
+    const res = solve(ones, xs, n), ess = new Set(res.essential.map(cubeKey)), best = new Set(res.best.map(cubeKey));
+    const pis = cols.flatMap((c, k) => c.filter(r => !r.used).map(r => Object.assign(r, { k }))).sort((a, b) => b.k - a.k || byOnes(a, b));
+    pis.forEach((p, i) => { p.name = 'P' + (i + 1); p.marks = ones.filter(c => inCube(p, c)); p.essential = ess.has(cubeKey(p)); p.chosen = best.has(cubeKey(p)); });
+    const done = new Set(pis.filter(p => p.essential).flatMap(p => p.marks)), left = ones.filter(c => !done.has(c));
+    return { n, form, ones, xs, cols, pis, chart: pis.filter(p => p.marks.length), left, sums: left.map(c => pis.filter(p => p.marks.includes(c)).map(p => p.name)), res };
+  }
+
   /* ---------- Gate counts ---------- */
   function gates(groups, n, form) {
     const inv = new Set(); let first = 0;
@@ -344,6 +369,14 @@
     return flat ? { groups, letters: lits } : null;
   }
 
+  /* The same for a product of sums, such as (A + B')(C + D). */
+  function posCost(text) {
+    const { tree } = parseExpr(text); let groups = 0, lits = 0, flat = true;
+    const inSum = e => { if (e[0] === '+') { inSum(e[1]); inSum(e[2]); } else if (e[0] === 'v' || (e[0] === '!' && e[1][0] === 'v')) lits++; else flat = false; };
+    const top = e => { if (e[0] === '*') { top(e[1]); top(e[2]); } else { groups++; if (e[0] !== 'k') inSum(e); } };
+    top(tree); return flat ? { groups, letters: lits } : null;
+  }
+
   /* ---------- Map layout ----------
      Works out which cell sits where. Settings only change this, never the solver. */
   function layout(n, opts) {
@@ -500,6 +533,6 @@
   const pick = (table, v) => range(table.length).filter(c => table[c] === v);
   const solveTable = (table, n, form) => solve(pick(table, form === 'pos' ? 0 : 1), pick(table, 2), n);
 
-  const API = { LETTERS, GRAY, bin, range, pop, bitOf, inCube, cubeCells, cubeKey, letters, cellsToCube, primes, solve, solveTable, costOf, term, termText, answerText, gates, plainGates, check, InputError, parseVars, moreVars, parseList, listTable, parseExpr, evalTree, exprTable, tableOf, sopCost, layout, nameProblem, freeOutput, hdl, rng, randomTable, pick };
+  const API = { LETTERS, GRAY, bin, range, pop, bitOf, inCube, cubeCells, cubeKey, letters, cellsToCube, primes, solve, solveTable, costOf, term, termText, answerText, gates, plainGates, check, InputError, parseVars, moreVars, parseList, listTable, parseExpr, evalTree, exprTable, tableOf, sopCost, posCost, qm, pattern, layout, nameProblem, freeOutput, hdl, rng, randomTable, pick };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KM = API;
 })(typeof self !== 'undefined' ? self : this);

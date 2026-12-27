@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>K-map Studio</title>
-<meta name="description" content="Solve and learn Karnaugh maps for 2 to 6 variables in 3D, with the shortest SOP and POS answers, the circuit, and Verilog and VHDL code. Works offline.">
+<meta name="description" content="Solve and learn Karnaugh maps in 3D and the Quine-McCluskey (QM) method, for 2 to 6 variables, with the shortest SOP and POS answers, the circuit, and Verilog and VHDL code. Works offline.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#13203c">
 <meta name="apple-mobile-web-app-title" content="K-map Studio">
@@ -21,6 +21,7 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 2v28M2 16h28" stroke="currentColor" stroke-width="1.4" opacity=".55"/><rect x="5.5" y="5.5" width="21" height="8" rx="3.5" fill="none" stroke="#7fb0ff" stroke-width="2.4"/><rect x="18.5" y="5.5" width="8" height="21" rx="3.5" fill="none" stroke="#ff9a62" stroke-width="2.4"/></svg>
     <span>K-map Studio</span>
   </a>
+  <div class="method" role="group" aria-label="Method"><button type="button" data-method="kmap">K-map</button><button type="button" data-method="qm">QM</button></div>
   <nav class="tabs" aria-label="Main">
     <a href="#solve"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>Solve</a>
     <a href="#learn"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5zM7 11.5V17c3 2.4 7 2.4 10 0v-5.5"/></svg>Learn</a>
@@ -29,7 +30,7 @@
     <a href="#daily"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Daily</a>
   </nav>
   <div class="tools">
-    <button id="install" class="install" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg><span>Install app</span></button>
+    <button id="install" class="install" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg><span>Install<i> app</i></span></button>
     <button id="gear" class="icon" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
   </div>
 </header>
@@ -39,6 +40,7 @@
 <script src="js/core.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/learn.js"></script>
+<script src="js/qm.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

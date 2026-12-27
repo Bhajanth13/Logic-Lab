@@ -84,6 +84,23 @@ const log = m => console.log('ok  ' + m);
   log('grouping checks: ' + JSON.stringify(seen));
 }
 
+// QM finds the same prime implicants and essentials as the solver, for SOP and POS, with and without Xs.
+{
+  const rand = K.rng(21);
+  for (let i = 0; i < 1500; i++) {
+    const n = 2 + i % 5, t = K.randomTable(n, rand, 0.2 + rand() * 0.5, i % 2 ? 0.2 : 0);
+    for (const form of ['sop', 'pos']) {
+      const q = K.qm(t, n, form), r = K.solveTable(t, n, form); if (!q.ones.length) { assert.equal(r.constant, 0); continue; }
+      assert.deepEqual(q.pis.map(K.cubeKey).sort(), r.primes.map(K.cubeKey).sort());
+      assert.deepEqual(q.pis.filter(p => p.essential).map(K.cubeKey).sort(), r.essential.map(K.cubeKey).sort());
+      q.cols.forEach((c, k) => c.forEach(p => { assert.equal(p.cells.length, 1 << k); assert.deepEqual(p.cells, K.cubeCells(p, n)); assert.equal((K.pattern(p, n).match(/-/g) || []).length, k); p.from.forEach(([a, b]) => assert.equal(Math.abs(q.cols[k - 1][a].g - q.cols[k - 1][b].g), 1)); }));
+      const cover = new Set(q.pis.filter(p => p.chosen).flatMap(p => p.marks)); assert.ok(q.ones.every(c => cover.has(c)));
+    }
+  }
+  assert.deepEqual(K.posCost("(A + B')(C + D + A')"), { groups: 2, letters: 5 }); assert.equal(K.posCost('AB + C'), null);
+  log('Quine-McCluskey matches the solver on 3,000 problems');
+}
+
 // Layout never changes the answer and always holds every cell once.
 for (let n = 2; n <= 6; n++) for (const swap of [false, true]) for (const reverse of [false, true]) {
   const L = K.layout(n, { swap, reverse }), all = L.maps.flatMap(m => m.cells.flat());

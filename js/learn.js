@@ -18,8 +18,14 @@
     { id: 'map4', name: '4-variable maps', on: ['map3'], secs: 60, n: 4 },
     { id: 'dontcare', name: "Don't cares", on: ['map4'], secs: 60, n: 4 },
     { id: 'map5', name: '5-variable maps', on: ['dontcare'], secs: 90, n: 5 },
-    { id: 'map6', name: '6-variable maps', on: ['map5'], secs: 120, n: 6 }
+    { id: 'map6', name: '6-variable maps', on: ['map5'], secs: 120, n: 6 },
+    { id: 'qdash', name: 'Rows and dashes', on: ['minterms'], secs: 30, track: 'qm' },
+    { id: 'qcomb', name: 'Joining rows', on: ['qdash'], secs: 35, track: 'qm' },
+    { id: 'qsop', name: "QM without don't cares", on: ['qcomb'], secs: 150, track: 'qm' },
+    { id: 'qdc', name: "QM with don't cares", on: ['qsop'], secs: 150, track: 'qm' },
+    { id: 'qpos', name: 'QM for POS', on: ['qsop'], secs: 150, track: 'qm' }
   ];
+  const track = t => SKILLS.filter(s => (s.track === 'qm') === (t === 'qm'));
   const skill = id => SKILLS.find(s => s.id === id);
   const allBelow = id => { const out = new Set(), go = i => skill(i).on.forEach(p => { if (!out.has(p)) { out.add(p); go(p); } }); go(id); return SKILLS.map(s => s.id).filter(s => out.has(s)); };
 
@@ -86,6 +92,37 @@
       ['Diagonal maps never join', 'Between diagonal maps both A and B change. Groups cover 1, 2 or 4 maps, with the same cells in each.', map({ n: 6, ones: '5,7,21,23' }, { show: ["A'C'DF"] })],
       ['Four maps, two letters gone', '', map(SIX, { show: ["C'DF"], hl: 0 })]] }
   };
+  Object.assign(LESSONS, {
+    qdash: { tag: 'QM does the K-map\'s job with lists instead of a picture.', steps: [
+      ['The same groups, without a picture', 'The Quine-McCluskey (QM) method uses lists of binary numbers. It works for any number of variables, and it never misses a group.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'group' }],
+      ['Two rows can join if one bit differs', '`0000` and `0010` differ in one bit, so they are neighbours. `0010` and `0101` differ in three, so they are not.', { k: 'codes', list: ['0000', '0010', '0101'] }],
+      ['A dash means the letter dropped out', "Tap a place to change it. `00-0` covers cells 0 and 2, so C is gone: `A'B'D'`.", { k: 'dash', bits: '00-0' }],
+      ['More dashes, bigger groups', 'One dash covers 2 cells, two dashes cover 4, and three dashes cover 8.', { k: 'dash', bits: '-0-0' }]] },
+    qcomb: { tag: 'Join rows until nothing more joins.', steps: [
+      ['Sort by the number of 1s', 'Two rows can only join if they are in neighbouring groups, so sorting saves a lot of checking.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'group' }],
+      ['Join pairs and tick them', '0 and 2 give `00-0`. Tick both, because they are now inside a bigger group. Tap a pair to see its two rows.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'col1' }],
+      ['Then join pairs into fours', 'The dashes must be in the same place, and one other bit must differ.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'col2' }],
+      ['No tick means prime implicant', 'A row that never joined cannot grow. Those rows, marked P, go on to the chart.', { k: 'qm', n: 4, ones: '6,8,9,12,13,14', step: 'col2' }]] },
+    qsop: { tag: 'The whole method, from the question to the answer.', steps: [
+      ['The question', 'F(A,B,C,D) = `Σm(6,8,9,12,13,14)`. Write each cell in binary and sort by the number of 1s.', { k: 'qm', n: 4, ones: '6,8,9,12,13,14', step: 'group' }],
+      ['Join pairs', '', { k: 'qm', n: 4, ones: '6,8,9,12,13,14', step: 'col1', say: 1 }],
+      ['Join fours', 'Two pairs never join: `-110` and `11-0`. They are prime implicants too.', { k: 'qm', n: 4, ones: '6,8,9,12,13,14', step: 'col2' }],
+      ['Draw the chart', 'Columns 8, 9 and 13 have one ×, and so does column 6. Their rows are essential.', { k: 'qm', n: 4, ones: '6,8,9,12,13,14', step: 'chart' }],
+      ['Write the answer', 'The two essential rows already cover every column, so the third row is not needed.', { k: 'qm', n: 4, ones: '6,8,9,12,13,14', step: 'answer' }],
+      ['When no row is essential', "Here every column has two ×. Petrick's method lists the choices and takes the shortest.", { k: 'qm', n: 3, ones: '0,1,2,5,6,7', step: 'answer' }]] },
+    qdc: { tag: 'Xs help you join, but never need covering.', steps: [
+      ['Put the Xs in the first list', 'F = `Σm(0,2,5,7,8,10,13,14) + d(3,11,15)`. The Xs join the list, marked X.', map(EX, { k: 'qm', step: 'group' })],
+      ['Join as usual', 'Treat an X like any other row. It can make a pair or a four that was not possible before.', map(EX, { k: 'qm', step: 'col1' })],
+      ['Bigger groups appear', '10, 11, 14 and 15 join into `1-1-`. Without the Xs, only 10 and 14 would join.', map(EX, { k: 'qm', step: 'col2' })],
+      ['Leave the Xs out of the chart', 'Only the 1s get a column. 3, 11 and 15 have none.', map(EX, { k: 'qm', step: 'chart' })],
+      ['Write the answer', "It is the same answer that the K-map gives: `AC + BD + B'D'`.", map(EX, { k: 'qm', step: 'answer' })]] },
+    qpos: { tag: 'Do the same work on the 0s, then read it the opposite way.', steps: [
+      ['For POS, list the 0s', 'The 0s of the same question are cells 1, 4, 6, 9 and 12. The Xs join in as before.', map(EX, { k: 'qm', form: 'pos', step: 'group' })],
+      ['Join them in the same way', 'Nothing changes here: one bit different, put a dash, tick both.', map(EX, { k: 'qm', form: 'pos', step: 'col2' })],
+      ['Read each row the opposite way', "Tap the places. For POS, 0 is the plain letter and 1 gets the ' mark: `-0-1` gives `B + D'`.", { k: 'dash', bits: '-0-1', pos: true }],
+      ['The chart covers the 0s', 'Each column is a 0 that needs covering.', map(EX, { k: 'qm', form: 'pos', step: 'chart' })],
+      ['Multiply the sums', "F = `(B + D')(A + B' + D)(B' + C + D)`. Each bracket is one row.", map(EX, { k: 'qm', form: 'pos', step: 'answer' })]] }
+  });
   /* "BD" on a 4-variable map becomes the group of its cells. */
   function groupOf(term, n) { const f = K.tableOf(K.parseExpr(term).tree, N.slice(0, n)); return range(1 << n).filter(c => f[c]); }
 
@@ -200,20 +237,101 @@
     minterms: ['Write the cell number in binary first.', "In a minterm, 0 gets the ' mark. In a maxterm, 1 gets it."], gray: ['Compare the labels one bit at a time.', 'Exactly one bit may change.'],
     map: ['Look at one letter at a time across the group.', 'A letter stays only if it has the same value in every cell.']
   };
+  /* ---------- Quine-McCluskey questions ---------- */
+  const QCASE = { qsop: 'without', qdc: 'with', qpos: 'pos' };
+  /* A problem that is worth doing by hand: a few prime implicants and not too many rows. */
+  function qmMap(r, n, kind, small) {
+    for (let i = 0; i < 400; i++) {
+      let t = builtMap(r, n, false); if (kind === 'pos') t = t.map(v => 1 - v); if (kind === 'with' || (kind === 'pos' && r() < .4)) for (let k = 0; k < (n < 4 ? 1 : 2) + int(r, 0, 1); k++) t[int(r, 0, t.length - 1)] = 2;
+      if (kind === 'with' && !t.includes(2)) continue; const form = kind === 'pos' ? 'pos' : 'sop', q = K.qm(t, n, form);
+      if (q.res.constant !== null || q.cols.length < 2 || q.res.best.length < 2 || q.res.best.length > 4 || q.cols[0].length > (small ? 9 : n < 5 ? 11 : 16)) continue;
+      return { n, table: t, res: q.res, form, q };
+    }
+    const t = kind === 'without' ? K.listTable('6,8,9,12,13,14', '', 4, 1) : SAVED(), form = kind === 'pos' ? 'pos' : 'sop', q = K.qm(t, 4, form); return { n: 4, table: t, res: q.res, form, q };
+  }
+  const givenList = p => `F(${N.slice(0, p.n).join(',')}) = ${p.form === 'pos' ? 'ΠM' : 'Σm'}(${K.pick(p.table, p.form === 'pos' ? 0 : 1).join(',')})${p.table.includes(2) ? ` ${p.form === 'pos' ? '·' : '+'} d(${K.pick(p.table, 2).join(',')})` : ''}`;
+  const pat = (g, n) => K.pattern(g, n);
+  Object.assign(GEN, {
+    qdash(r, lv) {
+      const n = 4, one = int(r, 1, 14), b = K.bin(one, n), cnt = K.pop(one);
+      if (lv === 1) return { ask: `Which group does ${code(b)} go in?`, options: choice(r, { t: `The group with ${cnt} one${cnt > 1 ? 's' : ''}` }, [cnt - 1, cnt + 1, cnt + 2, cnt - 2].filter(x => x >= 0 && x <= 4).map(x => opt(`The group with ${x} one${x === 1 ? '' : 's'}`, `Count the 1s in ${b}.`))), tell: `${b} has ${cnt} one${cnt > 1 ? 's' : ''}. QM sorts rows by that count.` };
+      const free = lv === 2 ? 1 : int(r, 1, 2), g = cubeAt(r, n, free), p = pat(g, n), cs = cellsOf(g, n);
+      if (lv === 2) return { kind: 'text', dash: true, ask: `Join ${code(K.bin(cs[0], n))} and ${code(K.bin(cs[1], n))}. Use a - for the bit that differs.`, answer: p, tell: `One bit differs, so it becomes a dash: ${p}.` };
+      if (r() < .5) { const wrong = range(3).map(i => K.cubeCells({ care: g.care, val: g.val ^ K.bitOf(n, range(n).filter(v => g.care & K.bitOf(n, v))[i % (n - free)]) }, n)); return { ask: `Which cells does ${code(p)} cover?`, options: choice(r, { t: 'Cells ' + cs.join(', ') }, wrong.map(w => opt('Cells ' + w.join(', '), 'Put 0 and 1 in place of each dash, then read the numbers.'))), tell: `Put 0 and 1 in place of each dash: ${cs.map(c => K.bin(c, n)).join(', ')}, which are cells ${cs.join(', ')}.` }; }
+      return { kind: 'text', like: true, n, ask: `Which product term is ${code(p)}? Use A, B, C and D.`, answer: K.termText(g, n), tell: `1 is the plain letter, 0 gets the ' mark, and a dash is left out: ${K.termText(g, n)}.` };
+    },
+    qcomb(r, lv) {
+      const n = 4;
+      if (lv < 3) {
+        const free = lv - 1, g = cubeAt(r, n, free), fixed = range(n).filter(v => g.care & K.bitOf(n, v)), f = (...vs) => ({ care: g.care, val: vs.reduce((t, v) => t ^ K.bitOf(n, v), g.val) }), m = mix(r, fixed), good = f(m[0]);
+        const bad = [f(m[0], m[1]), f(m[1], m[2] === undefined ? m[0] : m[2]), f(...m.slice(0, 3))]; if (free) { const o = fixed.find(v => v !== m[0]); bad.push({ care: (g.care | K.bitOf(n, range(n).find(v => !(g.care & K.bitOf(n, v))))) & ~K.bitOf(n, o), val: g.val & ~K.bitOf(n, o) }); }
+        return { ask: `Which row can join ${code(pat(g, n))}?`, options: choice(r, { t: pat(good, n) }, mix(r, bad).map(x => opt(pat(x, n), x.care !== g.care ? 'The dashes must be in the same place.' : `${K.pop(x.val ^ g.val)} bits differ. Only one may differ.`))), tell: `${pat(g, n)} and ${pat(good, n)} differ in one bit, so they join into ${pat({ care: g.care & ~(g.val ^ good.val), val: g.val & good.val }, n)}.` };
+      }
+      const p = qmMap(r, n, 'without', true), prime = one(r, p.q.pis.filter(z => z.k < p.q.cols.length || true)), others = mix(r, p.q.cols.slice(0, -1).flat().filter(z => z.used));
+      return { n, table: p.table, ask: `In this table, which row is a prime implicant?`, fig: { kind: 'qm', n, table: p.table, form: 'sop', step: 'all', hide: true }, options: choice(r, { t: pat(prime, n) }, others.map(x => opt(pat(x, n), 'This row has a tick, because it joined into a bigger one.'))), tell: `${pat(prime, n)} never joined another row, so it has no tick.` };
+    }
+  });
+  function qmWork(r, id, lv) {
+    const kind = QCASE[id], p = qmMap(r, r() < .35 || lv === 2 ? 3 + int(r, 0, 1) : 4, kind, true), { n, q, form } = p, base = { n, table: p.table, res: p.res, form }, txt = z => K.termText(z, n, null, form), lead = code(givenList(p));
+    if (lv === 1) {
+      const ess = q.pis.filter(z => z.essential), k = r();
+      if (id === 'qdc' && k < .5) { const x = one(r, q.xs); return Object.assign(base, { ask: `${lead}. Does cell ${x} get a column in the chart?`, options: [{ t: "No, it is a don't care", ok: true }, { t: 'Yes, every cell in the list gets one', why: 'Only the 1s need covering.' }, { t: 'Only if its row has no tick', why: 'Ticks decide the rows of the chart, not the columns.' }], tell: "Don't cares help rows to join, but they never need covering, so they have no column." }); }
+      if (id === 'qpos' && k < .6) { const z = one(r, q.chart), t = txt(z); return Object.assign(base, { ask: `For POS, how do you read the row ${code(pat(z, n))}?`, options: choice(r, { t }, [opt(K.termText(z, n), 'That is how to read it for SOP. POS needs a sum.'), opt(K.termText({ care: z.care, val: z.care & ~z.val }, n, null, 'pos'), "The marks are the wrong way round. For POS, 0 is plain and 1 gets the ' mark."), opt(K.termText({ care: z.care, val: z.care & ~z.val }, n), 'POS needs a sum, not a product.')]), tell: `For POS, 0 is the plain letter and 1 gets the ' mark: ${t}.` }); }
+      if (ess.length && q.chart.length > 1) { const z = one(r, ess), c = z.marks.find(m => q.chart.filter(w => w.marks.includes(m)).length === 1), no = q.chart.filter(w => !w.essential); return Object.assign(base, { ask: `Column ${c} has a single ×. Which row is essential because of it?`, fig: { kind: 'qm', n, table: p.table, form, step: 'chart' }, options: choice(r, { t: z.name }, [...no, ...ess.filter(w => w !== z)].map(w => opt(w.name, `${w.name} has no × in column ${c}.`))), tell: `Only ${z.name} covers cell ${c}, so ${z.name} must be in the answer.` }); }
+      const m = one(r, q.chart); return Object.assign(base, { ask: `Which term is row ${m.name}?`, fig: { kind: 'qm', n, table: p.table, form, step: 'last' }, options: choice(r, { t: txt(m) }, [...q.chart.filter(w => w !== m).map(w => opt(txt(w), `That is ${w.name}.`)), opt(K.termText({ care: m.care, val: m.care & ~m.val }, n, null, form), "Check which value gets the ' mark.")]), tell: `${pat(m, n)} reads as ${txt(m)}.` });
+    }
+    if (lv === 3 && r() < .3) return Object.assign(base, { kind: 'text', like: true, short: true, ask: `Type the shortest ${form === 'pos' ? 'product of sums' : 'sum of products'}: ${lead}`, fig: { kind: 'qm', n, table: p.table, form, step: 'chart' }, answer: K.answerText(p.res, n, null, form), tell: `F = ${code(K.answerText(p.res, n, null, form))}` });
+    return Object.assign(base, { kind: 'qm', ask: lead, start: lv === 2 ? { at: 'chart', found: q.cols.slice(1).flat().map(K.cubeKey), pick: [] } : null });
+  }
+  Object.assign(RULES, { qdash: ['Compare the two rows place by place.', "1 is the plain letter, 0 gets the ' mark, and a dash is left out."], qcomb: ['Dashes must line up.', 'Exactly one other bit may differ.'], qsop: ['Read down each column of the chart.', 'A column with one × needs that row.'], qdc: ['Xs are used for joining only.', 'Only the 1s need covering.'], qpos: ['For POS you work on the 0s.', "0 is the plain letter, 1 gets the ' mark, joined with +."] });
+  function qmProblem(kind, n, r) { r = r || Math.random; if (!kind || kind === 'any') kind = one(r, ['without', 'with', 'pos']); const p = qmMap(r, n, kind), id = { without: 'qsop', with: 'qdc', pos: 'qpos' }[kind]; return { n: p.n, table: p.table, res: p.res, form: p.form, kind: 'qm', skill: id, level: 3, secs: skill(id).secs, start: null, ask: code(givenList(p)) }; }
+
+  /* Someone else's QM work with one mistake in it. */
+  const QM_FIND = { join: ['Two rows were joined that differ in 2 bits', 'Rows join only when one bit differs.'], tick: ['A prime implicant was forgotten', 'Every row with no tick goes into the chart.'], xcol: ["A don't care was given a column", 'Only the cells that must be covered get a column.'], ess: ['An essential row was left out', 'A column with one × needs that row.'], read: ['A row was read the wrong way round', "SOP: 0 gets the ' mark. POS: 1 gets it."] };
+  /* The answer that someone would reach from this chart: the fewest rows that cover every column that can be covered. */
+  function coverOf(rows, cols) {
+    const can = cols.filter(c => rows.some(w => w.marks.includes(c))); let best = null;
+    for (let m = 0; m < 1 << rows.length; m++) {
+      const pick = rows.filter((_, i) => m >> i & 1), cost = pick.reduce((t, w) => t + 100 + K.pop(w.z.care), 0);
+      if ((!best || cost < best.cost) && can.every(c => pick.some(w => w.marks.includes(c)))) best = { pick, cost };
+    }
+    return best;
+  }
+  function qmBroken(n, r, type) {
+    r = r || Math.random; type = type || one(r, Object.keys(QM_FIND));
+    for (let i = 0; i < 600; i++) {
+      const p = qmMap(r, n, type === 'xcol' ? one(r, ['with', 'with', 'pos']) : one(r, ['without', 'with', 'pos'])), { q, form } = p, txt = z => K.termText(z, p.n, null, form), rows = q.chart.map(z => ({ name: z.name, pattern: pat(z, p.n), term: txt(z), marks: z.marks.slice(), ok: z.chosen, z })), cols = q.ones.slice(); let list = q.res.best.map(b => rows.find(w => K.cubeKey(w.z) === K.cubeKey(b))), at = null;
+      if (type === 'join') { const a = one(r, q.cols[0]), b = q.cols[0].find(z => K.pop(z.val ^ a.val) === 2); if (!b) continue; const d = a.val ^ b.val, low = d & -d, z = { care: ((1 << p.n) - 1) & ~low, val: a.val & ~low }; if (q.pis.concat(q.cols.flat()).some(w => K.cubeKey(w) === K.cubeKey(z))) continue; at = `${a.val} and ${b.val} (${K.bin(a.val, p.n)}, ${K.bin(b.val, p.n)}) were joined into ${pat(z, p.n)}`; rows.push({ name: 'P' + (rows.length + 1), pattern: pat(z, p.n), term: txt(z), z, marks: [a.val, b.val].filter(c => q.ones.includes(c)), note: `${a.val},${b.val}` }); }
+      if (type === 'tick') { const z = one(r, rows.filter(w => w.ok)); if (!z || rows.length < 2) continue; at = `${z.pattern} (${z.term}) has no tick, but it is missing from the chart`; rows.splice(rows.indexOf(z), 1); rows.missing = z; }
+      if (type === 'xcol') { const x = q.xs.find(c => q.chart.some(z => K.inCube(z, c))); if (x === undefined) continue; cols.push(x); cols.sort((a, b) => a - b); rows.forEach(w => { if (K.inCube(w.z, x)) w.marks.push(x); }); at = `Cell ${x} is an X`; }
+      if (type === 'ess') { const z = list.find(w => w.z.essential); if (!z || list.length < 2) continue; list = list.filter(w => w !== z); at = `${z.name} is the only row for some columns`; }
+      if (type === 'read') { const z = one(r, list); if (K.letters(z.z) < 1) continue; const bad = K.termText({ care: z.z.care, val: z.z.care & ~z.z.val }, p.n, null, form); at = `${z.name} is ${z.pattern}, which reads as ${z.term}`; z.term = bad; }
+      if (type === 'join' || type === 'tick' || type === 'xcol') {
+        if (rows.length > 10) continue;
+        const c = coverOf(rows, cols), right = q.res.best.reduce((t, b) => t + 100 + K.letters(b), 0), gap = cols.some(v => !rows.some(w => w.marks.includes(v)));
+        if (!c.pick.length || (type === 'join' ? !c.pick.some(w => w.note) : type === 'tick' ? !gap && c.cost <= right : c.cost <= right)) continue; list = c.pick;
+      }
+      const joinList = list.map(w => w.term).join(form === 'pos' ? '' : ' + ');
+      return { n: p.n, table: p.table, res: p.res, form, type, rows, cols, at, shown: joinList, lead: givenList(p), listed: q.pis.filter(z => z.marks.length).map(z => pat(z, p.n)), right: K.answerText(p.res, p.n, null, form), skill: { without: 'qsop', with: 'qdc', pos: 'qpos' }[form === 'pos' ? 'pos' : p.table.includes(2) ? 'with' : 'without'], level: 3, secs: 45, kind: 'find' };
+    }
+    return qmBroken(n, r, 'read');
+  }
+
   function question(id, lv, r) {
-    r = r || Math.random; const q = GEN[id] ? GEN[id](r, lv) : mapQuestion(r, id, lv);
-    q.kind = q.kind || 'choice'; q.skill = id; q.level = lv; q.secs = skill(id).secs * (q.kind === 'draw' ? 1 : lv === 1 ? .6 : .9);
-    if (q.kind !== 'draw') { const R = RULES[id] || RULES.map; const last = q.kind === 'choice' ? q.options.find(o => !o.ok) : null; q.hints = [R[0], R[1], last ? `It is not "${last.t}".` : `The answer starts with ${q.answer[0]}.`]; }
+    r = r || Math.random; const q = GEN[id] ? GEN[id](r, lv) : QCASE[id] ? qmWork(r, id, lv) : mapQuestion(r, id, lv);
+    q.kind = q.kind || 'choice'; q.skill = id; q.level = lv; q.secs = skill(id).secs * (q.kind === 'draw' || q.kind === 'qm' ? 1 : lv === 1 ? .6 : .9);
+    if (q.kind !== 'draw' && q.kind !== 'qm') { const R = RULES[id] || RULES.map; const last = q.kind === 'choice' ? q.options.find(o => !o.ok) : null; q.hints = [R[0], R[1], last ? `It is not "${last.t}".` : `The answer starts with ${q.answer[0]}.`]; }
     return q;
   }
   /* Marks a typed answer. `like` accepts any equal expression; `short` also needs it to be the shortest. */
   function markText(q, text) {
-    const t = text.trim(); if (!q.like) return { ok: q.num ? /^\d+$/.test(t) && +t === +q.answer : t.replace(/\s/g, '') === q.answer };
+    const t = text.trim(); if (q.dash) return { ok: t.replace(/[–—_−xX]/g, '-').replace(/\s/g, '') === q.answer };
+    if (!q.like) return { ok: q.num ? /^\d+$/.test(t) && +t === +q.answer : t.replace(/\s/g, '') === q.answer };
     let f, cost; const n = q.n || 3;
-    try { const e = K.parseExpr(t); if (e.vars.some(v => !N.slice(0, n).includes(v))) return { ok: false, note: `Use only the letters ${N.slice(0, n).join(', ')}.` }; f = K.tableOf(e.tree, N.slice(0, n)); cost = K.sopCost(t); } catch (e) { return { ok: false, retry: true, note: e.message }; }
+    try { const e = K.parseExpr(t); if (e.vars.some(v => !N.slice(0, n).includes(v))) return { ok: false, note: `Use only the letters ${N.slice(0, n).join(', ')}.` }; f = K.tableOf(e.tree, N.slice(0, n)); cost = q.form === 'pos' ? K.posCost(t) : K.sopCost(t); } catch (e) { return { ok: false, retry: true, note: e.message }; }
     if (!q.short) return { ok: f.join() === K.tableOf(K.parseExpr(q.answer).tree, N.slice(0, n)).join() };
     const wrong = q.table.findIndex((v, c) => v !== 2 && v !== f[c]); if (wrong >= 0) return { ok: false, note: `Your answer gives ${f[wrong]} in cell ${wrong}, but the map has ${q.table[wrong]}.`, mistake: f[wrong] ? 'zero' : 'uncovered' };
-    const best = K.costOf(q.res.best); if (!cost) return { ok: false, retry: true, note: 'Write it without brackets, as terms joined by +.' };
+    const best = K.costOf(q.res.best); if (!cost) return { ok: false, retry: true, note: q.form === 'pos' ? 'Write it as sums in brackets, such as (A + B)(C + D).' : 'Write it without brackets, as terms joined by +.' };
     if (cost.groups > best.groups || cost.letters > best.letters) return { ok: false, note: 'That is correct for every cell, but a shorter answer exists.', mistake: 'letter' };
     return { ok: true };
   }
@@ -267,7 +385,10 @@
   const known = (S, id) => S.skills[id] && S.skills[id].score >= 80;
   const gap = (S, id) => allBelow(id).filter(p => !known(S, p)).sort((a, b) => score(S, a) - score(S, b))[0] || null;
   const score = (S, id) => S.skills[id] && S.skills[id].score !== null ? S.skills[id].score : -1;
-  const nextSkill = S => (SKILLS.find(s => S.start && s.id === S.start && !(S.skills[s.id] && S.skills[s.id].done)) || SKILLS.slice(S.start ? SKILLS.findIndex(s => s.id === S.start) : 0).find(s => !(S.skills[s.id] && S.skills[s.id].done)) || SKILLS.find(s => !(S.skills[s.id] && S.skills[s.id].done)) || null);
+  const nextQm = S => track('qm').find(s => !(S.skills[s.id] && S.skills[s.id].done)) || null;
+  const MAPS = track('kmap');
+  const nextMap = S => (MAPS.find(s => S.start && s.id === S.start && !(S.skills[s.id] && S.skills[s.id].done)) || MAPS.slice(S.start ? MAPS.findIndex(s => s.id === S.start) : 0).find(s => !(S.skills[s.id] && S.skills[s.id].done)) || MAPS.find(s => !(S.skills[s.id] && S.skills[s.id].done)) || null);
+  const nextSkill = (S, t) => t === 'qm' ? nextQm(S) : nextMap(S);
 
   /* ---------- Placement quiz: walk up, stop at the first gap ---------- */
   const QUIZ = [['Binary numbers', 'binary'], ['Logic', 'logic'], ['Minterms', 'minterms'], ['Gray code', 'gray'], ['Neighbours', 'map2'], ['Largest group', 'map4']];
@@ -298,6 +419,7 @@
   const MISTAKES = {
     small: ['Group too small', 'Always make groups as big as possible.'], zero: ['Covers a 0', 'Check every cell in the group.'], uncovered: ['A 1 is left out', 'Check that every 1 is covered.'],
     extra: ['A group is not needed', 'Stop when all the 1s are covered.'], label: ['Wrong label order', 'Gray code goes 00, 01, 11, 10.'], letter: ['A letter was not removed', 'Read a term from the letters that stay the same.'],
+    qjoin: ['QM rows not joined', 'Compare every row with the next group.'],
     size: ['Wrong group size', 'Sizes must be 1, 2, 4, 8, 16, 32 or 64.'], block: ['Not one full block', 'Every cell needs its neighbours in the group.'], longer: ['Too many groups', 'Fewer groups means fewer gates.']
   };
   const topMistake = S => { const c = {}; S.answers.forEach(a => { if (a.mistake) c[a.mistake] = (c[a.mistake] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || null; };
@@ -361,7 +483,19 @@
 
   /* ---------- Exam ---------- */
   function paper(ids, count, r, S) { r = r || Math.random; return range(count).map(i => { const p = S ? unseen(S, () => mapFor(r, ids[i % ids.length])) : mapFor(r, ids[i % ids.length]); return { skill: ids[i % ids.length], n: p.n, table: p.table, map: Array(1 << p.n).fill(0), groups: [], terms: [], final: '' }; }); }
+  function qmPaper(kinds, count, S) { return range(count).map(i => { const p = unseen(S, () => qmProblem(kinds[i % kinds.length], Math.random() < .4 ? 3 : 4)); return { qm: true, skill: p.skill, n: p.n, table: p.table, form: p.form, state: {}, final: '' }; }); }
+  /* QM: joining 4, picking rows 3, final answer 3. Picking is marked on the right chart, so an early slip counts once. */
+  function markQm(Q) {
+    const { n, table, form } = Q, q = K.qm(table, n, form), all = q.cols.slice(1).flat(), found = (Q.state.found || []).length, names = N.slice(0, n), steps = [], w = form === 'pos' ? '0' : '1';
+    steps.push({ name: 'Join rows', got: Math.floor(4 * found / all.length), of: 4, note: `${found} of ${all.length} joined rows found.`, mistake: found < all.length ? 'qjoin' : null });
+    const pick = (Q.state.pick || []).map(k => q.pis.find(p => K.cubeKey(p) === k)).filter(Boolean), got = new Set(pick.flatMap(p => p.marks)), miss = q.ones.filter(c => !got.has(c)), a = K.costOf(pick), b = K.costOf(q.res.best), best = !miss.length && a.groups === b.groups && a.letters === b.letters;
+    steps.push({ name: 'Pick rows', got: best ? 3 : !pick.length ? 0 : !miss.length ? 2 : 1, of: 3, note: best ? 'Every column is covered with the fewest rows.' : !pick.length ? 'No rows picked.' : miss.length ? `Not covered: ${miss.join(', ')}.` : 'Everything is covered, but fewer rows or letters are enough.', mistake: best ? null : miss.length ? 'uncovered' : 'extra' });
+    const m = markText({ like: true, short: true, n, table, res: q.res, form }, Q.final || ''), wrote = (Q.final || '').trim(); let right = false; try { const f = K.tableOf(K.parseExpr(wrote).tree, names); right = table.every((v, c) => v === 2 || v === f[c]); } catch (_) { /* not readable */ }
+    steps.push({ name: 'Final answer', got: m.ok ? 3 : right ? 2 : 0, of: 3, note: m.ok ? 'Correct, and as short as possible.' : !wrote ? 'No answer written.' : right ? 'Correct, but a shorter answer exists.' : `It does not match the ${w}s in the question.`, mistake: m.ok ? null : 'letter' });
+    return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(q.res, n, null, form) };
+  }
   function markPaper(Q) {
+    if (Q.qm) return markQm(Q);
     const { n, table, map } = Q, wrong = range(1 << n).filter(c => map[c] !== table[c]), res = K.solveTable(map, n, 'sop'), names = N.slice(0, n), steps = [];
     steps.push({ name: 'Fill the map', got: Math.max(0, 3 - wrong.length), of: 3, note: wrong.length ? `Wrong cell${wrong.length > 1 ? 's' : ''}: ${wrong.slice(0, 8).join(', ')}${wrong.length > 8 ? '...' : ''}.` : 'Every cell is right.' });
     const c = K.check(Q.groups, map, n, res), part = { longer: 3, extra: 3, uncovered: 2, small: 2, block: 1, size: 1, zero: 1 }; const nothing = !Q.groups.length;
@@ -376,6 +510,6 @@
     return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(K.solveTable(table, n, 'sop'), n) };
   }
 
-  const API = { SKILLS, skill, allBelow, LESSONS, groupOf, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, mark, unseen, surprise, paper, markPaper, wraps, spans };
+  const API = { SKILLS, skill, allBelow, LESSONS, track, nextQm, qmProblem, qmBroken, QM_FIND, givenList, qmMap, groupOf, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, mark, unseen, surprise, paper, qmPaper, markPaper, wraps, spans };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KL = API;
 })(typeof self !== 'undefined' ? self : this);

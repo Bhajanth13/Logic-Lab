@@ -1,7 +1,7 @@
 {
   "name": "K-map Studio",
   "short_name": "K-map",
-  "description": "Solve and learn Karnaugh maps in 3D, with Verilog and VHDL.",
+  "description": "Solve and learn Karnaugh maps in 3D and the QM method, with Verilog and VHDL.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

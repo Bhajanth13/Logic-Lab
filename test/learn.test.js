@@ -14,7 +14,12 @@ log('questions for ten skills at three levels');
 // Lessons: every group drawn fits its map, and a finished example is a shortest answer.
 for (const s of L.SKILLS) { const st = L.LESSONS[s.id].steps; assert.ok(st.length >= 4); for (const [h, p, v] of st) { assert.ok(h && v.k); if (v.k !== 'map') continue; const t = K.listTable(v.ones, v.xs, v.n, 1); for (const g of [...(v.show || []), ...(v.dots ? [v.dots] : [])]) { const c = L.groupOf(g, v.n); assert.ok(K.cellsToCube(c, v.n), g); assert.ok(c.every(x => t[x] !== 0), s.id + ' ' + g); } if (v.show && v.show.length > 1) assert.ok(K.check(v.show.map(g => L.groupOf(g, v.n)), t, v.n).ok, s.id + h); assert.ok(p || v.hl !== undefined); } }
 assert.ok(K.check([L.groupOf("BCD'", 4), L.groupOf("AC'", 4)], K.listTable('6,8,9,12,13,14', '', 4, 1), 4).ok);
+for (const id of ['qdash', 'qcomb', 'qsop', 'qdc', 'qpos']) for (const [h, p, v] of L.LESSONS[id].steps) if (v.k === 'qm') { const q = K.qm(K.listTable(v.ones, v.xs || '', v.n, 1), v.n, v.form || 'sop'); assert.ok(['group', 'chart', 'answer', ...q.cols.slice(1).map((_, i) => 'col' + (i + 1))].includes(v.step), id + v.step); }
+{ const q = K.qm(K.listTable('6,8,9,12,13,14', '', 4, 1), 4, 'sop'); assert.deepEqual(q.pis.map(p => K.pattern(p, 4)).sort(), ['-110', '1-0-', '11-0']); assert.equal(q.pis.filter(p => p.essential).length, 2); assert.equal(K.answerText(q.res, 4), "AC' + BCD'"); }
 log('lesson steps match their maps');
+for (const kind of ['without', 'with', 'pos']) for (const n of [3, 4, 5]) for (let i = 0; i < 150; i++) { const p = L.qmProblem(kind, n, r), q = K.qm(p.table, p.n, p.form); assert.equal(p.form, kind === 'pos' ? 'pos' : 'sop'); if (kind !== 'pos') assert.equal(p.table.includes(2), kind === 'with'); assert.ok(q.res.best.length >= 2 && q.cols.length > 1); assert.ok(L.markText({ like: true, short: true, n: p.n, table: p.table, res: p.res, form: p.form }, K.answerText(p.res, p.n, null, p.form)).ok); }
+for (const type of Object.keys(L.QM_FIND)) for (let i = 0; i < 60; i++) { const b = L.qmBroken(4, r, type); assert.equal(b.type, type); assert.ok(b.at && b.rows.length); assert.ok(!L.markText({ like: true, short: true, n: b.n, table: b.table, res: b.res, form: b.form, answer: b.right }, b.shown).ok, type + ' must show a wrong answer'); }
+log('QM problems: without Xs, with Xs and POS');
 
 // Mistakes planted for "Find the mistake".
 for (const type of L.FIND) for (const n of [3, 4, 5]) for (let i = 0; i < 40; i++) { const b = L.broken(n, r, type); assert.equal(b.type, type); }
