@@ -1,0 +1,26 @@
+{
+  "name": "K-map Studio",
+  "short_name": "K-map",
+  "description": "Solve and learn Karnaugh maps in 3D, with Verilog and VHDL.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#13203c",
+  "theme_color": "#13203c",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Solve a map", "url": "./#solve", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Daily puzzle", "url": "./#daily", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "icons/screen-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Solving a 4-variable map" },
+    { "src": "icons/screen-phone.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "K-map Studio on a phone" }
+  ]
+}
