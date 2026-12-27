@@ -11,7 +11,7 @@
 
   /* ---------- Saved data ---------- */
   const start = () => Object.assign(L.blank(), {
-    method: 'kmap', decks: {}, dq: { kase: null, n: 4 },
+    method: 'kmap', course: { open: 'signals', done: {} }, dq: { kase: null, n: 4 },
     settings: { swap: false, reverse: false, calm: false, view: '3d', theme: 'auto' }, exam: null,
     solve: { n: 4, names: ['A', 'B', 'C', 'D'], table: K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1), form: 'sop', input: 'ask', kind: 'm', tab: 'circuit', style: { verilog: 'flow', vhdl: 'flow' }, module: 'kmap', out: '', mode: 'solve', expr: '' }
   });
@@ -46,6 +46,10 @@
     if (App.save) return App.save(name, data);
     const b = data instanceof Blob ? data : new Blob([data], { type: 'text/plain' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(name + ' saved');
   }
+  const { ic, sign } = KI;
+  /* A tool: an icon with a short name under it. A round one has the icon alone. */
+  const tool = (at, icon, name, more) => `<button type="button" class="tool" ${at} ${more || ''}>${ic(icon)}<span>${name}</span></button>`;
+  const round = (at, icon, name, more) => `<button type="button" class="rnd" ${at} aria-label="${name}" title="${name}" ${more || ''}>${ic(icon)}</button>`;
   const seg = (name, list, val, label) => `<div class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button type="button" data-act="${name}" data-v="${v}" aria-pressed="${String(v) === String(val)}">${t}</button>`).join('')}</div>`;
   const X = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const layoutOpts = () => ({ swap: S.settings.swap, reverse: S.settings.reverse });
@@ -80,7 +84,7 @@
       try { const m = await scene(); if (dead || me !== asked || !want3d()) return; live.forEach(q => q !== api && q.pause()); stage.innerHTML = ''; b = m.board(stage, full()); tools(); } catch (_) { sceneBad = true; drop(); flat(); tools(); }
     }
     function tools() {
-      bar.innerHTML = (hasGL() && !sceneBad ? seg('view', [['3d', '3D'], ['flat', 'Flat']], S.settings.view, 'Map view') : '<span></span>') + `<div class="row">${b && o.n > 4 ? `<button class="btn" type="button" data-m="stack">${b.stacked ? 'Lay flat' : 'Stack layers'}</button>` : ''}${b ? '<button class="btn xtop" type="button" data-m="top">From above</button><button class="btn" type="button" data-m="reset">Reset view</button>' : ''}</div>`;
+const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? round(`data-act="view" data-v="${v3 ? 'flat' : '3d'}"`, v3 ? 'flat' : 'cube', v3 ? 'Show it flat' : 'Show it in 3D') : '') + (b ? round('data-m="reset"', 'reset', 'Reset the view') : '') + (b && o.n > 4 ? round('data-m="stack"', 'layers', b.stacked ? 'Lay the maps side by side' : 'Stack the maps') : '');
     }
     host.onclick = e => {
       const c = e.target.closest('[data-cell]'); if (c && o.tap) return o.tap(+c.dataset.cell);
@@ -118,7 +122,7 @@
   /* ---------- Drawing groups by hand ---------- */
   function mountPad(host, o) {
     const n = o.n, names = o.names || K.LETTERS.slice(0, n); let groups = (o.groups || []).map(g => g.slice()), sel = [], bad = null, hl = null, tip = null, run = 0;
-    host.innerHTML = `<div class="pad"><div data-map></div><div class="row padbar"><button class="btn main" type="button" data-p="add">Add group</button><button class="btn" type="button" data-p="undo">Undo</button><button class="btn" type="button" data-p="clear">Clear</button><span class="mute small" data-count></span></div><div class="chips" data-list></div></div>`;
+    host.innerHTML = `<div class="pad"><div data-map></div><div class="row padbar"><button class="btn main" type="button" data-p="add"></button>${round('data-p="undo"', 'undo', 'Undo')}<span class="mute small" data-count></span></div><div class="chips" data-list></div></div>`;
     const lock = o.groups ? o.groups.length : 0;
     const view = () => ({ groups: groups.map((c, i) => ({ cells: c, color: i })), sel, hl, bad: bad || [], hint: tip, hintRun: run });
     const map = mountMap($('[data-map]', host), Object.assign({ n, names, table: o.table, tap: c => { if (o.locked && o.locked()) return; bad = null; hl = null; sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; draw(); } }, view()));
@@ -126,8 +130,8 @@
     const same = (a, b) => a.length === b.length && a.every(c => b.includes(c));
     function draw() {
       if (tip && groups.some(g => same(g, tip))) tip = null;      // that group is drawn now
-      map.update(view()); const add = $('[data-p=add]', host); add.disabled = !sel.length; add.textContent = sel.length ? `Add group of ${sel.length}` : 'Add group';
-      $('[data-count]', host).textContent = sel.length ? '' : groups.length ? '' : 'Tap the cells of one group, then add it.'; $('[data-p=undo]', host).disabled = !sel.length && groups.length <= lock; $('[data-p=clear]', host).disabled = !sel.length && groups.length <= lock;
+      map.update(view()); const add = $('[data-p=add]', host); add.hidden = !sel.length; add.innerHTML = `${ic('plus')}Group of ${sel.length}`;
+      $('[data-count]', host).textContent = sel.length ? '' : groups.length ? '' : 'Tap the cells of one group.'; $('[data-p=undo]', host).hidden = !sel.length && groups.length <= lock;
       $('[data-list]', host).innerHTML = groups.map((g, i) => `<span class="chip g${i % 8}">${o.hideTerms ? `Cells ${g.slice(0, 4).join(', ')}${g.length > 4 ? '...' : ''}` : name(g)}${i < lock ? '&nbsp;' : `<button type="button" data-x="${i}" aria-label="Remove group ${i + 1}">×</button>`}</span>`).join('');
       o.change && o.change(groups);
     }
@@ -135,8 +139,7 @@
       const p = e.target.closest('[data-p]'), x = e.target.closest('[data-x]'); if ((!p && !x) || (o.locked && o.locked())) return; bad = null; hl = null;
       if (x) groups.splice(+x.dataset.x, 1);
       else if (p.dataset.p === 'add') { const s = sel.slice().sort((a, b) => a - b); if (groups.some(g => g.slice().sort((a, b) => a - b).join() === s.join())) toast('That group is already drawn'); else groups.push(s); sel = []; }
-      else if (p.dataset.p === 'undo') { if (sel.length) sel = sel.slice(0, -1); else groups.pop(); }
-      else { sel = []; groups = groups.slice(0, lock); }
+      else if (sel.length) sel = sel.slice(0, -1); else groups.pop();
       draw();
     });
     draw();
@@ -156,7 +159,7 @@
   function route() {
     let h = location.hash.slice(1); if (!views[h]) h = 'solve';
     off.forEach(f => f()); off = []; [...live].forEach(m => m.destroy()); if (dlg.open) dlg.close();
-    const tab = { lesson: 'learn', quiz: 'learn', folding: 'learn', memory: 'learn', slides: 'learn', deck: 'learn' }[h] || h; $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    const tab = { lesson: 'learn', quiz: 'learn', folding: 'learn', memory: 'learn', slides: 'learn', deck: 'learn', check: 'learn' }[h] || h; $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     showMethod(); main.innerHTML = '<div data-view></div>'; const el = main.firstChild; views[h](el); scrollTo(0, 0);
   }
   const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
@@ -167,9 +170,9 @@
   const PRESETS = [['Worked example', 4, '0,2,5,7,8,10,13,14', '3,11,15'], ['Full adder, sum', 3, '1,2,4,7', ''], ['Full adder, carry', 3, '3,5,6,7', ''], ['Majority of 5', 5, '7,11,13,14,15,19,21,22,23,25-31', ''], ['7-segment display, segment a', 4, '0,2,3,5-9', '10-15'], ['Even parity checker', 4, '0,3,5,6,9,10,12,15', ''], ['Two equal answers', 3, '0,1,2,5,6,7', ''], ['Six variables', 6, '5,7,13,15,21,23,29,31,37,39,45,47,53,55,61,63,0,32', '16,48']];
   const undo = [], redo = [];
   views.solve = el => {
-    const P = S.solve; let pane = S.solve.mode === 'try' ? 'why' : 'ask', res = {}, pick = 0, hl = null, lit = null, map = null, pad = null, verdict = null, texts = null, error = null;
+    const P = S.solve; let pane = isQM() && phone.matches ? 'none' : S.solve.mode === 'try' ? 'why' : 'ask', res = {}, pick = 0, hl = null, lit = null, map = null, pad = null, verdict = null, texts = null, error = null;
     el.innerHTML = `<div class="work"><section class="readout"><div class="wrap"><div data-r="form"></div><div class="answer" data-r="answer" aria-live="polite"></div><div class="meta" data-r="meta"></div></div></section>
-      <div class="wrap bench" data-pane="${pane}"><h1 class="skip">Solve a K-map</h1><div class="b-map fit"><div data-r="map"></div></div><div class="b-tabs" data-r="ptabs"></div><div class="b-in"><div class="controls" data-r="ctl"></div><div data-r="input"></div><div class="row" data-r="acts"></div><div data-r="why"></div></div><div class="b-out"><div data-r="tabs"></div><div data-r="out"></div></div></div></div>`;
+      <div class="wrap bench" data-pane="${pane}"><h1 class="skip">Solve a K-map</h1><div class="b-map fit">${isQM() ? '<button class="qline" type="button" data-act="pane" data-v="ask" data-r="qline"></button>' : ''}<div data-r="map"></div></div><div class="b-tabs" data-r="ptabs"></div><div class="b-in"><div class="controls" data-r="ctl"></div><div data-r="input"></div><div class="row" data-r="acts"></div><div data-r="why"></div></div><div class="b-out"><div data-r="tabs"></div><div data-r="out"></div></div></div></div>`;
     const part = k => $(`[data-r=${k}]`, el);
     const isVar = v => P.names.some(x => x.toUpperCase() === v.toUpperCase());
     const outName = () => { const w = P.out && !isVar(P.out) ? P.out : ''; return w || K.freeOutput(P.names); };
@@ -192,12 +195,17 @@
     function all(input) { save(); res = solved(P.form); if (input !== false) { controls(); inputs(); } board(); live2(); acts(); }
     function live2() { readout(); why(); tabs(); output(); }
 
-    function controls() { if (qmOn) { const k = Q.caseOf(P.table, P.form), C = [['without', 'No Xs'], ['with', 'With Xs'], ['pos', 'POS']]; part('ctl').innerHTML = seg('case', [['without', "No X"], ['with', 'With X'], ['pos', 'POS']], k, 'QM case') + `<div class="two"><select id="kase" class="sm" aria-label="QM case">${C.map(([v, t]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${t}</option>`).join('')}</select>` + pickers(); return; }
-      part('ctl').innerHTML = seg('mode', [['solve', 'Solve it for me'], ['try', 'Let me group']], P.mode, 'Who draws the groups') + `<div class="two"><select id="md" class="sm" aria-label="Who draws the groups"><option value="solve">Solve it</option><option value="try" ${mine() ? 'selected' : ''}>I group</option></select>` + pickers(); }
-    function pickers() { return `<select id="how" aria-label="How to enter the problem">${[['ask', 'Question'], ...(qmOn ? [] : [['map', 'Tap the map']]), ['table', 'Truth table'], ['min', 'Minterms'], ['max', 'Maxterms'], ['expr', 'Expression']].map(([v, t]) => `<option value="${v}" ${P.input === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select id="nv" aria-label="Number of variables">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${P.n === n ? 'selected' : ''}>${n} ${phone.matches || short.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div>`; }
+    function controls() {
+      part('ctl').innerHTML = (qmOn ? seg('case', [['without', 'No X'], ['with', 'With X'], ['pos', 'POS']], Q.caseOf(P.table, P.form), 'QM case') : seg('mode', [['solve', ic('wand') + 'Solve'], ['try', ic('hand') + 'I group']], P.mode, 'Who draws the groups')) + `<select id="nv" aria-label="Number of variables">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${P.n === n ? 'selected' : ''}>${n} vars</option>`).join('')}</select>`;
+    }
+    /* Everything that is not needed all the time. */
+    const WAYS = [['ask', 'sum', 'Question'], ['map', 'flat', 'Tap the map'], ['table', 'table', 'Truth table'], ['min', 'list', 'Minterms'], ['max', 'prod', 'Maxterms'], ['expr', 'text', 'Expression']];
+    function more() {
+      openDialog('Tools', `<h3>Enter it as</h3><div class="toolgrid">${WAYS.filter(w => !qmOn || w[0] !== 'map').map(([v, i, t]) => tool(`data-do="how:${v}"`, i, t, `aria-pressed="${P.input === v}"`)).join('')}</div><h3>More</h3><div class="toolgrid">${tool('data-do="act:presets"', 'book', 'Examples')}${tool('data-do="act:clear"', 'trash', 'Clear')}${tool('data-do="act:redo"', 'redo', 'Redo', redo.length ? '' : 'disabled')}${tool('data-do="act:png"', 'image', 'Save image')}</div>`, { on: d => { const [k, v] = d.split(':'); dlg.close(); if (k === 'act') return run(v); P.input = v; texts = null; error = null; if (v === 'expr') P.expr = K.answerText(solved(P.form), P.n, P.names, P.form); save(); inputs(); show('ask'); } });
+    }
     /* Small screens show one panel at a time under the map. */
     const show = p => { pane = p; $('.bench', el).dataset.pane = p; ptabs(); };
-    function ptabs() { part('ptabs').innerHTML = seg('pane', [['ask', 'Question'], ['why', mine() ? 'Check' : 'Why'], ['circuit', 'Circuit'], ['verilog', 'Verilog'], ['vhdl', 'VHDL'], ...(qmOn ? [] : [['steps', 'Steps']])], pane === 'out' ? P.tab : pane, 'Panel'); }
+    function ptabs() { part('ptabs').innerHTML = seg('pane', [['ask', ic('pen') + 'Question'], ['why', mine() ? ic('check') + 'Check' : ic('why') + 'Why'], ...outs()], pane === 'out' ? P.tab : pane, 'Panel'); }
     const tight = s => s.replace(/, /g, ',');
     const listText = v => K.pick(P.table, v).join(', ');
     function inputs() {
@@ -214,7 +222,8 @@
       part('input').innerHTML = h + '<div data-r="err"></div>'; share(); showErr();
     }
     /* The two number boxes share one line by how much is typed in each. */
-    function share() { [['#qc', 6], ['#qx', 3]].forEach(([k, min]) => { const b = $(k, el); if (b) b.style.flexGrow = Math.max(min, b.value.length + 1.4 + (document.activeElement === b ? 2 : 0)); }); }
+    function share() { [['#qc', 6], ['#qx', 3]].forEach(([k, min]) => { const b = $(k, el); if (b) b.style.flexGrow = Math.max(min, b.value.length + 1.4 + (document.activeElement === b ? 2 : 0)); });
+      ['#qc', '#qx'].forEach(k => { const b = $(k, el); if (!b) return; b.style.fontSize = ''; if (document.activeElement === b) return; let f = parseFloat(getComputedStyle(b).fontSize); while (b.scrollWidth > b.clientWidth && f > 10.5) b.style.fontSize = (f -= .5) + 'px'; }); }
     el.addEventListener('focusin', share); el.addEventListener('focusout', () => setTimeout(share));
     function showErr() {
       const b = part('err'); if (!b) return; if (!error) { b.innerHTML = ''; return; }
@@ -252,7 +261,8 @@
         map = mountMap(h, { n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit, tap });
       } else if (map) map.update({ n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit });
     }
-    function acts() { part('acts').innerHTML = `<button class="btn" type="button" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button class="btn" type="button" data-act="redo" ${redo.length ? '' : 'disabled'}>Redo</button><button class="btn" type="button" data-act="clear">Clear</button><button class="btn" type="button" data-act="random">Random</button><button class="btn" type="button" data-act="presets">Examples</button><button class="btn" type="button" data-act="png" aria-label="Save image"><span class="lg">Save image</span><span class="sm">Image</span></button>`; }
+    function qline() { const b = part('qline'), xs = K.pick(P.table, 2), pos = P.kind === 'M'; if (b) b.innerHTML = `<code>${esc(outName())}(${P.names.join(',')}) = ${pos ? 'ΠM' : 'Σm'}(${K.pick(P.table, pos ? 0 : 1).join(',')})${xs.length ? ` ${pos ? '·' : '+'} d(${xs.join(',')})` : ''}</code><span>Edit</span>`; }
+    function acts() { qline(); part('acts').innerHTML = tool('data-act="undo"', 'undo', 'Undo', undo.length ? '' : 'disabled') + tool('data-act="random"', 'dice', 'Random') + tool('data-act="more"', 'more', 'More'); }
     /* Phones: the equation stays on one line. Shrink it to fit, then let it slide sideways. */
     function oneLine() {
       const a = part('answer'); a.style.fontSize = ''; a.classList.remove('more'); if (!phone.matches) return;
@@ -272,10 +282,10 @@
       part('meta').innerHTML = (s.constant !== null ? 'Always the same value' : `<b>${g.total} gate${g.total === 1 ? '' : 's'}</b><span class="xtra"><br>${c.groups} group${c.groups === 1 ? '' : 's'}, ${c.letters} letters</span>`);
     }
     function lessonFor(c) { const cells = K.cubeCells(c, P.n); return cells.some(x => P.table[x] === 2) ? 'dontcare' : L.spans(c, P.n) ? 'map' + P.n : P.n === 4 && cells.join() === '0,2,8,10' ? 'map4' : L.wraps(c, P.n) ? 'map3' : 'map' + P.n; }
-    const teach = (id, t) => `<button class="btn bare" type="button" data-act="teach" data-v="${id}">Teach me: ${t || L.skill(id).name}</button>`;
+    const teach = (id, t) => `<button class="btn bare" type="button" data-act="teach" data-v="${id}">${ic('book')}${t || L.skill(id).name}</button>`;
     function why() {
       const s = shown(), form = mine() ? 'sop' : P.form; let h = '';
-      if (mine()) { h = `<div class="row"><button class="btn main" type="button" data-act="check">Check my grouping</button><button class="btn" type="button" data-act="tip">Hint</button></div>`; if (verdict) h += `<div class="say ${verdict.ok ? 'good' : ''}" style="margin-top:12px"><b>${verdict.ok ? 'Correct' : 'Not yet'}</b><span>${verdict.ok ? 'This is one of the shortest answers.' + (verdict.others ? ' There is another answer just as short.' : '') : verdict.msg}</span></div>`; }
+      if (mine()) { h = `<div class="row"><button class="btn main" type="button" data-act="check">${ic('check')}Check</button>${round('data-act="tip"', 'bulb', 'Hint')}</div>`; if (verdict) h += `<div class="say ${verdict.ok ? 'good' : ''}" style="margin-top:12px"><b>${verdict.ok ? 'Correct' : 'Not yet'}</b><span>${verdict.ok ? 'This is one of the shortest answers.' + (verdict.others ? ' There is another answer just as short.' : '') : verdict.msg}</span></div>`; }
       const c = hl !== null ? s.cubes[hl] : null;
       if (c) {
         const cells = K.cubeCells(c, P.n);
@@ -286,7 +296,8 @@
       } else if (!mine()) h = `<p class="mute">Every ${s.constant ? '1 and X fills the map' : 'cell can be 0'}, so no groups are needed.</p>`;
       part('why').innerHTML = h;
     }
-    function tabs() { ptabs(); part('tabs').innerHTML = seg('tab', [['circuit', 'Circuit'], ['verilog', 'Verilog'], ['vhdl', 'VHDL'], ...(qmOn ? [] : [['steps', 'Steps']])], P.tab, 'Result'); }
+    function outs() { return [['circuit', ic('gate') + 'Circuit'], [P.tab === 'vhdl' ? 'vhdl' : 'verilog', ic('code') + 'Code'], ...(qmOn ? [] : [['steps', ic('steps') + 'Steps']])]; }
+    function tabs() { ptabs(); part('tabs').innerHTML = seg('tab', outs(), P.tab, 'Result'); }
     const STYLES = [['flow', 'Dataflow'], ['gates', 'Gates'], ['table', 'Truth table'], ['bench', 'Testbench']];
     const hdlFor = lang => { const own = mine() && pad && pad.groups.length && pad.groups.every(g => K.cellsToCube(g, P.n)); return K.hdl(lang, P.style[lang], { n: P.n, names: P.names, table: P.table, form: own ? 'sop' : P.form, res: own ? { constant: null, best: pad.groups.map(g => K.cellsToCube(g, P.n)) } : res, module: K.nameProblem(P.module) ? 'kmap' : P.module, out: outName() }); };
     function paintCode(code, lang) {
@@ -302,8 +313,8 @@
       } else if (P.tab === 'steps') o.innerHTML = steps();
       else {
         const lang = P.tab, bad = K.nameProblem(P.module), code = hdlFor(lang);
-        const known = $('#mod', o) && o.dataset.lang === lang; if (!known) { o.dataset.lang = lang; o.innerHTML = `<div class="stackv hdl"><div data-c="style"></div><div class="lists"><label class="f">${lang === 'verilog' ? 'Module' : 'Entity'} name<input class="code" id="mod" type="text" autocomplete="off" spellcheck="false" value="${esc(P.module)}"></label><label class="f">Output name<input class="code" id="oname" type="text" autocomplete="off" spellcheck="false" value="${esc(outName())}"></label></div><div data-c="err"></div><div class="code"><div class="codebar"><span class="file"></span><button type="button" data-act="copycode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span>Copy</span></button><button type="button" data-act="dlcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg><span>Save</span></button></div><pre tabindex="0" aria-label="${lang === 'verilog' ? 'Verilog' : 'VHDL'} code"></pre></div><p class="mute small" data-c="note"></p></div>`; }
-        $('[data-c=style]', o).innerHTML = seg('style', STYLES, P.style[lang], 'Code style'); const pre = $('pre', o), was = pre.dataset.of; pre.innerHTML = paintCode(code, lang); pre.dataset.of = lang + P.style[lang]; if (was !== pre.dataset.of) pre.scrollTo(0, 0); $('.file', o).textContent = fileName(lang); $('[data-act=dlcode]', o).setAttribute('aria-label', 'Save ' + fileName(lang)); if (document.activeElement !== $('#oname', o)) $('#oname', o).value = outName();
+        const known = $('#mod', o) && o.dataset.lang === lang; if (!known) { o.dataset.lang = lang; o.innerHTML = `<div class="stackv hdl"><div data-c="style"></div><div class="lists"><label class="f">${lang === 'verilog' ? 'Module' : 'Entity'}<input class="code" id="mod" type="text" autocomplete="off" spellcheck="false" value="${esc(P.module)}"></label><label class="f">Output<input class="code" id="oname" type="text" autocomplete="off" spellcheck="false" value="${esc(outName())}"></label></div><div data-c="err"></div><div class="code"><div class="codebar"><span class="file"></span><button type="button" data-act="copycode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span>Copy</span></button><button type="button" data-act="dlcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg><span>Save</span></button></div><pre tabindex="0" aria-label="${lang === 'verilog' ? 'Verilog' : 'VHDL'} code"></pre></div><p class="mute small" data-c="note"></p></div>`; }
+        $('[data-c=style]', o).innerHTML = `<div class="row">${seg('tab', [['verilog', 'Verilog'], ['vhdl', 'VHDL']], lang, 'Language')}<select id="style" aria-label="Code style">${STYLES.map(([v, t]) => `<option value="${v}" ${v === P.style[lang] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`; const pre = $('pre', o), was = pre.dataset.of; pre.innerHTML = paintCode(code, lang); pre.dataset.of = lang + P.style[lang]; if (was !== pre.dataset.of) pre.scrollTo(0, 0); $('.file', o).textContent = fileName(lang); $('[data-act=dlcode]', o).setAttribute('aria-label', 'Save ' + fileName(lang)); if (document.activeElement !== $('#oname', o)) $('#oname', o).value = outName();
         const clash = P.out && isVar(P.out); $('[data-c=err]', o).innerHTML = bad ? `<p class="err">${esc(bad)} Using "kmap" for now.</p>` : clash ? `<p class="err">${esc(P.out)} is already an input. Using ${esc(outName())}.</p>` : '';
         $('[data-c=note]', o).textContent = { flow: 'One line, straight from the shortest answer.', gates: 'One line for each gate in the circuit.', table: "Written from the truth table. Don't cares are left for the synthesis tool to choose.", bench: `Runs ${lang === 'verilog' ? 'the module' : 'the entity'} through every input row and reports PASS or FAIL. Compile it with one of the other styles.` }[P.style[lang]];
       }
@@ -333,8 +344,7 @@
       const v = e.target.value;
       if (e.target.id === 'nv') { const n = +v, t = Array(1 << n).fill(0).map((_, i) => P.table[i] || 0); if (n !== P.n) { lit = null; change({ n, table: t }); } }
       if (e.target.id === 'kind') { P.kind = v; inputs(); typed(); }
-      if (e.target.id === 'md') setMode(v); if (e.target.id === 'kase') setCase(v);
-      if (e.target.id === 'how') { P.input = v; texts = null; error = null; if (v === 'expr') P.expr = K.answerText(solved(P.form), P.n, P.names, P.form); save(); inputs(); }
+      if (e.target.id === 'style') { P.style[P.tab] = v; save(); output(); }
     });
     el.addEventListener('click', async e => {
       const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, v = b.dataset.v;
@@ -346,19 +356,21 @@
       if (a === 'clash') { const c = error.fix.clash, k = +v ? 0 : 1; texts[k] = K.parseList(texts[k], P.n).filter(x => x !== c).join(', '); error = null; inputs(); typed(); }
       if (a === 'term') setHl(hl === +v ? null : +v);
       if (a === 'tab') { P.tab = v; save(); tabs(); output(); }
-      if (a === 'style') { P.style[P.tab] = v; save(); output(); }
-      if (a === 'undo') travel(undo, redo); if (a === 'redo') travel(redo, undo);
-      if (a === 'clear') { lit = null; change({ table: Array(1 << P.n).fill(0) }); }
-      if (a === 'random') { lit = null; change({ table: K.randomTable(P.n, Math.random, .45, .12) }); }
-      if (a === 'presets') { const LIST = qmOn ? [...QPRESETS, ...PRESETS] : PRESETS; openDialog('Examples', `<div class="opts">${LIST.map((p, i) => `<button type="button" data-do="${i}"><b>${p[0]}</b> <span class="mute">${p[1]} variables</span></button>`).join('')}</div>`, { on: i => { const p = LIST[i]; dlg.close(); lit = null; if (p[4]) P.form = p[4]; P.qstep = 'group'; change({ n: p[1], table: K.listTable(p[2], p[3], p[1], 1) }); } }); }
       if (a === 'other') { pick = (pick + 1) % res.answers.length; res = solved(P.form); hl = null; board(); live2(); }
       if (a === 'teach') openTopic(v);
       if (a === 'copycode') { copy(hdlFor(P.tab), P.tab === 'verilog' ? 'Verilog' : 'VHDL'); const t = $('span', b); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1600); }
       if (a === 'dlcode') saveFile(fileName(P.tab), hdlFor(P.tab));
       if (a === 'tip' && !pad.hint(K.solveTable(P.table, P.n, 'sop'))) toast(pad.groups.length ? 'Every group you need is drawn. Remove any extra one.' : 'This map needs no groups');
       if (a === 'check') { if (pad.pending) toast('Add the selected cells as a group first'); else { verdict = K.check(pad.groups, P.table, P.n); pad.flag(verdict.ok ? null : verdict); verdict = K.check(pad.groups, P.table, P.n); why(); } }
-      if (a === 'png') { const s = shown(), form = mine() ? 'sop' : P.form, cs = s.cubes.filter(Boolean), gs = mine() ? pad.groups.map((c, i) => ({ cells: c, color: i })) : groupsFor(), txt = s.constant === null ? cs.map(c => K.termText(c, P.n, P.names, form)).join(form === 'pos' ? '' : ' + ') : String(form === 'pos' ? 1 - s.constant : s.constant); try { saveFile('kmap.png', await D.toPNG(D.exportSVG({ n: P.n, names: P.names, table: P.table, groups: gs, layout: layoutOpts() }, `${outName()} = ${txt}`, D.circuit(cs, P.n, P.names, form, outName(), s.constant)))); } catch (_) { toast('The picture could not be made in this browser'); } }
+      if (a === 'more') more(); if (a === 'undo') travel(undo, redo); else run(a);
     });
+    async function run(a) {
+      if (a === 'redo') travel(redo, undo);
+      if (a === 'clear') { lit = null; change({ table: Array(1 << P.n).fill(0) }); }
+      if (a === 'random') { lit = null; change({ table: K.randomTable(P.n, Math.random, .45, .12) }); }
+      if (a === 'presets') { const LIST = qmOn ? [...QPRESETS, ...PRESETS] : PRESETS; openDialog('Examples', `<div class="opts">${LIST.map((p, i) => `<button type="button" data-do="${i}"><b>${p[0]}</b> <span class="mute">${p[1]} variables</span></button>`).join('')}</div>`, { on: i => { const p = LIST[i]; dlg.close(); lit = null; if (p[4]) P.form = p[4]; P.qstep = 'group'; change({ n: p[1], table: K.listTable(p[2], p[3], p[1], 1) }); } }); }
+      if (a === 'png') { const s = shown(), form = mine() ? 'sop' : P.form, cs = s.cubes.filter(Boolean), gs = mine() ? pad.groups.map((c, i) => ({ cells: c, color: i })) : groupsFor(), txt = s.constant === null ? cs.map(c => K.termText(c, P.n, P.names, form)).join(form === 'pos' ? '' : ' + ') : String(form === 'pos' ? 1 - s.constant : s.constant); try { saveFile('kmap.png', await D.toPNG(D.exportSVG({ n: P.n, names: P.names, table: P.table, groups: gs, layout: layoutOpts() }, `${outName()} = ${txt}`, D.circuit(cs, P.n, P.names, form, outName(), s.constant)))); } catch (_) { toast('The picture could not be made in this browser'); } }
+    }
     el.addEventListener('input', e => {
       const t = e.target; if (t.id === 'lst' || t.id === 'lstx') { texts = [$('#lst').value, $('#lstx').value]; typed(); } if (t.id === 'exp') { P.expr = t.value; typed(); }
       const q = ['qc', 'qx', 'qv', 'qf'].indexOf(t.id); if (q >= 0) { texts[q] = t.value; share(); typed(); }
@@ -370,18 +382,15 @@
 
   /* ================= Learn ================= */
   const skillState = id => { const k = S.skills[id]; if (!k || k.score === null) return ['New', 0]; if (k.secure) return ['Secure', 100]; const s = Math.round(k.score); if (k.due) return [k.due <= today() ? 'Review is due' : `Review on ${niceDay(k.due)}`, s]; return [`Score ${s}`, s]; };
+  /* Learn has two parts, with one switch at the top of both. */
+  const learnTabs = v => seg('part', [['learn', ic('flat') + (isQM() ? 'QM topics' : 'K-map topics')], ['slides', ic('cube') + 'Full course']], v, 'Learn');
+  const onPart = e => { const b = e.target.closest('[data-act=part]'); if (b) go(b.dataset.v); return !!b; };
   views.learn = el => {
-    if (!S.goal) {
-      el.innerHTML = `<section class="hero"><div class="wrap"><div class="stackv"><h1>Learn K-maps by folding one</h1><p class="long">Drag the slider. A truth table becomes a map, and the map becomes a ring where the edges really touch.</p></div><div data-fold></div></div></section><div class="wrap section"><h2>What is your goal?</h2><div class="goals"><button type="button" data-goal="scratch"><b>Learn from scratch</b><span>Lessons in order, from binary digits up.</span></button><button type="button" data-goal="exam"><b>Exam soon</b><span>Set the date and practise timed papers.</span></button><button type="button" data-goal="refresh"><b>Refresh for work</b><span>No quiz. Pick any topic you like.</span></button></div></div>`;
-      mountFold($('[data-fold]', el), { play: true, cap: phone.matches ? .24 : .34 });
-      $('.goals', el).onclick = e => { const b = e.target.closest('[data-goal]'); if (b) setGoal(b.dataset.goal); }; return;
-    }
-    const due = L.dueNow(S, today()), next = L.nextSkill(S, S.method), running = S.exam && !S.exam.result;
-    el.innerHTML = `<div class="home"><section class="hero"><div class="wrap"><div class="stackv"><h1>${next ? next.name : 'Every skill is finished'}</h1><p>${next ? L.LESSONS[next.id].tag : 'Keep them fresh with reviews and mixed practice.'}</p><div class="row">${due.length ? `<button class="btn main" type="button" data-l="review">Review ${due.length} skill${due.length > 1 ? 's' : ''}</button>` : ''}${next ? `<button class="btn ${due.length ? '' : 'main'}" type="button" data-l="next">${S.skills[next.id] && S.skills[next.id].score !== null ? 'Continue' : 'Start'} lesson</button>` : ''}${S.goal === 'exam' || running ? `<a class="btn" href="#exam">${running ? 'Return to your exam' : 'Exam mode'}</a>` : ''}${!S.quiz && S.goal !== 'refresh' && !isQM() ? '<a class="btn" href="#quiz">Find my level</a>' : ''}</div>${S.examDate && S.examDate >= today() ? `<p>Your exam is on ${niceDay(S.examDate)}.</p>` : ''}</div><div data-fold></div></div></section>
-      <div class="wrap section"><h2>${isQM() ? 'QM topics' : 'Topics'}</h2><ol class="path">${L.track(S.method).map(s => { const [t, v] = skillState(s.id), k = S.skills[s.id]; return `<li class="${t === 'New' ? 'new' : ''} ${k && k.done ? 'done' : ''} ${next && next.id === s.id ? 'next' : ''}"><button type="button" data-topic="${s.id}"><b>${s.name}</b><span><span class="mute small">${t}</span><span class="meter" style="display:block;margin-top:6px"><i style="width:${v}%"></i></span></span></button></li>`; }).join('')}</ol><p class="mute small about" style="margin-top:12px">Every topic is open. Each one builds on those before it.</p></div>
-      <div class="wrap section" style="padding-top:0"><h2>More ways to learn</h2><div class="goals more"><button type="button" data-href="practice"><b>Practice</b><span>${isQM() ? 'New QM problems, with or without Xs, or for POS.' : 'New maps built around the mistake you make most.'}</span></button><button type="button" data-href="folding"><b>Folding map</b><span>See why the edges and corners touch.</span></button><button type="button" data-href="slides"><b>Course slides</b><span>Digital electronics in 3D, from number systems to counters.</span></button></div></div></div>`;
-    if (phone.matches) $('[data-fold]', el).remove(); else mountFold($('[data-fold]', el), { t: 3, cap: .35 });
-    el.onclick = e => { const b = e.target.closest('[data-l],[data-topic],[data-href]'); if (!b) return; if (b.dataset.href) return go(b.dataset.href); if (b.dataset.topic) return openTopic(b.dataset.topic); b.dataset.l === 'next' ? openTopic(next.id, true) : startReviews(); };
+    const due = L.dueNow(S, today()), next = L.nextSkill(S, S.method), running = S.exam && !S.exam.result, begun = next && S.skills[next.id] && S.skills[next.id].score !== null;
+    el.innerHTML = `<div class="wrap lhome"><h1 class="skip">Learn</h1><div class="lbar">${learnTabs('learn')}${round('data-href="folding"', 'fold', 'See the map fold')}</div>
+      <section class="banner">${sign(next ? next.id : 'primes', true)}<div><h2>${next ? next.name : 'Every topic is finished'}</h2><p>${next ? L.LESSONS[next.id].tag : 'Keep them fresh with a review or a new problem.'}</p></div><div class="row">${due.length ? `<button class="btn main" type="button" data-l="review">${ic('reset')}Review ${due.length}</button>` : ''}${next ? `<button class="btn ${due.length ? '' : 'main'}" type="button" data-l="next">${ic('play')}${begun ? 'Continue' : 'Start'}</button>` : ''}${running ? `<a class="btn" href="#exam">${ic('clock')}Your exam</a>` : ''}</div></section>
+      <ol class="path tiles">${L.track(S.method).map(s => { const [t, v] = skillState(s.id), k = S.skills[s.id], done = k && k.done; return `<li class="${done ? 'done' : ''} ${next && next.id === s.id ? 'next' : ''}"><button type="button" class="tile" data-topic="${s.id}">${sign(s.id)}<b>${s.name}</b>${t === 'New' ? '' : `<span class="meter" role="img" aria-label="${t}"><i style="width:${v}%"></i></span>`}${done ? `<em>${ic('check')}</em>` : ''}</button></li>`; }).join('')}</ol></div>`;
+    el.onclick = e => { if (onPart(e)) return; const b = e.target.closest('[data-l],[data-topic],[data-href]'); if (!b) return; if (b.dataset.href) return go(b.dataset.href); if (b.dataset.topic) return openTopic(b.dataset.topic); b.dataset.l === 'next' ? openTopic(next.id, true) : startReviews(); };
   };
   function setGoal(g) {
     S.goal = g; save(); if (g === 'refresh') return route();
@@ -389,18 +398,51 @@
   }
   views.folding = el => { el.innerHTML = `<section class="hero"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div class="row" style="justify-content:space-between"><h1 style="font-size:clamp(23px,3vw,34px)">Why the edges touch</h1><div class="row"><div data-n></div><a class="btn" href="#learn">Back to topics</a></div></div><p style="max-width:none">Tap cells to colour a group, then unroll the map. One piece on the tube splits across two edges on the flat map.</p><div data-fold></div></div></section>`; let f, n = 4; const draw = () => { f && f.destroy(); $('[data-n]', el).innerHTML = seg('fn', [[3, '3 variables'], [4, '4 variables']], n, 'Variables'); f = mountFold($('[data-fold]', el), { n, t: 1, cap: phone.matches ? .4 : .42 }); }; $('[data-n]', el).onclick = e => { const b = e.target.closest('[data-v]'); if (b) { n = +b.dataset.v; draw(); } }; draw(); };
 
-  /* ---------- Course slides ---------- */
-  let mod = 1, C = null;
-  const isSeen = d => d.topic ? !!(S.skills[d.topic] && S.skills[d.topic].score !== null) : !!S.decks[d.id];
+  /* ---------- The course ----------
+     Topics open one after the other. The quiz of a topic opens the next one, and a quiz on
+     everything before it opens a later topic directly. */
+  let mod = 0, C = null, Z = null;
+  const CS = KS.DECKS, rank = id => CS.findIndex(d => d.id === id), reach = () => Math.max(0, rank(S.course.open));
+  const unlock = i => { if (i > reach() && CS[i]) { S.course.open = CS[i].id; save(); } };
+  /* Tiles lean a little towards the mouse. */
+  if (matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches) {
+    let was = null; const flat = () => { if (was) { was.style.removeProperty('--rx'); was.style.removeProperty('--ry'); was = null; } };
+    document.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('.tile'); if (t !== was) flat(); if (!t || S.settings.calm) return; was = t; const r = t.getBoundingClientRect(); t.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 9 + 'deg'); t.style.setProperty('--rx', (.5 - (e.clientY - r.top) / r.height) * 9 + 'deg'); }, { passive: true });
+    document.addEventListener('pointerleave', flat);
+  }
   views.slides = el => {
-    const list = KS.DECKS.filter(d => d.m === mod);
-    el.innerHTML = `<div class="wrap section slidespg"><div class="lhead"><div><a class="small" href="#learn">Topics</a><h1>Course slides</h1></div><div>${seg('mod', KS.MODULES.map((_, i) => [i + 1, phone.matches ? i + 1 : `Module ${i + 1}`]), mod, 'Module')}</div></div><h2>${phone.matches ? `Module ${mod}: ` : ''}${KS.MODULES[mod - 1]}</h2><ol class="path">${list.map(d => `<li class="${isSeen(d) ? 'done' : ''}"><button type="button" data-deck="${d.id}"><b>${d.name}</b><span class="mute small">${isSeen(d) ? '✓ Seen' : d.topic ? 'Lesson with questions' : `${d.steps.length} slides`}</span></button></li>`).join('')}</ol></div>`;
-    el.onclick = e => { const m = e.target.closest('[data-act=mod]'); if (m) { mod = +m.dataset.v; route(); return; } const b = e.target.closest('[data-deck]'); if (b) openDeck(b.dataset.deck); };
+    if (!mod) mod = CS[reach()].m; const list = CS.filter(d => d.m === mod), done = CS.filter(d => S.course.done[d.id]).length;
+    el.innerHTML = `<div class="wrap lhome course"><div class="lbar">${learnTabs('slides')}<span class="prog" role="img" aria-label="${done} of ${CS.length} topics passed"><i style="width:${done / CS.length * 100}%"></i><b>${done}/${CS.length}</b></span></div>
+      <div class="mods" role="group" aria-label="Module">${KS.MODULES.map((t, i) => `<button type="button" class="tile" data-act="mod" data-v="${i + 1}" aria-pressed="${mod === i + 1}"><b>${i + 1}</b><span>${t}</span></button>`).join('')}</div><h1>${KS.MODULES[mod - 1]}</h1>
+      <ol class="path tiles ${list.length > 10 ? 'many' : ''}">${list.map(d => { const i = CS.indexOf(d), shut = i > reach(), ok = S.course.done[d.id]; return `<li class="${ok ? 'done' : ''} ${shut ? 'shut' : ''} ${i === reach() && !ok ? 'next' : ''}"><button type="button" class="tile" data-deck="${d.id}" ${shut ? `aria-label="${d.name}, locked. Opens after a short quiz."` : ''}>${sign(d.id)}<b>${d.name}</b>${ok ? `<em>${ic('check')}</em>` : shut ? `<em>${ic('lock')}</em>` : ''}</button></li>`; }).join('')}</ol></div>`;
+    el.onclick = e => { if (onPart(e)) return; const m = e.target.closest('[data-act=mod]'); if (m) { mod = +m.dataset.v; route(); return; } const b = e.target.closest('[data-deck]'); if (!b) return; const i = rank(b.dataset.deck); i > reach() ? startQuiz(CS[i].id, 'entry') : openDeck(CS[i].id); };
   };
-  function openDeck(id) { const d = KS.DECKS.find(q => q.id === id); mod = d.m; if (d.topic) { S.method = L.skill(d.topic).track === 'qm' ? 'qm' : 'kmap'; save(); return startLesson(d.topic); } C = d; C.step = 0; location.hash === '#deck' ? route() : go('deck'); }
+  function openDeck(id) { const d = CS[rank(id)]; mod = d.m; C = d; C.step = 0; location.hash === '#deck' ? route() : go('deck'); }
   views.deck = el => {
-    if (!C) return go('slides'); clearMaps(); scrollTo(0, 0); const i = KS.DECKS.indexOf(C), nx = KS.DECKS.slice(i + 1).find(d => !d.topic);
-    learnView(el, Object.assign(C, { end: nx ? (phone.matches ? 'Next topic' : `Next: ${nx.name}`) : 'All topics', done: () => { S.decks[C.id] = 1; save(); document.fullscreenElement && document.exitFullscreen(); nx ? openDeck(nx.id) : go('slides'); } }));
+    if (!C) return go('slides'); clearMaps(); scrollTo(0, 0);
+    learnView(el, Object.assign(C, { end: 'Quiz', done: () => { document.fullscreenElement && document.exitFullscreen(); startQuiz(C.id, 'topic'); } }));
+  };
+  function startQuiz(id, kind) { Z = { id, kind, list: kind === 'entry' ? KS.entryQuiz(id) : KS.topicQuiz(id), at: 0, got: [] }; location.hash === '#check' ? route() : go('check'); }
+  views.check = el => {
+    if (!Z) return go('slides'); const d = CS[rank(Z.id)], entry = Z.kind === 'entry', n = Z.list.length; mod = d.m; clearMaps(); scrollTo(0, 0);
+    const head = `<div class="lhead"><div><a class="small" href="#slides">Full course</a><h1>${entry ? 'Unlock: ' : 'Quiz: '}${d.name}</h1></div><div class="blocks" role="img" aria-label="${Z.got.filter(Boolean).length} right so far">${Z.list.map((_, i) => `<i class="${i < Z.got.length ? (Z.got[i] ? 'y' : 'n') : i === Z.at ? 'on' : ''}">${i < Z.got.length ? ic(Z.got[i] ? 'check' : 'wrong') : ''}</i>`).join('')}</div></div>`;
+    if (Z.at >= n) return over();
+    const q = Z.list[Z.at]; let shut = false;
+    el.innerHTML = `<div class="wrap quizpg">${head}${entry && !Z.at ? `<p class="mute">Five questions on the topics before this one. ${KS.PASS} right answers open it.</p>` : ''}<div class="lesson ${q.task || q.fig ? '' : 'solo'}">${q.task || q.fig ? '<div data-f class="viz"></div>' : ''}<div class="stackv">${q.task || q.fig ? '' : sign(rank(q.id) < 0 ? Z.id : q.id, true)}<p class="ask">${esc(q.q)}</p>${q.task ? `<div class="row"><button class="btn" type="button" data-skip>Skip</button></div>` : `<div class="opts tilesq">${q.options.map((t, i) => `<button type="button" class="tile" data-o="${i}">${q.options.every(x => x.length < 26 && !/[a-z]{3}/.test(x)) ? `<code>${esc(t)}</code>` : esc(t)}</button>`).join('')}</div>`}<div data-say aria-live="polite"></div></div></div></div>`;
+    const F = $('[data-f]', el); if (q.fig) mountMap(F, { n: q.fig.n, table: K.listTable(q.fig.ones, q.fig.xs || '', q.fig.n, 1), groups: [] }); if (q.task) { F.classList.add('fit', 'tall', 'sl'); mountSlide(F, q.task, () => 0, () => mark(true)); }
+    const mark = ok => {
+      if (shut) return; shut = true; Z.got.push(ok); const say = $('[data-say]', el), sk = $('[data-skip]', el); if (sk) sk.remove();
+      say.innerHTML = `<div class="say ${ok ? 'good' : 'bad'}"><b>${ok ? 'Correct' : q.task ? 'Skipped' : 'Wrong'}</b><div class="row"><button class="btn main" type="button" data-n>${Z.at < n - 1 ? 'Next' : 'Result'}${ic('next')}</button></div></div>`; const b = $('[data-n]', say); b.onclick = () => { Z.at++; route(); }; b.focus({ preventScroll: true }); say.scrollIntoView({ block: 'nearest' }); $$('.blocks i', el)[Z.at].className = ok ? 'y' : 'n';
+    };
+    el.onclick = e => { const o = e.target.closest('[data-o]'); if (e.target.closest('[data-skip]')) return mark(false); if (!o || shut) return; const ok = q.options[+o.dataset.o] === q.right; $$('[data-o]', el).forEach((b, i) => { b.disabled = true; if (q.options[i] === q.right) b.classList.add('right'); else if (b === o) b.classList.add('miss'); }); mark(ok); };
+    function over() {
+      const got = Z.got.filter(Boolean).length, pass = got >= KS.PASS, i = rank(Z.id), nx = CS[i + 1];
+      if (pass) { if (entry) unlock(i); else { S.course.done[Z.id] = 1; unlock(i + 1); save(); } }
+      const go1 = pass ? (entry ? ['open', 'play', 'Start the topic'] : nx ? ['next', 'next', nx.name] : ['all', 'star', 'All topics']) : ['again', 'reset', 'Try again'], alt = pass ? (entry || !nx ? null : ['all', 'flat', 'All topics']) : entry ? ['here', 'play', CS[reach()].name] : ['open', 'back', 'See the slides'];
+      el.innerHTML = `<div class="wrap quizpg end">${head}<div class="viz fit tall sl" data-f></div><div class="stackv"><h2>${pass ? (entry ? 'Unlocked!' : i === CS.length - 1 ? 'You finished the course!' : 'Passed!') : `${KS.PASS} of ${n} are needed`}</h2><p class="mute">${got} of ${n} right</p><div class="row">${alt ? (alt[0] === 'all' ? round('data-g="all"', 'flat', 'All topics') : `<button class="btn" type="button" data-g="${alt[0]}">${ic(alt[1])}${alt[2]}</button>`) : ''}<button class="btn main" type="button" data-g="${go1[0]}">${ic(go1[1])}${go1[2]}</button></div></div></div>`;
+      const { B } = KS, card = mountSlide($('[data-f]', el), { v: () => [...Z.got.map((g, k) => B('q' + k, k * 1.35, 0, g ? '✓' : '×', { w: 1.15, h: 1.15, s: .8, z: g ? .9 : .2, c: g ? 'y' : '0' })), KS.T('t', 2.7, 1.5, `${got} / ${n}`, { s: .8, c: pass ? 'g2' : 'g1' })] }, () => 0); if (pass) setTimeout(card.cheer, 900);
+      const what = { next: () => openDeck(nx.id), open: () => openDeck(Z.id), here: () => openDeck(CS[reach()].id), all: () => go('slides'), again: () => startQuiz(Z.id, Z.kind) }; el.onclick = e => { const b = e.target.closest('[data-g]'); if (b) what[b.dataset.g](); };
+    }
   };
 
   /* ---------- Figures inside questions ---------- */
@@ -440,7 +482,7 @@
   function learnView(el, C) {
     const at = C || R, steps = C ? C.steps : L.LESSONS[R.id].steps, last = steps.length - 1; let cur = null, key = '';
     const tick = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
-    el.innerHTML = `<div class="wrap learnpg"><div class="lhead"><div><a class="small" href="${C ? '#slides' : '#learn'}">${C ? 'Course slides' : 'Topics'}</a><h1>${C ? C.name : L.skill(R.id).name}</h1></div><div class="row">${document.fullscreenEnabled ? '<button class="btn" type="button" data-full>Full screen</button>' : ''}${C ? '' : '<button class="btn" type="button" data-go>Go to questions</button>'}</div></div><div class="tbody"><div class="viz" data-f></div><div class="words" aria-live="polite"></div></div><div class="tnav"><button class="btn" type="button" data-to="-1">Back</button><div class="tdots" role="group" aria-label="Steps">${steps.map((q, i) => `<button type="button" data-at="${i}" aria-label="Step ${i + 1}: ${esc(q[0])}"></button>`).join('')}</div><button class="btn main" type="button" data-to="1"></button></div></div>`;
+    el.innerHTML = `<div class="wrap learnpg"><div class="lhead"><div><a class="small" href="${C ? '#slides' : '#learn'}">${C ? 'Full course' : 'Topics'}</a><h1>${C ? C.name : L.skill(R.id).name}</h1></div><div class="row">${document.fullscreenEnabled ? round('data-full', 'full', 'Full screen') : ''}<button class="btn" type="button" data-go>${ic('quiz')}Quiz</button></div></div><div class="tbody"><div class="viz" data-f></div><div class="words" aria-live="polite"></div></div><div class="tnav">${round('data-to="-1"', 'back', 'Back')}<div class="track" role="group" aria-label="Slides">${steps.map((q, i) => `<button type="button" data-at="${i}" aria-label="Slide ${i + 1}: ${esc(q[0])}"></button>`).join('')}</div><span class="count" aria-hidden="true"></span><button class="btn main" type="button" data-to="1"></button></div></div>`;
     const V = $('.viz', el), page = $('.learnpg', el);
     function draw() {
       const [head, text, v] = steps[at.step]; let more = '';
@@ -458,7 +500,7 @@
         if (cur && k === key) cur.update(o); else cur = mountMap(V, o);
       } else if (v.k === 'fold') cur = mountFold(V, { n: v.n, t: v.t, cap: phone.matches ? .3 : .42 });
       if (!sl) { key = k; put(text, more); }
-      $('[data-to="-1"]', el).disabled = !at.step; $('[data-to="1"]', el).textContent = at.step === last ? (C ? C.end : phone.matches ? 'Questions' : 'Start the questions') : 'Next'; $$('[data-at]', el).forEach((b, i) => b.setAttribute('aria-pressed', i === at.step));
+      $('[data-to="-1"]', el).disabled = !at.step; $('[data-to="1"]', el).innerHTML = at.step === last ? ic('quiz') + (C ? C.end : 'Quiz') : 'Next' + ic('next'); $('.count', el).textContent = `${at.step + 1}/${last + 1}`; $$('[data-at]', el).forEach((b, i) => { b.setAttribute('aria-pressed', i === at.step); b.classList.toggle('past', i < at.step); });
     }
     const ask = () => { document.removeEventListener('keydown', keys); if (C) return C.done(); R.phase = 'ask'; lessonStep(el); }, to = i => { if (i > last) return ask(); if (i < 0) return; at.step = i; draw(); };
     const keys = e => { if (dlg.open || e.target.closest('input,select,[data-pos]')) return; if (e.key === 'ArrowRight' && at.step < last) to(at.step + 1); if (e.key === 'ArrowLeft') to(at.step - 1); };
@@ -467,33 +509,34 @@
     draw();
   }
   /* A 3D slide: the stage, and under it the switches and the play controls. Without WebGL it is drawn flat. */
-  function mountSlide(host, sl, say) {
+  function mountSlide(host, sl, say, solved) {
     let s, st = null, dead = false, timer = 0, on = false, halt = false;
     KS.tall = phone.matches; host.innerHTML = '<div class="slide"><p class="goal" aria-live="polite" hidden></p><div class="stage"></div><div class="slidebar"></div></div>';
     const box = $('.stage', host), bar = $('.slidebar', host);
     const keysOf = () => Object.keys(sl.in || {});
     function controls() {
       const ks = keysOf(), few = ks.length <= 5;
-      bar.innerHTML = ks.map((k, i) => `<button type="button" class="tog${few ? '' : ' vh'}" data-tog="${k}" aria-pressed="${!!+s[k]}"><i>${esc(sl.names ? sl.names[i] : ks.join('') === 'pqrs' ? `Bit ${8 >> i}` : k)}</i><b>${s[k] === '-' ? '–' : s[k]}</b></button>`).join('') + (few || !ks.length ? '' : '<span class="mute small">Tap the blocks</span>') + Object.keys(sl.act || {}).map(a => `<button type="button" class="btn main" data-doit="${a}">${a}</button>`).join('') + (sl.play ? `<button type="button" class="btn" data-play aria-label="${on ? 'Pause' : 'Play'}">${on ? 'Pause' : 'Play'}</button><input type="range" class="scrub" min="0" max="${sl.play.n - 1}" step="1" value="${s.k}" aria-label="Drag through the animation">` : '');
+      bar.innerHTML = ks.map((k, i) => `<button type="button" class="tog${few ? '' : ' vh'}" data-tog="${k}" aria-pressed="${!!+s[k]}"><i>${esc(sl.names ? sl.names[i] : ks.join('') === 'pqrs' ? `Bit ${8 >> i}` : k)}</i><b>${s[k] === '-' ? '–' : s[k]}</b></button>`).join('') + (few || !ks.length ? '' : '<span class="mute small">Tap the blocks</span>') + Object.keys(sl.act || {}).map(a => `<button type="button" class="btn main" data-doit="${a}">${ic(a === 'Clock' ? 'square' : a === 'Flip' ? 'reset' : 'dice')}${a}</button>`).join('') + (sl.play ? `<button type="button" class="rnd" data-play></button><input type="range" class="scrub" min="0" max="${sl.play.n - 1}" step="1" value="${s.k}" aria-label="Drag through the animation">` : '');
     }
-    let won = false; const G = $('.goal', host), goalLine = () => { G.hidden = !sl.goal; if (sl.goal) { G.className = won ? 'goal done' : 'goal'; G.textContent = won ? 'Done! Keep exploring' : 'Try: ' + sl.goal[0]; } };
+    const face = () => { const p = $('[data-play]', bar); if (p) { p.innerHTML = ic(on ? 'pause' : 'play'); p.setAttribute('aria-label', on ? 'Pause' : 'Play'); } };
+    let won = false; const G = $('.goal', host), goalLine = () => { G.hidden = !sl.goal; if (sl.goal) { G.className = won ? 'goal done' : 'goal'; G.innerHTML = won ? ic('check') + 'Done' : ic('star') + esc(sl.goal[0][0].toUpperCase() + sl.goal[0].slice(1)); } };
     function show(full) {
       const l = KS.things(sl, s); box.setAttribute('role', 'group'); box.setAttribute('aria-label', KS.read(l)); if (st) st.set(l, full ? KS.space(sl) : null); else if (!hasGL() || sceneBad) box.innerHTML = KS.svg(sl, s); say(s);
-      const r = $('.scrub', bar); if (r) r.value = s.k; if (sl.goal && !won && sl.goal[1](s)) { won = true; goalLine(); if (st) st.cheer(); }
+      const r = $('.scrub', bar); if (r) r.value = s.k; if (sl.goal && !won && sl.goal[1](s)) { won = true; goalLine(); if (st) st.cheer(); if (solved) solved(); }
     }
     const tick = () => { clearTimeout(timer); if (on && !dead) timer = setTimeout(() => { if (document.hidden || dlg.open) return tick(); s.k = (s.k + 1) % sl.play.n; show(); tick(); }, sl.play.ms * (typeof sl.play.hold === 'number' && s.k === sl.play.n - 1 ? sl.play.hold : 1)); };
-    function start(next) { clearTimeout(timer); sl = next; s = KS.fresh(sl); won = false; goalLine(); on = !!sl.play && sl.play.at === undefined && !S.settings.calm && !halt; controls(); show(true); tick(); }
-    const stop = () => { on = false; halt = true; clearTimeout(timer); const p = $('[data-play]', bar); if (p) { p.textContent = 'Play'; p.setAttribute('aria-label', 'Play'); } };
+    function start(next) { clearTimeout(timer); sl = next; s = KS.fresh(sl); won = false; goalLine(); on = !!sl.play && sl.play.at === undefined && !S.settings.calm && !halt; controls(); face(); show(true); tick(); }
+    const stop = () => { on = false; halt = true; clearTimeout(timer); const p = $('[data-play]', bar); if (p) { face(); } };
     function tap(k) { if (!KS.tap(sl, s, k)) return; if (k[0] === '@') stop(); $$('.tog', bar).forEach(b => { b.setAttribute('aria-pressed', !!+s[b.dataset.tog]); $('b', b).textContent = s[b.dataset.tog] === '-' ? '–' : s[b.dataset.tog]; }); show(); }
     host.onclick = e => {
       const t = e.target.closest('[data-tog],[data-tap],[data-doit],[data-play]'); if (!t) return;
       if (t.dataset.tog || t.dataset.tap) return tap(t.dataset.tog || t.dataset.tap);
-      if (t.dataset.doit) { sl.act[t.dataset.doit](s); show(); if (sl.play) { on = !S.settings.calm; halt = false; const p = $('[data-play]', bar); p.textContent = on ? 'Pause' : 'Play'; tick(); } return; }
-      if (t.dataset.play !== undefined) { on = !on; halt = !on; t.textContent = on ? 'Pause' : 'Play'; t.setAttribute('aria-label', t.textContent); return tick(); }
+      if (t.dataset.doit) { sl.act[t.dataset.doit](s); show(); if (sl.play) { on = !S.settings.calm; halt = false; face(); tick(); } return; }
+      if (t.dataset.play !== undefined) { on = !on; halt = !on; face(); return tick(); }
     };
     bar.oninput = e => { if (e.target.matches('.scrub')) { stop(); s.k = +e.target.value; show(); } };
     const open = () => stageMod().then(m => { if (dead || st) return; live.forEach(q => q !== api && q.pause()); box.innerHTML = ''; st = m.stage(box, { tap }); show(true); }).catch(() => { sceneBad = true; if (!dead) show(true); });
-    const api = { update: start, pause() { if (st) { st.destroy(); st = null; } }, redo() { if (!st && !dead && hasGL() && !sceneBad) open(); }, destroy() { dead = true; clearTimeout(timer); if (st) st.destroy(); live.delete(api); } };
+    const api = { update: start, cheer() { if (st) st.cheer(); }, pause() { if (st) { st.destroy(); st = null; } }, redo() { if (!st && !dead && hasGL() && !sceneBad) open(); }, destroy() { dead = true; clearTimeout(timer); if (st) st.destroy(); live.delete(api); } };
     live.add(api); start(sl); if (hasGL() && !sceneBad) open(); return api;
   }
   function toCalc(n, table, qform) { S.method = qform ? 'qm' : 'kmap'; undo.push({ n: S.solve.n, names: S.solve.names, table: S.solve.table }); Object.assign(S.solve, { n, names: K.LETTERS.slice(0, n), table: table.slice(), mode: 'solve', input: qform ? 'ask' : 'map', form: qform || 'sop', qstep: 'group' }); save(); go('solve'); }
@@ -524,7 +567,6 @@
   }
 
   /* ---------- One question, any kind ---------- */
-  const REASONS = [['They are next to each other', 'On a diagonal, two bits change, so nothing cancels. Cells must share a side, or touch across an edge.', 0], ['The edge is the end of the map', 'The edges touch. Watch the map roll up and the two sides meet.', 1], ['I grouped all the 1s', 'Sizes must be 1, 2, 4, 8, 16, 32 or 64, and the cells must form one full block.', 0], ['This group was already good', 'A bigger group removes one more letter, so the term gets shorter.', 0], ['Something else', '', 0]];
   function askQuestion(host, q, o) {
     const work = q.kind === 'qm', onDraw = q.kind === 'draw' || work, map = isMapFig(q.fig) || onDraw; let chosen = null, hints = 0, spent = 0, since = performance.now(), over = false, pad = null, fig = null;
     const vis = () => { if (document.hidden) spent += performance.now() - since; else since = performance.now(); }; document.addEventListener('visibilitychange', vis); onLeave(() => document.removeEventListener('visibilitychange', vis));
@@ -542,7 +584,7 @@
     function btns() {
       if (over) return; const d = ready() ? '' : 'disabled';
       B.innerHTML = o.quiz ? `<button class="btn main" type="button" data-b="sure" ${d}>${o.quiz === 2 ? 'Check' : "I'm sure"}</button>${o.quiz === 2 ? '' : `<button class="btn" type="button" data-b="unsure" ${d}>Not sure</button>`}<button class="btn" type="button" data-b="none">I don't know</button>`
-        : `${o.simple ? `<button class="btn main" type="button" data-b="check" ${d}>Check</button>` : `<button class="btn main" type="button" data-b="sure" ${d}>Check, I'm sure</button><button class="btn" type="button" data-b="unsure" ${d}>Check, not sure</button>`}${(hints < 3 || onMap) ? `<button class="btn bare" type="button" data-b="hint">Hint</button>` : ''}`;
+        : `<button class="btn main" type="button" data-b="${o.simple ? 'check' : 'sure'}" ${d}>${ic('check')}Check</button>${(hints < 3 || onMap) ? round('data-b="hint"', 'bulb', 'Hint') : ''}`;
     }
     btns();
     B.onclick = e => { const b = e.target.closest('[data-b]'); if (!b || over) return; const a = b.dataset.b; if (a === 'hint') return hint(); if (a === 'none') { over = true; return o.after({ none: true }); } submit(a === 'sure'); };
@@ -564,25 +606,17 @@
       feedback(j, r);
     }
     function feedback(j, r) {
-      const draw = onDraw, ansNow = () => work ? pad.text() : pad.groups.map(g => K.termText(K.cellsToCube(g, q.n), q.n)).join(' + '), full = K.answerText(q.res || { constant: 0 }, q.n || 1, null, q.form), showAll = () => work ? pad.solve() : pad.set(q.res.best.map(g => K.cubeCells(g, q.n))), others = !work && draw && j.ok && j.check.others, next = `<button class="btn main" type="button" data-f="next">Next</button>`; if (draw && !j.ok && !o.simple) pad.flag(j.check);
+      $('.lesson', host).classList.add('over');
+      const draw = onDraw, ansNow = () => work ? pad.text() : pad.groups.map(g => K.termText(K.cellsToCube(g, q.n), q.n)).join(' + '), full = K.answerText(q.res || { constant: 0 }, q.n || 1, null, q.form), showAll = () => work ? pad.solve() : pad.set(q.res.best.map(g => K.cubeCells(g, q.n))), others = !work && draw && j.ok && j.check.others, next = `<button class="btn main" type="button" data-f="next">Next${ic('next')}</button>`;
       let h;
-      if (j.ok) h = `<div class="say good"><b>${others ? 'Correct! There is another answer just as short.' : 'Correct'}</b><span>${draw ? `F = <code>${ansNow()}</code>` : q.tell}</span><div class="row">${next}${others ? '<button class="btn" type="button" data-f="other">See it</button>' : ''}</div></div>`;
-      else if (o.simple) { showAll(); h = `<div class="say"><b>Wrong</b><span>Solution: F = <code>${full}</code></span><div class="row">${next}</div></div>`; }
-      else if (r.act === 'show') h = `<div class="say"><b>Let's look at the full solution</b><span>${draw ? `F = <code>${full}</code>` : q.tell}</span><div class="row">${next}</div></div>`;
-      else {
-        const ask = draw && !work && r.path === 'idea';
-        h = `<div class="say"><b>${draw ? esc(j.note) : 'Not quite'}</b>${draw ? '' : `<span>${j.note ? esc(j.note) + ' ' : ''}${q.tell}</span>`}${ask ? `<span>Why did you choose this?</span><div class="opts" data-why>${REASONS.map((x, i) => `<button type="button" data-w="${i}">${x[0]}</button>`).join('')}</div>` : ''}<div class="row">${draw ? '<button class="btn main" type="button" data-f="fix">Fix it</button><button class="btn" type="button" data-f="show">Show the answer</button>' : ''}${draw ? next.replace(' main', '') : next}${draw && !work && q.res.best.some(g => L.wraps(g, q.n)) && ['small', 'uncovered'].includes(j.mistake) ? '<button class="btn bare" type="button" data-f="fold">See the map fold</button>' : ''}</div></div>`;
-      }
-      say.innerHTML = h; if (r.act === 'show' && draw) showAll();
-      let alt = 0; const nb = $('[data-f=next],[data-f=fix]', say); nb && nb.focus({ preventScroll: true }); say.scrollIntoView({ block: 'nearest', behavior: S.settings.calm ? 'auto' : 'smooth' });
+      if (j.ok) h = `<div class="say good"><b>Correct</b><span>${draw ? `F = <code>${ansNow()}</code>` : q.tell}</span>${others ? '<span>There is another answer just as short.</span>' : ''}<div class="row">${next}${others ? '<button class="btn" type="button" data-f="other">See it</button>' : ''}</div></div>`;
+      else { if (draw) showAll(); h = `<div class="say bad"><b>Wrong</b><span>${draw ? `Solution: F = <code>${full}</code>` : q.tell}</span><div class="row">${next}</div></div>`; }
+      say.innerHTML = h;
+      let alt = 0; const nb = $('[data-f=next]', say); nb && nb.focus({ preventScroll: true }); say.scrollIntoView({ block: 'nearest', behavior: S.settings.calm ? 'auto' : 'smooth' });
       say.onclick = e => {
-        const w = e.target.closest('[data-w]'); if (w) { const x = REASONS[+w.dataset.w]; $('[data-why]', say).outerHTML = `<span>${x[1] || 'Look at the message above and try to fix it.'}</span>${x[2] ? '<div><button class="btn" type="button" data-f="fold">See the map fold</button></div>' : ''}`; return; }
         const b = e.target.closest('[data-f]'); if (!b) return; const a = b.dataset.f;
         if (a === 'next') { say.onclick = null; o.after(r); }
-        if (a === 'fold') foldDialog(q.n === 3 ? 3 : 4);
-        if (a === 'show') { over = true; B.innerHTML = ''; showAll(); say.innerHTML = `<div class="say"><b>The shortest answer</b><span>F = <code>${full}</code></span><div class="row">${next}</div></div>`; }
         if (a === 'other') { const A = q.res.answers; const mineKey = pad.groups.map(g => g.join()).sort().join('|'); do alt = (alt + 1) % A.length; while (A[alt].map(g => K.cubeCells(g, q.n).join()).sort().join('|') === mineKey); pad.set(A[alt].map(g => K.cubeCells(g, q.n))); }
-        if (a === 'fix') { over = false; pad.flag(null); say.innerHTML = ''; B.innerHTML = '<button class="btn main" type="button" data-b="again">Check again</button>'; B.onclick = ev => { if (!ev.target.closest('[data-b]')) return; if (pad.pending) return toast('Add the selected cells as a group first'); const c = work ? pad.check() : K.check(pad.groups, q.table, q.n, q.res); if (c.ok) { over = true; B.innerHTML = ''; say.innerHTML = `<div class="say good"><b>Fixed</b><span>F = <code>${ansNow()}</code></span><div class="row">${next}</div></div>`; } else { pad.flag(c); say.innerHTML = `<div class="say"><b>${esc(c.msg)}</b><div class="row"><button class="btn" type="button" data-f="show">Show the answer</button></div></div>`; } }; }
       };
     }
     return { pad, fig };
@@ -606,8 +640,8 @@
   views.practice = el => {
     if (isQM()) return qmPractice(el);
     R = null; const top = L.topMistake(S);
-    el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><div data-size></div></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
-    const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', 'Draw groups'], ['find', 'Find the mistake']], prac.mode, 'Practice mode'); $('[data-size]', el).innerHTML = seg('z', [3, 4, 5, 6].map(n => [n, n + (n === 3 && !phone.matches ? ' variables' : '')]), prac.n, 'Variables'); };
+    el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><select id="pz" aria-label="Variables">${[3, 4, 5, 6].map(n => `<option value="${n}" ${n === prac.n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
+    const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', ic('hand') + 'Group'], ['find', ic('search') + 'Mistakes']], prac.mode, 'Practice mode'); }; $('#pz', el).onchange = e => { prac.n = +e.target.value; deal(); };
     const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.unseen(S, () => L.practice(S, prac.n)), { simple: true, after: deal }); };
     function find(h) {
       const b = L.unseen(S, () => L.broken(prac.n)), t0 = performance.now(); let done = false;
@@ -616,10 +650,10 @@
       h.querySelector('.opts').onclick = e => {
         const x = e.target.closest('[data-o]'); if (!x || done) return; done = true; const ok = x.dataset.o === b.type; L.record(S, b, { right: ok, secs: (performance.now() - t0) / 1000, hints: 0, sure: false }); save();
         $$('[data-o]', h).forEach(q => { q.disabled = true; if (q.dataset.o === b.type) q.classList.add('right'); else if (q === x) q.classList.add('miss'); }); if (b.at >= 0) map.update({ hl: b.at }); if (b.type === 'uncovered') { const s = new Set(b.groups.flat()); map.update({ bad: K.pick(b.table, 1).filter(c => !s.has(c)) }); }
-        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : ''}"><b>${ok ? 'Correct' : 'Wrong'}</b><span>Solution: F = <code>${K.answerText(b.res, b.n)}</code></span><div class="row"><button class="btn main" type="button" data-n>Next</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-n]', h).focus({ preventScroll: true }); $('[data-say]', h).scrollIntoView({ block: 'nearest' });
+        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : 'bad'}"><b>${ok ? 'Correct' : 'Wrong'}</b><span>Solution: F = <code>${K.answerText(b.res, b.n)}</code></span><div class="row"><button class="btn main" type="button" data-n>Next${ic('next')}</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-n]', h).focus({ preventScroll: true }); $('[data-say]', h).scrollIntoView({ block: 'nearest' });
       };
     }
-    el.addEventListener('click', e => { const b = e.target.closest('[data-act=m],[data-act=z]'); if (!b) return; if (b.dataset.act === 'm') prac.mode = b.dataset.v; else prac.n = +b.dataset.v; deal(); });
+    el.addEventListener('click', e => { const b = e.target.closest('[data-act=m]'); if (!b) return; prac.mode = b.dataset.v; deal(); });
     deal();
   };
 
@@ -627,16 +661,17 @@
   let qprac = { mode: 'work', n: 4, kase: 'any' };
   function qmPractice(el) {
     R = null;
-    el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>QM practice</h1><div class="row"><select id="qm1" aria-label="Practice mode"><option value="work">${phone.matches ? 'Solve' : 'Work it out'}</option><option value="find">${phone.matches ? 'Mistakes' : 'Find the mistake'}</option></select><select id="qm2" aria-label="Kind of problem">${caseOpts(qprac.kase, true)}</select><select id="qm3" aria-label="Variables">${[3, 4, 5].map(n => `<option value="${n}" ${n === qprac.n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div></div><div data-q></div></div>`; $('#qm1', el).value = qprac.mode;
-    const h = $('[data-q]', el), deal = () => { clearMaps(); if (qprac.mode === 'find') return find(); askQuestion(h, L.unseen(S, () => L.qmProblem(qprac.kase, qprac.n)), { after: deal }); };
-    el.onchange = e => { if (!/^qm\d$/.test(e.target.id)) return; qprac = { mode: $('#qm1', el).value, kase: $('#qm2', el).value, n: +$('#qm3', el).value }; deal(); };
+    el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>QM practice</h1><div class="row"><div data-mode></div><select id="qm2" aria-label="Kind of problem">${caseOpts(qprac.kase, true)}</select><select id="qm3" aria-label="Variables">${[3, 4, 5].map(n => `<option value="${n}" ${n === qprac.n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div></div><div data-q></div></div>`;
+    const h = $('[data-q]', el), deal = () => { clearMaps(); $('[data-mode]', el).innerHTML = seg('qm', [['work', ic('hand') + 'Solve'], ['find', ic('search') + 'Mistakes']], qprac.mode, 'Practice mode'); if (qprac.mode === 'find') return find(); askQuestion(h, L.unseen(S, () => L.qmProblem(qprac.kase, qprac.n)), { simple: true, after: deal }); };
+    el.addEventListener('click', e => { const b = e.target.closest('[data-act=qm]'); if (b) { qprac.mode = b.dataset.v; deal(); } });
+    el.onchange = e => { if (!/^qm\d$/.test(e.target.id)) return; qprac = { mode: qprac.mode, kase: $('#qm2', el).value, n: +$('#qm3', el).value }; deal(); };
     function find() {
       const b = L.unseen(S, () => L.qmBroken(qprac.n)), t0 = performance.now(); let done = false;
       h.innerHTML = `<div class="lesson"><div data-m class="fit tall"><div class="mapbox"><div class="qm plain"><p class="qcap"><code>${b.lead}</code></p><p class="qcap">Rows with no tick: <code>${b.listed.map(Q.dash).join(', ')}</code>${b.type === 'join' ? `. Joined: <code>${Q.dash(b.rows[b.rows.length - 1].pattern)}</code> from ${b.rows[b.rows.length - 1].note}` : ''}</p><div class="qbody"><div class="qchart"><table><tr><th></th><th>Term</th>${b.cols.map(c => `<th>${c}</th>`).join('')}</tr>${b.rows.map(w => `<tr><th>${w.name}</th><td class="tm">${w.term}<small>${Q.dash(w.pattern)}</small></td>${b.cols.map(c => `<td class="${w.marks.includes(c) ? 'x' : ''}">${w.marks.includes(c) ? '×' : ''}</td>`).join('')}</tr>`).join('')}</table></div></div></div></div></div><div class="stackv"><p class="ask">Someone wrote F = <code>${b.shown}</code>. What went wrong?</p><div class="opts">${Object.entries(L.QM_FIND).map(([t, v]) => `<button type="button" data-o="${t}">${v[0]}</button>`).join('')}</div><div data-say></div></div></div>`;
       $('.opts', h).onclick = e => {
         const x = e.target.closest('[data-o]'); if (!x || done) return; done = true; const ok = x.dataset.o === b.type; L.record(S, b, { right: ok, secs: (performance.now() - t0) / 1000, hints: 0, sure: false }); save();
         $$('[data-o]', h).forEach(q => { q.disabled = true; if (q.dataset.o === b.type) q.classList.add('right'); else if (q === x) q.classList.add('miss'); });
-        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : ''}"><b>${ok ? 'Correct' : L.QM_FIND[b.type][0]}</b><span>${b.at}. ${L.QM_FIND[b.type][1]} The right answer is <code>${b.right}</code>.</span><div class="row"><button class="btn main" type="button" data-n>Next</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-say]', h).scrollIntoView({ block: 'nearest' });
+        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : 'bad'}"><b>${ok ? 'Correct' : 'Wrong'}</b><span>Solution: F = <code>${b.right}</code></span><div class="row"><button class="btn main" type="button" data-n>Next${ic('next')}</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-say]', h).scrollIntoView({ block: 'nearest' });
       };
     }
     deal();
@@ -650,12 +685,12 @@
     if (rnd) { let g = S.play[slot]; if (!g || g.rec.done) { const z = L.unseen(S, () => L.qmProblem(kase, n)); g = S.play[slot] = { n: z.n, table: z.table, form: z.form, rec: blankRec() }; save(); } p = g; rec = g.rec; }
     else { const [y, m, q] = d.split('-').map(Number); p = L.qmProblem(kase, n, K.rng((y * 10000 + m * 100 + q) * 100 + n * 10 + Object.keys(Q.CASES).indexOf(kase))); L.mark(S, p); rec = S.daily[id(d)] || blankRec(); }
     const fresh = () => { delete S.play[slot]; qday = 'random'; save(); route(); };
-    el.innerHTML = `<div class="wrap"><div class="lhead prac"><div class="ttl"><h1>Daily QM</h1><p class="mute">${rnd ? 'Random problem' : niceDay(d)}</p></div><div class="row"><select id="qk" aria-label="Kind of problem">${caseOpts(kase)}</select><select id="qn" aria-label="Variables">${[3, 4, 5].map(q => `<option value="${q}" ${q === n ? 'selected' : ''}>${q} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select><select id="qd" aria-label="Choose a day"><option value="random" ${rnd ? 'selected' : ''}>Random</option>${K.range(7).map(i => L.plus(t, -i)).map(x => `<option value="${x}" ${!rnd && x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[id(x)] && S.daily[id(x)].done ? ', solved' : ''}</option>`).join('')}</select></div></div><div class="lesson"><div data-pad class="fit tall"><div class="mapbox"></div></div><div class="stackv"><p class="ask"><code>${L.givenList(p)}</code></p><p class="mute about">Join the rows, then pick the fewest rows from the chart.</p><div class="row"><button class="btn main" type="button" data-c>Check</button><button class="btn" type="button" data-h>Hint</button><button class="btn" type="button" data-new>New problem</button></div><div data-say aria-live="polite"></div></div></div></div>`;
+    el.innerHTML = `<div class="wrap"><div class="lhead prac"><div class="ttl"><h1>Daily QM</h1><p class="mute">${rnd ? 'Random problem' : niceDay(d)}</p></div><div class="row"><select id="qk" aria-label="Kind of problem">${caseOpts(kase)}</select><select id="qn" aria-label="Variables">${[3, 4, 5].map(q => `<option value="${q}" ${q === n ? 'selected' : ''}>${q} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select><select id="qd" aria-label="Choose a day"><option value="random" ${rnd ? 'selected' : ''}>Random</option>${K.range(7).map(i => L.plus(t, -i)).map(x => `<option value="${x}" ${!rnd && x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[id(x)] && S.daily[id(x)].done ? ', solved' : ''}</option>`).join('')}</select></div></div><div class="lesson"><div data-pad class="fit tall"><div class="mapbox"></div></div><div class="stackv"><p class="ask"><code>${L.givenList(p)}</code></p><p class="mute about">Join the rows, then pick the fewest rows from the chart.</p><div class="row"><button class="btn main" type="button" data-c>${ic('check')}Check</button>${round('data-h', 'bulb', 'Hint')}${round('data-new', 'dice', 'New problem')}</div><div data-say aria-live="polite"></div></div></div></div>`;
     const say = $('[data-say]', el), keep = () => { if (!rnd) S.daily[id(d)] = rec; save(); }, pad = Q.pad($('.mapbox', el), { n: p.n, table: p.table, form: p.form, state: rec.state && JSON.parse(JSON.stringify(rec.state)), locked: () => rec.done, change: s => { rec.state = s; keep(); } });
-    const won = () => { say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${pad.text()}</code></span><div class="row"><button class="btn main" type="button" data-next>Next problem</button></div></div>`; $('[data-next]', say).onclick = fresh; }; if (rec.done) won();
+    const won = () => { $('.lesson', el).classList.add('over'); say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${pad.text()}</code></span><div class="row"><button class="btn main" type="button" data-next>Next problem</button></div></div>`; $('[data-next]', say).onclick = fresh; }; if (rec.done) won();
     $('#qk', el).onchange = e => { S.dq.kase = e.target.value; qday = rnd ? 'random' : d; save(); route(); }; $('#qn', el).onchange = e => { S.dq.n = +e.target.value; qday = rnd ? 'random' : d; save(); route(); }; $('#qd', el).onchange = e => { qday = e.target.value; route(); };
     $('[data-new]', el).onclick = fresh; $('[data-h]', el).onclick = () => { if (rec.done) return; say.innerHTML = ''; if (!pad.hint()) toast('Every row you need is picked. Remove any extra one.'); };
-    $('[data-c]', el).onclick = () => { if (rec.done) return; rec.checks++; const c = pad.check(); if (c.ok) { rec.done = true; if (rnd) S.solved++; keep(); won(); } else { say.innerHTML = `<div class="say"><b>${esc(c.msg)}</b></div>`; keep(); } };
+    $('[data-c]', el).onclick = () => { if (rec.done) return; rec.checks++; const c = pad.check(); if (c.ok) { rec.done = true; if (rnd) S.solved++; keep(); won(); } else { say.innerHTML = `<div class="say bad"><b>${esc(c.msg)}</b></div>`; keep(); } };
   }
 
   let dday = null;
@@ -669,16 +704,16 @@
     else { p = L.daily(d, size); L.mark(S, p); rec = S.daily[id(d)] || blankRec(); }
     const fresh = () => { if (S.play[size]) delete S.play[size]; dday = 'random'; save(); route(); };
     const past = K.range(7).map(i => L.plus(t, -i));
-    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${rnd ? 'Random puzzle' : niceDay(d)}. ${p.name}.</p></div><div class="row"><select id="dn" aria-label="Number of variables" style="width:auto">${[2, 3, 4, 5, 6].map(q => `<option value="${q}" ${q === p.n ? 'selected' : ''}>${q} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select><select id="dd" aria-label="Choose a day" style="width:auto"><option value="random" ${rnd ? 'selected' : ''}>Random</option>${past.map(x => `<option value="${x}" ${!rnd && x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[id(x)] && S.daily[id(x)].done ? ', solved' : ''}</option>`).join('')}</select></div></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute about">${rnd ? 'A new map each time, made on this device. It will not repeat one you have had.' : 'Everyone gets the same map for each size. Check as often as you like.'}</p><div class="row"><button class="btn main" type="button" data-c><span class="lg">Check my grouping</span><span class="sm">Check</span></button><button class="btn" type="button" data-h>Hint</button><button class="btn" type="button" data-new>New puzzle</button></div><div data-say aria-live="polite"></div></div></div></div>`;
+    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${rnd ? 'Random puzzle' : niceDay(d)}. ${p.name}.</p></div><div class="row"><select id="dn" aria-label="Number of variables" style="width:auto">${[2, 3, 4, 5, 6].map(q => `<option value="${q}" ${q === p.n ? 'selected' : ''}>${q} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select><select id="dd" aria-label="Choose a day" style="width:auto"><option value="random" ${rnd ? 'selected' : ''}>Random</option>${past.map(x => `<option value="${x}" ${!rnd && x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[id(x)] && S.daily[id(x)].done ? ', solved' : ''}</option>`).join('')}</select></div></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute about">${rnd ? 'A new map each time, made on this device. It will not repeat one you have had.' : 'Everyone gets the same map for each size. Check as often as you like.'}</p><div class="row"><button class="btn main" type="button" data-c>${ic('check')}Check</button>${round('data-h', 'bulb', 'Hint')}${round('data-new', 'dice', 'New puzzle')}</div><div data-say aria-live="polite"></div></div></div></div>`;
     $('#dn', el).onchange = e => { S.dailyN = +e.target.value; dday = rnd ? 'random' : d; save(); route(); };
     $('[data-new]', el).onclick = fresh;
     $('#dd', el).onchange = e => { dday = e.target.value; route(); };
     const drawn = rec.groups, say = $('[data-say]', el), pad = mountPad($('[data-pad]', el), { n: p.n, table: p.table, locked: () => rec.done, change: g => { rec.groups = g; } }); if (drawn.length) pad.set(drawn);
-    const won = () => { const s = `K-map puzzle, ${niceDay(d)}, ${p.n} variables: solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}`; say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${rec.groups.map(g => K.termText(K.cellsToCube(g, p.n), p.n)).join(' + ')}</code></span><div class="row"><button class="btn main" type="button" data-next>Next puzzle</button>${rnd ? '' : '<button class="btn" type="button" data-share>Copy result</button>'}</div></div>`; if (!rnd) $('[data-share]', say).onclick = () => copy(s, 'Result'); $('[data-next]', say).onclick = fresh; };
+    const won = () => { $('.lesson', el).classList.add('over'); const s = `K-map puzzle, ${niceDay(d)}, ${p.n} variables: solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}`; say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${rec.groups.map(g => K.termText(K.cellsToCube(g, p.n), p.n)).join(' + ')}</code></span><div class="row"><button class="btn main" type="button" data-next>Next puzzle</button>${rnd ? '' : '<button class="btn" type="button" data-share>Copy result</button>'}</div></div>`; if (!rnd) $('[data-share]', say).onclick = () => copy(s, 'Result'); $('[data-next]', say).onclick = fresh; };
     const keep = () => { if (rnd) { if (rec.done) S.solved++; return save(); } S.daily[id(d)] = rec; const old = Object.keys(S.daily).sort(); while (old.length > 200) delete S.daily[old.shift()]; save(); };
     if (rec.done) won();
     $('[data-h]', el).onclick = () => { if (rec.done) return; if (pad.hint(p.res)) say.innerHTML = ''; else toast('Every group you need is drawn. Remove any extra one.'); };
-    $('[data-c]', el).onclick = () => { if (rec.done) return; if (pad.pending) return toast('Add the selected cells as a group first'); rec.checks++; const c = K.check(pad.groups, p.table, p.n, p.res); if (c.ok) { rec.done = true; pad.flag(null); won(); } else { pad.flag(c); say.innerHTML = `<div class="say"><b>${esc(c.msg)}</b></div>`; } keep(); };
+    $('[data-c]', el).onclick = () => { if (rec.done) return; if (pad.pending) return toast('Add the selected cells as a group first'); rec.checks++; const c = K.check(pad.groups, p.table, p.n, p.res); if (c.ok) { rec.done = true; pad.flag(null); won(); } else { pad.flag(c); say.innerHTML = `<div class="say bad"><b>${esc(c.msg)}</b></div>`; } keep(); };
   };
 
   /* ================= Exam ================= */
@@ -686,7 +721,7 @@
     const E = S.exam;
     if (!E) {
       const qx = isQM(), tops = qx ? ['qsop', 'qdc', 'qpos'].map(L.skill) : L.SKILLS.filter(s => s.n);
-      el.innerHTML = `<div class="wrap section stackv" style="max-width:760px;margin-left:auto;margin-right:auto"><h1>${qx ? 'QM exam' : 'Exam mode'}</h1><p>Timed, with no hints. Marks out of 10: ${qx ? 'joining rows 4, picking rows 3, final answer 3' : 'map 3, groups 4, terms 2, final answer 1'}. One early slip is counted once.</p><fieldset style="border:0;padding:0;margin:0"><legend><h3>Topics</h3></legend><div class="tops">${tops.map(s => `<label class="check"><input type="checkbox" value="${s.id}" ${qx || ['map3', 'map4', 'dontcare'].includes(s.id) ? 'checked' : ''}>${s.name}</label>`).join('')}</div></fieldset><div class="lists"><label class="f">Questions<select id="eq">${[1, 2, 3, 5, 8].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f">Time<select id="et">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div><div><button class="btn main" type="button" data-start>Start the paper</button></div></div>`;
+      el.innerHTML = `<div class="wrap section stackv" style="max-width:760px;margin-left:auto;margin-right:auto"><h1>${qx ? 'QM exam' : 'Exam mode'}</h1><p>Timed, with no hints. Marks out of 10: ${qx ? 'joining rows 4, picking rows 3, final answer 3' : 'map 3, groups 4, terms 2, final answer 1'}. One early slip is counted once.</p><fieldset style="border:0;padding:0;margin:0"><legend class="sr">Topics</legend><div class="tops tiles">${tops.map(s => `<label class="tile pickt"><input class="sr" type="checkbox" value="${s.id}" ${qx || ['map3', 'map4', 'dontcare'].includes(s.id) ? 'checked' : ''}>${sign(s.id)}<b>${s.name}</b></label>`).join('')}</div></fieldset><div class="lists"><label class="f">Questions<select id="eq">${[1, 2, 3, 5, 8].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f">Time<select id="et">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div><div><button class="btn main" type="button" data-start>${ic('clock')}Start</button></div></div>`;
       $('[data-start]', el).onclick = () => { const ids = $$('fieldset input:checked', el).map(i => i.value); if (!ids.length) return toast('Choose at least one topic'); S.exam = { qs: qx ? L.qmPaper(ids.map(i => ({ qsop: 'without', qdc: 'with', qpos: 'pos' })[i]), +$('#eq').value, S) : L.paper(ids, +$('#eq').value, null, S), end: Date.now() + $('#et').value * 60000, at: 0, step: 0, result: null }; save(); route(); }; return;
     }
     if (E.result) return results(el, E);
@@ -733,7 +768,7 @@
     el.innerHTML = `<div class="wrap section stackv"><h1>What we remember</h1><p>All of this is saved on this device only. Nothing is sent anywhere.</p><dl class="mem"><dt>Goal</dt><dd>${{ exam: 'Exam soon', scratch: 'Learn from scratch', refresh: 'Refresh for work' }[S.goal] || 'Not set'}${S.examDate ? `, exam on ${niceDay(S.examDate)}` : ''}</dd>
       <dt>Skills</dt><dd class="sk">${sk.length ? sk.map(s => { const k = S.skills[s.id]; return `<div class="row skl"><span>${s.name}: score ${Math.round(k.score)}, help level ${k.level}${k.secure ? ', secure' : k.due ? `, next review ${niceDay(k.due)}` : ''}</span><button class="btn" type="button" data-rs="${s.id}">Reset</button></div>`; }).join('') : 'None yet'}</dd>
       <dt>Last answers</dt><dd>${S.answers.length ? `<details><summary>${S.answers.length} answers</summary><div class="scroll"><table class="t">${S.answers.slice().reverse().map(a => `<tr><td>${L.skill(a.skill).name}</td><td>${a.right ? 'Right' : 'Wrong'}${a.secs ? `, ${a.secs} seconds` : ''}${a.hints ? `, ${a.hints} hint${a.hints > 1 ? 's' : ''}` : ''}${a.sure ? ', sure' : ''}</td></tr>`).join('')}</table></div></details>` : 'None yet'}</dd>
-      <dt>Mistake types</dt><dd>${mis.length ? mis.map(([t, n]) => `${L.MISTAKES[t][0]}: ${n} time${n > 1 ? 's' : ''}`).join('<br>') : 'None yet'}</dd><dt>Daily puzzles</dt><dd>${Object.values(S.daily).filter(d => d.done).length} solved, plus ${S.solved} random</dd><dt>Course slides</dt><dd>${Object.keys(S.decks).length} topics seen</dd><dt>Problems seen</dt><dd>${S.seen.length}, so they do not repeat</dd><dt>Calculator</dt><dd>The last map you entered, and your settings</dd></dl><div class="row"><button class="btn warn" type="button" data-all>Reset everything</button><a class="btn" href="#learn">Back to topics</a></div></div>`;
+      <dt>Mistake types</dt><dd>${mis.length ? mis.map(([t, n]) => `${L.MISTAKES[t][0]}: ${n} time${n > 1 ? 's' : ''}`).join('<br>') : 'None yet'}</dd><dt>Daily puzzles</dt><dd>${Object.values(S.daily).filter(d => d.done).length} solved, plus ${S.solved} random</dd><dt>Course slides</dt><dd>${Object.keys(S.course.done).length} of ${KS.DECKS.length} topics passed</dd><dt>Problems seen</dt><dd>${S.seen.length}, so they do not repeat</dd><dt>Calculator</dt><dd>The last map you entered, and your settings</dd></dl><div class="row"><button class="btn warn" type="button" data-all>Reset everything</button><a class="btn" href="#learn">Back to topics</a></div></div>`;
     el.onclick = e => { const b = e.target.closest('[data-rs]'); if (b) { delete S.skills[b.dataset.rs]; S.answers = S.answers.filter(a => a.skill !== b.dataset.rs); save(); route(); } if (e.target.closest('[data-all]')) openDialog('Reset everything?', '<p>This deletes your scores, reviews, puzzles and settings from this device. It cannot be undone.</p><div class="row"><button class="btn warn" type="button" data-do="yes">Reset everything</button><button class="btn" type="button" data-close>Keep it</button></div>', { on: () => { S = start(); undo.length = redo.length = 0; R = null; save(); calm(); theme(); dlg.close(); route(); } }); };
   };
 

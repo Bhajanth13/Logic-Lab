@@ -20,9 +20,10 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn, Practi
 
 **Learn**
 - Ten topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
-- A placement quiz that finds the first gap, and practice that adapts to speed, accuracy and confidence.
-- "Check my grouping", which names the first thing to fix.
-- Course slides in 3D: five modules, from number systems to counters. Tap the blocks, drag through the animations and try the small challenges.
+- A placement quiz that finds the first gap, and practice that adapts to speed and accuracy.
+- A check of your own groups, which names the first thing to fix.
+- A full course in 3D: 40 topics in five modules, from number systems to counters, with 10 to 15 slides each. Tap the blocks, drag through the animations and try the small challenges.
+- Topics open in order. Four right answers out of five in a topic's quiz open the next one. To jump ahead, tap a locked topic and pass five questions on everything before it.
 - Light, dark and automatic mode, in Settings.
 - Targeted practice, "Find the mistake", reviews on day 1, 3 and 7, timed exams and a daily puzzle.
 - A truth table that folds into a map, a tube and a ring.
@@ -45,7 +46,7 @@ When you release a change, raise `VERSION` in `sw.js` so installed copies update
 
 ## Install it
 
-Use the **Install app** button. In Chrome and Edge it opens the browser's own install prompt when the browser allows it. In other browsers, including Safari, it shows the steps for that device.
+Use the **Install** button. In Chrome and Edge it opens the browser's own install prompt when the browser allows it. In other browsers, including Safari, it shows the steps for that device.
 
 ## Tests
 
@@ -63,6 +64,9 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | --- | --- |
 | `js/core.js` | Solver, grouping checks, expression parser, Verilog and VHDL |
 | `js/decks.js` | What each 3D slide shows, and the circuits behind it |
+| `js/course.js`, `js/course2.js` | The slides of the five course modules |
+| `js/quiz.js` | Topic quizzes and entrance quizzes |
+| `js/icons.js` | Icons and topic signs |
 | `js/stage.js` | The Three.js stage for the slides |
 | `js/splash.js` | The opening scene |
 | `js/qm.js` | QM tables, chart and work pad |

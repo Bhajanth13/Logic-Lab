@@ -126,7 +126,7 @@ const label = (text, color, size, weight = 600, w = 256, h = 128) => inkTexture(
 const face = (v, cell, ink, mute) => inkTexture(['F', v, cell, ink, mute].join('|'), 320, 320, x => {
   x.scale(2, 2);
   if (v !== null && v !== undefined) { x.fillStyle = v === 0 ? mute : ink; x.font = `${v === 0 ? 400 : 600} 78px ${MONO}`; x.fillText(v === 2 ? 'X' : v, 80, 62); }
-  x.fillStyle = v === 1 ? ink : mute; x.globalAlpha = v === 1 ? .75 : 1; x.font = `400 30px ${MONO}`; x.fillText(cell, 80, 122);
+  x.fillStyle = v === 1 ? ink : mute; x.globalAlpha = v === 1 ? .75 : 1; x.font = `400 34px ${MONO}`; x.fillText(cell, 80, 122);
 });
 
 /* ---------- The board ---------- */
@@ -196,7 +196,7 @@ export function board(host, o) {
       const v = o.table ? o.table[c] : null;
       const m = bad.has(c) ? 'bad' : sel.has(c) ? 'sel' : lit.at === c ? 'at' : own.has(c) ? 'own' : other.has(c) ? 'other' : v; q.t.material = mats[m];
       const dark = m === 'sel' || m === 'at' || m === 'bad';
-      q.f.material.map = dark ? face(v, c, '#ffffff', '#dfe7f5') : face(v, c, v === 1 ? css('--on1') : ink, mute); q.f.material.needsUpdate = true;
+      q.f.material.map = dark ? face(v, c, '#ffffff', '#dfe7f5') : face(v, c, v === 1 ? css('--on1') : ink, v === 2 ? ink : mute); q.f.material.needsUpdate = true;
       height(q, TALL[v === undefined ? null : v] + (sel.has(c) ? .1 : 0), fresh ? c * 9 : 0);
     });
     paintGroups(); fit();

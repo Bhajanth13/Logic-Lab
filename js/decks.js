@@ -337,6 +337,6 @@
       return `<g ${q.tap ? `data-tap="${q.tap}" style="cursor:pointer"` : ''}><rect x="${q.x - q.w / 2}" y="${q.y - q.h / 2}" width="${q.w}" height="${q.h}" rx="${q.round ? q.h / 2 : .12}" fill="${col(q.c)}" stroke="var(--line)" stroke-width=".04"/>${t(q.x, q.y, z, q.t, ink(q.c))}${sub}</g>`; }).join('')}</svg>`;
   }
 
-  Object.assign(API, { B, T, W, O, OPS, LESSON, DECKS, MODULES, fresh, things, read, words, tap, bounds, space, svg, John });
+  Object.assign(API, { B, T, W, O, OPS, LESSON, DECKS, MODULES, fresh, things, read, words, tap, bounds, space, svg, John, lib: { range, flat, bit, sw, lamp, box, bend, row, tab, gate, src, to, scope, cursor, wheel, bits, num, str, cycle, gateSlide, uni, map, reach } });
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KS = API;
 })(typeof self !== 'undefined' ? self : this);
