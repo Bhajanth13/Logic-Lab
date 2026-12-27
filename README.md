@@ -5,7 +5,7 @@ Solve and learn Karnaugh maps for 2 to 6 variables, in 3D. It runs in the browse
 ## What it does
 
 **Solve**
-- Enter a problem by tapping the map, or as a truth table, minterms, maxterms or an expression.
+- Fill in a question like `F(A, B, C, D) = Σm(...) + d(...)`: only the variables and cell numbers. Or tap the map, or use a truth table, minterms, maxterms or an expression.
 - Get the shortest SOP and POS answers. Tap a term to see why each letter stays or drops out.
 - See the gate circuit, and how many gates grouping saves.
 - Copy or save **Verilog** and **VHDL** for your map: dataflow, gates, truth table and a self-checking testbench.

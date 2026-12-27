@@ -104,6 +104,11 @@ log('map layouts');
   assert.equal(K.exprTable("A'B + C(D + A)").n, 4); assert.deepEqual(K.exprTable('X+Y').names, ['X', 'Y']);
   assert.deepEqual(K.exprTable("F = !(A^B)").table, [1, 0, 0, 1]);
   assert.deepEqual(K.parseList('Σm(0, 5-7)', 4), [0, 5, 6, 7]);
+  assert.deepEqual(K.parseVars('w, x y,z'), ['w', 'x', 'y', 'z']); assert.deepEqual(K.parseVars('ABC'), ['A', 'B', 'C']);
+  for (const bad of ['A', 'A, a', 'A1, B', 'ABCDEFG', '']) assert.ok(msg(() => K.parseVars(bad)) instanceof K.InputError, bad);
+  assert.deepEqual(K.moreVars(['w', 'x', 'y', 'z'], 5), ['w', 'x', 'y', 'z', 'a']); assert.deepEqual(K.moreVars([], 3), ['A', 'B', 'C']);
+  assert.equal(K.freeOutput(['f', 'g']), 'Y'); assert.deepEqual(K.parseList('0.2.5', 3), [0, 2, 5]);
+  assert.deepEqual(K.exprTable('xz', 0, ['x', 'y', 'z']).table, [0, 0, 0, 0, 0, 1, 0, 1]);
   log('input messages');
 }
 

@@ -12,7 +12,7 @@
   /* ---------- Saved data ---------- */
   const start = () => Object.assign(L.blank(), {
     settings: { swap: false, reverse: false, calm: false, view: '3d' }, exam: null,
-    solve: { n: 4, names: ['A', 'B', 'C', 'D'], table: K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1), form: 'sop', input: 'map', tab: 'circuit', style: { verilog: 'flow', vhdl: 'flow' }, module: 'kmap', out: '', mode: 'solve', expr: '' }
+    solve: { n: 4, names: ['A', 'B', 'C', 'D'], table: K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1), form: 'sop', input: 'ask', kind: 'm', tab: 'circuit', style: { verilog: 'flow', vhdl: 'flow' }, module: 'kmap', out: '', mode: 'solve', expr: '' }
   });
   let S = start();
   function load(o) { const b = start(); if (o && o.v === 1) { S = Object.assign(b, o); S.settings = Object.assign(start().settings, o.settings); S.solve = Object.assign(start().solve, o.solve); } else S = b; if (S.solve.table.length !== 1 << S.solve.n) S.solve = start().solve; }
@@ -143,7 +143,8 @@
     el.innerHTML = `<section class="readout"><div class="wrap"><div data-r="form"></div><div class="answer" data-r="answer" aria-live="polite"></div><div class="meta" data-r="meta"></div></div></section>
       <div class="wrap bench"><div class="stackv"><h1 class="skip">Solve a K-map</h1><div class="controls" data-r="ctl"></div><div data-r="input"></div><div data-r="map"></div><div class="row" data-r="acts"></div></div><div class="panel"><div data-r="why"></div><div data-r="tabs"></div><div data-r="out"></div></div></div>`;
     const part = k => $(`[data-r=${k}]`, el);
-    const outName = () => { const w = P.out && !P.names.includes(P.out.toUpperCase()) ? P.out : ''; return w || K.freeOutput(P.names); };
+    const isVar = v => P.names.some(x => x.toUpperCase() === v.toUpperCase());
+    const outName = () => { const w = P.out && !isVar(P.out) ? P.out : ''; return w || K.freeOutput(P.names); };
     const mine = () => P.mode === 'try';
     const solved = form => { const r = K.solveTable(P.table, P.n, form); if (form === P.form && r.answers[pick]) r.best = r.answers[pick]; return r; };
     /* The groups on show: the solver's, or the learner's own. */
@@ -165,8 +166,13 @@
     function controls() { part('ctl').innerHTML = seg('n', [2, 3, 4, 5, 6].map(n => [n, n]), P.n, 'Number of variables').replace('</div>', '<span class="mute" style="align-self:center;padding:0 12px">variables</span></div>') + seg('mode', [['solve', 'Solve it for me'], ['try', 'Let me group']], P.mode, 'Who draws the groups'); }
     const listText = v => K.pick(P.table, v).join(', ');
     function inputs() {
-      const I = P.input; let h = seg('input', [['map', 'Tap the map'], ['table', 'Truth table'], ['min', 'Minterms'], ['max', 'Maxterms'], ['expr', 'Expression']], I, 'How to enter the problem');
+      const I = P.input; let h = seg('input', [['ask', 'Question'], ['map', 'Tap the map'], ['table', 'Truth table'], ['min', 'Minterms'], ['max', 'Maxterms'], ['expr', 'Expression']], I, 'How to enter the problem');
       if (I === 'map') h += `<p class="mute small" style="margin-top:8px">${mine() ? 'Tap the cells of one group, then add it. Switch back to change the map.' : 'Tap a cell to change it from 0 to 1 to X.'}</p>`;
+      if (I === 'ask') {
+        if (!texts) texts = [listText(P.kind === 'M' ? 0 : 1), listText(2), P.names.join(', '), outName()];
+        const f = (id, i, label, more) => `<input class="code" id="${id}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${label}" value="${esc(texts[i])}" ${more}>`;
+        h += `<div class="ask-eq"><div class="eq">${f('qf', 3, 'Function name', 'maxlength="12"')}<b>(</b>${f('qv', 2, 'Variables', 'placeholder="A, B, C, D"')}<b>)&nbsp;=</b></div><div class="eq">${seg('kind', [['m', 'Σm'], ['M', 'ΠM']], P.kind, 'List of minterms or maxterms')}<b>(</b>${f('qc', 0, P.kind === 'M' ? 'Cells that are 0' : 'Cells that are 1', 'inputmode="decimal" placeholder="0, 2, 5"')}<b>)</b></div><div class="eq"><b class="dc">${P.kind === 'M' ? '· d' : '+ d'}</b><b>(</b>${f('qx', 1, "Don't cares", 'inputmode="decimal" placeholder="none"')}<b>)</b></div></div><p class="mute small">Type the variables and the cell numbers. ${P.kind === 'M' ? 'ΠM lists the cells that are 0' : 'Σm lists the cells that are 1'}, and d lists the don't cares.</p>`;
+      }
       if (I === 'table') h += `<div class="tt" style="margin-top:10px">${P.table.map((v, c) => `<div><span>${c}</span><span>${K.bin(c, P.n)}</span><button type="button" class="v${v}" data-act="row" data-v="${c}" aria-label="Row ${c}, output ${v === 2 ? 'X' : v}">${v === 2 ? 'X' : v}</button></div>`).join('')}</div>`;
       if (I === 'min' || I === 'max') { const v = I === 'min' ? 1 : 0; if (!texts) texts = [listText(v), listText(2)]; h += `<div class="lists" style="margin-top:10px"><label class="f">${I === 'min' ? 'Cells that are 1' : 'Cells that are 0'}<input class="code" id="lst" type="text" inputmode="text" autocomplete="off" value="${esc(texts[0])}" placeholder="0, 2, 5-7"></label><label class="f">Don't cares (X)<input class="code" id="lstx" type="text" autocomplete="off" value="${esc(texts[1])}" placeholder="none"></label></div>`; }
       if (I === 'expr') h += `<label class="f" style="margin-top:10px">F =<input class="code" id="exp" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(P.expr)}" placeholder="A'B + C(D + A)"></label><p class="mute small">Use + for OR, letters side by side for AND, and ' for NOT. ^ is XOR.</p>`;
@@ -182,7 +188,13 @@
     }
     function typed() {
       try {
-        if (P.input === 'expr') { const r = K.exprTable(P.expr); error = null; if (r.table.join() !== P.table.join() || r.names.join() !== P.names.join()) change({ n: r.n, names: r.names, table: r.table }, true); controls(); }
+        if (P.input === 'expr') { const r = K.exprTable(P.expr, 0, P.names); error = null; if (r.table.join() !== P.table.join() || r.names.join() !== P.names.join()) change({ n: r.n, names: r.names, table: r.table }, true); controls(); }
+        else if (P.input === 'ask') {
+          const names = K.parseVars(texts[2]), t = K.listTable(texts[0], texts[1], names.length, P.kind === 'M' ? 0 : 1), fn = texts[3].trim(), same = names.join() === P.names.join();
+          error = null; if (!same || t.join() !== P.table.join()) { if (names.length !== P.n) lit = null; change({ n: names.length, names, table: t }, true); controls(); }
+          const clash = names.some(v => v.toUpperCase() === fn.toUpperCase()), bad = fn && (clash ? `${fn} is already a variable. Give the function another letter.` : K.nameProblem(fn));
+          if (bad) throw new K.InputError(bad); P.out = fn; readout(); output();
+        }
         else { const t = K.listTable(texts[0], texts[1], P.n, P.input === 'min' ? 1 : 0); error = null; if (t.join() !== P.table.join()) change({ table: t }, true); }
       } catch (e) { if (!(e instanceof K.InputError)) throw e; error = e; }
       showErr(); save();
@@ -240,7 +252,7 @@
         const lang = P.tab, bad = K.nameProblem(P.module), code = hdlFor(lang);
         const known = $('#mod', o) && o.dataset.lang === lang; if (!known) { o.dataset.lang = lang; o.innerHTML = `<div class="stackv"><div data-c="style"></div><div class="lists"><label class="f">${lang === 'verilog' ? 'Module' : 'Entity'} name<input class="code" id="mod" type="text" autocomplete="off" spellcheck="false" value="${esc(P.module)}"></label><label class="f">Output name<input class="code" id="oname" type="text" autocomplete="off" spellcheck="false" value="${esc(outName())}"></label></div><div data-c="err"></div><div class="row"><button class="btn main" type="button" data-act="copycode">Copy ${lang === 'verilog' ? 'Verilog' : 'VHDL'}</button><button class="btn" type="button" data-act="dlcode"></button></div><div class="code"><pre tabindex="0" aria-label="Code"></pre></div><p class="mute small" data-c="note"></p></div>`; }
         $('[data-c=style]', o).innerHTML = seg('style', STYLES, P.style[lang], 'Code style'); $('pre', o).innerHTML = paintCode(code, lang); $('[data-act=dlcode]', o).textContent = 'Save ' + fileName(lang); if (document.activeElement !== $('#oname', o)) $('#oname', o).value = outName();
-        const clash = P.out && P.names.includes(P.out.toUpperCase()); $('[data-c=err]', o).innerHTML = bad ? `<p class="err">${esc(bad)} Using "kmap" for now.</p>` : clash ? `<p class="err">${esc(P.out)} is already an input. Using ${esc(outName())}.</p>` : '';
+        const clash = P.out && isVar(P.out); $('[data-c=err]', o).innerHTML = bad ? `<p class="err">${esc(bad)} Using "kmap" for now.</p>` : clash ? `<p class="err">${esc(P.out)} is already an input. Using ${esc(outName())}.</p>` : '';
         $('[data-c=note]', o).textContent = { flow: 'One line, straight from the shortest answer.', gates: 'One line for each gate in the circuit.', table: "Written from the truth table. Don't cares are left for the synthesis tool to choose.", bench: `Runs ${lang === 'verilog' ? 'the module' : 'the entity'} through every input row and reports PASS or FAIL. Compile it with one of the other styles.` }[P.style[lang]];
       }
       if (P.tab === 'circuit' || P.tab === 'steps') o.dataset.lang = '';
@@ -264,8 +276,9 @@
       if (a === 'n') { const n = +v, t = Array(1 << n).fill(0).map((_, i) => P.table[i] || 0); if (n !== P.n) { lit = null; change({ n, table: t }); } }
       if (a === 'mode') { P.mode = v; hl = null; lit = null; verdict = null; if (v === 'try') P.form = 'sop'; all(true); }
       if (a === 'input') { P.input = v; texts = null; error = null; if (v === 'expr') P.expr = K.answerText(solved(P.form), P.n, P.names, P.form); save(); inputs(); }
+      if (a === 'kind') { P.kind = v; inputs(); typed(); }
       if (a === 'row') { const t = P.table.slice(); t[+v] = (t[+v] + 1) % 3; const y = $('.tt', el).scrollTop; change({ table: t }); const q = $('.tt', el); q.scrollTop = y; $(`[data-act=row][data-v="${v}"]`, q).focus({ preventScroll: true }); }
-      if (a === 'fixn') { const keep = texts; P.n = +v; P.names = K.LETTERS.slice(0, P.n); P.table = Array(1 << P.n).fill(0); texts = keep; error = null; controls(); inputs(); typed(); all(false); }
+      if (a === 'fixn') { const keep = texts; P.n = +v; P.names = K.moreVars(P.input === 'ask' ? K.parseVars(keep[2]) : [], P.n); if (P.input === 'ask') keep[2] = P.names.join(', '); P.table = Array(1 << P.n).fill(0); texts = keep; error = null; controls(); inputs(); typed(); all(false); }
       if (a === 'clash') { const c = error.fix.clash, k = +v ? 0 : 1; texts[k] = K.parseList(texts[k], P.n).filter(x => x !== c).join(', '); error = null; inputs(); typed(); }
       if (a === 'term') setHl(hl === +v ? null : +v);
       if (a === 'tab') { P.tab = v; save(); tabs(); output(); }
@@ -283,6 +296,7 @@
     });
     el.addEventListener('input', e => {
       const t = e.target; if (t.id === 'lst' || t.id === 'lstx') { texts = [$('#lst').value, $('#lstx').value]; typed(); } if (t.id === 'exp') { P.expr = t.value; typed(); }
+      const q = ['qc', 'qx', 'qv', 'qf'].indexOf(t.id); if (q >= 0) { texts[q] = t.value; typed(); }
       if (t.id === 'mod') { P.module = t.value.trim(); save(); output(); } if (t.id === 'oname') { const v = t.value.trim(); P.out = K.nameProblem(v) ? '' : v; save(); output(); readout(); }
     });
     el.addEventListener('mouseover', e => { const t = e.target.closest('.term,.ct'); if (!t || hl !== null || mine()) return; const i = +(t.dataset.v || t.dataset.g); if (map) map.update({ hl: i }); const out = () => { t.removeEventListener('mouseleave', out); if (map && hl === null) map.update({ hl: null }); }; t.addEventListener('mouseleave', out); });

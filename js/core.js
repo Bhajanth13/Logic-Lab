@@ -214,7 +214,7 @@
   function parseList(text, n) {
     const out = [];
     const clean = text.replace(/^\s*[ΣΠ∑∏]?\s*[mMdD]?\s*\(([\s\S]*)\)\s*$/, '$1');
-    for (const tok of clean.split(/[\s,;]+/).filter(Boolean)) {
+    for (const tok of clean.split(/[\s,;.]+/).filter(Boolean)) {
       const m = /^(\d+)(?:[-–](\d+))?$/.exec(tok);
       if (!m) throw new InputError(`"${tok}" is not a cell number.`);
       const a = +m[1], b = m[2] === undefined ? a : +m[2];
@@ -227,6 +227,22 @@
       for (let c = a; c <= b; c++) out.push(c);
     }
     return [...new Set(out)].sort((a, b) => a - b);
+  }
+
+  /* The letters in F(A, B, C): one letter each, with or without commas. */
+  function parseVars(text) {
+    const bad = /[^A-Za-z\s,;.]/.exec(text); if (bad) throw new InputError(`Use one letter for each variable. "${bad[0]}" does not work here.`);
+    const v = text.match(/[A-Za-z]/g) || []; const twice = v.find((x, i) => v.findIndex(y => y.toLowerCase() === x.toLowerCase()) !== i);
+    if (twice) throw new InputError(`${twice} is there twice. Each variable needs its own letter.`);
+    if (v.length < 2) throw new InputError('Enter at least 2 variables, such as A, B.');
+    if (v.length > 6) throw new InputError('This app solves up to 6 variables.');
+    return v;
+  }
+  /* Adds the next free letters, for "Switch to 5 variables". */
+  function moreVars(names, n) {
+    const out = names.slice(0, n), low = names.length && names.every(v => v === v.toLowerCase()), has = c => out.some(v => v.toUpperCase() === c); let i = names.length ? names[names.length - 1].toUpperCase().charCodeAt(0) - 65 : -1;
+    while (out.length < n) { i = (i + 1) % 26; const c = String.fromCharCode(65 + i); if (!has(c)) out.push(low ? c.toLowerCase() : c); }
+    return out;
   }
 
   /* main: the listed value (1 for minterms, 0 for maxterms). */
@@ -303,9 +319,11 @@
       default: return evalTree(e[1], env) ^ evalTree(e[2], env);
     }
   }
-  function exprTable(text, minVars) {
+  function exprTable(text, minVars, keep) {
     const { tree, vars } = parseExpr(text);
     if (vars.length > 6) throw new InputError('This app solves up to 6 variables.');
+    // Letters that are already on the map keep their order and case.
+    if (keep && vars.every(v => keep.some(k => k.toUpperCase() === v))) return { names: keep, n: keep.length, table: tableOf(tree, keep.map(k => k.toUpperCase())) };
     let names = vars.slice();
     // Letters from the usual A, B, C... run keep their usual places.
     const last = Math.max(-1, ...vars.map(v => LETTERS.indexOf(v)));
@@ -358,7 +376,7 @@
     if (VERILOG_WORDS.includes(l) || VHDL_WORDS.includes(l)) return `"${name}" is a reserved word in Verilog or VHDL.`;
     return '';
   }
-  const freeOutput = names => ['F', 'Y', 'Z', 'Q', 'OUT_F'].find(x => !names.includes(x));
+  const freeOutput = names => ['F', 'Y', 'Z', 'Q', 'OUT_F'].find(x => !names.some(v => v.toUpperCase() === x));
 
   /* p: {n, names, table, form, res, module, out}; style: flow | gates | table | bench */
   function hdl(lang, style, p) {
@@ -482,6 +500,6 @@
   const pick = (table, v) => range(table.length).filter(c => table[c] === v);
   const solveTable = (table, n, form) => solve(pick(table, form === 'pos' ? 0 : 1), pick(table, 2), n);
 
-  const API = { LETTERS, GRAY, bin, range, pop, bitOf, inCube, cubeCells, cubeKey, letters, cellsToCube, primes, solve, solveTable, costOf, term, termText, answerText, gates, plainGates, check, InputError, parseList, listTable, parseExpr, evalTree, exprTable, tableOf, sopCost, layout, nameProblem, freeOutput, hdl, rng, randomTable, pick };
+  const API = { LETTERS, GRAY, bin, range, pop, bitOf, inCube, cubeCells, cubeKey, letters, cellsToCube, primes, solve, solveTable, costOf, term, termText, answerText, gates, plainGates, check, InputError, parseVars, moreVars, parseList, listTable, parseExpr, evalTree, exprTable, tableOf, sopCost, layout, nameProblem, freeOutput, hdl, rng, randomTable, pick };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KM = API;
 })(typeof self !== 'undefined' ? self : this);
