@@ -85,7 +85,8 @@
     const railX = {}, invX = {}; let x = 24;
     used.forEach(v => { railX[v] = x; if (neg.has(v)) { invX[v] = x + 34; x += 62; } else x += 30; });
     const top = neg.size ? 86 : 44, gx = x + 26, gw = 46;
-    let y = top + 14; const gate = T.map(t => { const h = Math.max(34, t.length * 13 + 8); const g = { y, h, c: y + h / 2 }; y += h + 16; return g; });
+    const tight = T.length > 6;                   // many gates: draw them closer, so the circuit fits a screen
+    let y = top + 14; const gate = T.map(t => { const h = tight ? Math.max(24, t.length * 9 + 5) : Math.max(34, t.length * 13 + 8); const g = { y, h, c: y + h / 2 }; y += h + (tight ? 7 : 16); return g; });
     const H = y + 4, many = T.length > 1, mid = many ? (gate[0].c + gate[gate.length - 1].c) / 2 : gate[0].c;
     const bh = many ? Math.max(48, T.length * 11 + 10) : 0, bw = 56, chan = many ? Math.ceil(T.length / 2) * 7 + 18 : 0;
     const bx = gx + gw + chan, end = many ? bx + bw : gx + gw, W = end + 74;
