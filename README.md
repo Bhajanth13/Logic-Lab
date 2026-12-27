@@ -22,6 +22,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn, Practi
 - Ten topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
 - A placement quiz that finds the first gap, and practice that adapts to speed, accuracy and confidence.
 - "Check my grouping", which names the first thing to fix.
+- Light and dark mode, in Settings.
 - Targeted practice, "Find the mistake", reviews on day 1, 3 and 7, timed exams and a daily puzzle.
 - A truth table that folds into a map, a tube and a ring.
 

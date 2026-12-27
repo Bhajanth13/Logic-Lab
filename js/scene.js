@@ -343,12 +343,12 @@ export function fold(host, opts) {
     this.cam.position.copy(dir.multiplyScalar(r / (f * Math.min(1, this.cam.aspect)) + 1)); this.cam.lookAt(0, 0, 0);
   };
   V.tap = e => { const hit = V.ray(e).intersectObjects(surf.visible ? [surf] : cards, false)[0]; if (!hit) return; const c = surf.visible ? m.cells[clamp(Math.floor((1 - hit.uv.y) * R), 0, R - 1)][clamp(Math.floor(hit.uv.x * Q), 0, Q - 1)] : hit.object.userData.c; api.toggle(c); };
-  const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', paint);
+  const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', paint); addEventListener('themechange', paint);
   const api = {
     set(v) { t = clamp(v, 0, n === 4 ? 3 : 2); shape(); }, get t() { return t; },
     toggle(c) { sel.has(c) ? sel.delete(c) : sel.add(c); paint(); opts.onSel && opts.onSel([...sel]); }, clear() { sel.clear(); paint(); },
     to(v, ms, each) { if (play) V.tweens.delete(play); const a = t; play = V.tween(ms, k => { t = mix(a, v, k); shape(); each && each(t); }); }, stop() { if (play) V.tweens.delete(play); play = null; },
-    destroy() { mq.removeEventListener('change', paint); tex.dispose(); V.destroy(); }
+    destroy() { mq.removeEventListener('change', paint); removeEventListener('themechange', paint); tex.dispose(); V.destroy(); }
   };
   paint(); document.fonts && document.fonts.ready.then(() => V.dead || paint()); return api;
 }

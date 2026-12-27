@@ -12,7 +12,7 @@
   /* ---------- Saved data ---------- */
   const start = () => Object.assign(L.blank(), {
     method: 'kmap', dq: { kase: null, n: 4 },
-    settings: { swap: false, reverse: false, calm: false, view: '3d' }, exam: null,
+    settings: { swap: false, reverse: false, calm: false, view: '3d', theme: 'auto' }, exam: null,
     solve: { n: 4, names: ['A', 'B', 'C', 'D'], table: K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1), form: 'sop', input: 'ask', kind: 'm', tab: 'circuit', style: { verilog: 'flow', vhdl: 'flow' }, module: 'kmap', out: '', mode: 'solve', expr: '' }
   });
   let S = start();
@@ -20,6 +20,16 @@
   try { load(JSON.parse(localStorage.getItem(KEY))); } catch (_) { S = start(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* private mode: the app still works */ } }
   const calm = () => document.documentElement.classList.toggle('calm', S.settings.calm); calm();
+  /* Light, dark, or the same as the device. */
+  const sysDark = matchMedia('(prefers-color-scheme:dark)');
+  let themed = false;
+  const theme = () => {
+    const root = document.documentElement, t = S.settings.theme, was = root.dataset.theme;
+    if (t === 'light' || t === 'dark') { root.dataset.theme = t; themed = true; } else if (themed) { delete root.dataset.theme; themed = false; }
+    const m = $('meta[name=theme-color]'); if (m) m.content = t === 'dark' || (t !== 'light' && sysDark.matches) ? '#0a1120' : '#13203c';
+    if (was !== root.dataset.theme) dispatchEvent(new Event('themechange'));
+  };
+  theme(); sysDark.addEventListener('change', theme);
 
   /* Phones: one flag for the narrow layout, and one for when the on-screen keyboard is open. */
   const phone = matchMedia('(max-width:759px)'), short = matchMedia('(min-width:1180px) and (max-height:780px)');
@@ -502,7 +512,7 @@
     function btns() {
       if (over) return; const d = ready() ? '' : 'disabled';
       B.innerHTML = o.quiz ? `<button class="btn main" type="button" data-b="sure" ${d}>${o.quiz === 2 ? 'Check' : "I'm sure"}</button>${o.quiz === 2 ? '' : `<button class="btn" type="button" data-b="unsure" ${d}>Not sure</button>`}<button class="btn" type="button" data-b="none">I don't know</button>`
-        : `<button class="btn main" type="button" data-b="sure" ${d}>Check, I'm sure</button><button class="btn" type="button" data-b="unsure" ${d}>Check, not sure</button>${(hints < 3 || onMap) ? `<button class="btn bare" type="button" data-b="hint">Hint</button>` : ''}`;
+        : `${o.simple ? `<button class="btn main" type="button" data-b="check" ${d}>Check</button>` : `<button class="btn main" type="button" data-b="sure" ${d}>Check, I'm sure</button><button class="btn" type="button" data-b="unsure" ${d}>Check, not sure</button>`}${(hints < 3 || onMap) ? `<button class="btn bare" type="button" data-b="hint">Hint</button>` : ''}`;
     }
     btns();
     B.onclick = e => { const b = e.target.closest('[data-b]'); if (!b || over) return; const a = b.dataset.b; if (a === 'hint') return hint(); if (a === 'none') { over = true; return o.after({ none: true }); } submit(a === 'sure'); };
@@ -524,9 +534,10 @@
       feedback(j, r);
     }
     function feedback(j, r) {
-      const draw = onDraw, ansNow = () => work ? pad.text() : pad.groups.map(g => K.termText(K.cellsToCube(g, q.n), q.n)).join(' + '), full = K.answerText(q.res || { constant: 0 }, q.n || 1, null, q.form), showAll = () => work ? pad.solve() : pad.set(q.res.best.map(g => K.cubeCells(g, q.n))), others = !work && draw && j.ok && j.check.others, next = `<button class="btn main" type="button" data-f="next">Next</button>`; if (draw && !j.ok) pad.flag(j.check);
+      const draw = onDraw, ansNow = () => work ? pad.text() : pad.groups.map(g => K.termText(K.cellsToCube(g, q.n), q.n)).join(' + '), full = K.answerText(q.res || { constant: 0 }, q.n || 1, null, q.form), showAll = () => work ? pad.solve() : pad.set(q.res.best.map(g => K.cubeCells(g, q.n))), others = !work && draw && j.ok && j.check.others, next = `<button class="btn main" type="button" data-f="next">Next</button>`; if (draw && !j.ok && !o.simple) pad.flag(j.check);
       let h;
       if (j.ok) h = `<div class="say good"><b>${others ? 'Correct! There is another answer just as short.' : 'Correct'}</b><span>${draw ? `F = <code>${ansNow()}</code>` : q.tell}</span><div class="row">${next}${others ? '<button class="btn" type="button" data-f="other">See it</button>' : ''}</div></div>`;
+      else if (o.simple) { showAll(); h = `<div class="say"><b>Wrong</b><span>Solution: F = <code>${full}</code></span><div class="row">${next}</div></div>`; }
       else if (r.act === 'show') h = `<div class="say"><b>Let's look at the full solution</b><span>${draw ? `F = <code>${full}</code>` : q.tell}</span><div class="row">${next}</div></div>`;
       else {
         const ask = draw && !work && r.path === 'idea';
@@ -567,7 +578,7 @@
     R = null; const top = L.topMistake(S);
     el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><div data-size></div></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
     const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', 'Draw groups'], ['find', 'Find the mistake']], prac.mode, 'Practice mode'); $('[data-size]', el).innerHTML = seg('z', [3, 4, 5, 6].map(n => [n, n + (n === 3 && !phone.matches ? ' variables' : '')]), prac.n, 'Variables'); };
-    const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.unseen(S, () => L.practice(S, prac.n)), { after: deal }); };
+    const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.unseen(S, () => L.practice(S, prac.n)), { simple: true, after: deal }); };
     function find(h) {
       const b = L.unseen(S, () => L.broken(prac.n)), t0 = performance.now(); let done = false;
       h.innerHTML = `<div class="lesson"><div data-m></div><div class="stackv"><p class="ask">Someone wrote this answer. What went wrong?</p><p><code style="font-size:19px">F = ${b.terms.join(' + ')}</code></p><div class="opts">${L.FIND.map(t => `<button type="button" data-o="${t}">${L.MISTAKES[t][0]}</button>`).join('')}</div><div data-say></div></div></div>`;
@@ -575,7 +586,7 @@
       h.querySelector('.opts').onclick = e => {
         const x = e.target.closest('[data-o]'); if (!x || done) return; done = true; const ok = x.dataset.o === b.type; L.record(S, b, { right: ok, secs: (performance.now() - t0) / 1000, hints: 0, sure: false }); save();
         $$('[data-o]', h).forEach(q => { q.disabled = true; if (q.dataset.o === b.type) q.classList.add('right'); else if (q === x) q.classList.add('miss'); }); if (b.at >= 0) map.update({ hl: b.at }); if (b.type === 'uncovered') { const s = new Set(b.groups.flat()); map.update({ bad: K.pick(b.table, 1).filter(c => !s.has(c)) }); }
-        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : ''}"><b>${ok ? 'Correct' : L.MISTAKES[b.type][0]}</b><span>${b.type === 'letter' ? `The highlighted term ${b.terms[b.at]} keeps a letter that changes. ` : b.type === 'label' ? 'The last two columns are swapped here. ' : ''}${L.MISTAKES[b.type][1]} The right answer is <code>${K.answerText(b.res, b.n)}</code>.</span><div class="row"><button class="btn main" type="button" data-n>Next</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-n]', h).focus({ preventScroll: true }); $('[data-say]', h).scrollIntoView({ block: 'nearest' });
+        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : ''}"><b>${ok ? 'Correct' : 'Wrong'}</b><span>Solution: F = <code>${K.answerText(b.res, b.n)}</code></span><div class="row"><button class="btn main" type="button" data-n>Next</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-n]', h).focus({ preventScroll: true }); $('[data-say]', h).scrollIntoView({ block: 'nearest' });
       };
     }
     el.addEventListener('click', e => { const b = e.target.closest('[data-act=m],[data-act=z]'); if (!b) return; if (b.dataset.act === 'm') prac.mode = b.dataset.v; else prac.n = +b.dataset.v; deal(); });
@@ -693,14 +704,15 @@
       <dt>Skills</dt><dd class="sk">${sk.length ? sk.map(s => { const k = S.skills[s.id]; return `<div class="row skl"><span>${s.name}: score ${Math.round(k.score)}, help level ${k.level}${k.secure ? ', secure' : k.due ? `, next review ${niceDay(k.due)}` : ''}</span><button class="btn" type="button" data-rs="${s.id}">Reset</button></div>`; }).join('') : 'None yet'}</dd>
       <dt>Last answers</dt><dd>${S.answers.length ? `<details><summary>${S.answers.length} answers</summary><div class="scroll"><table class="t">${S.answers.slice().reverse().map(a => `<tr><td>${L.skill(a.skill).name}</td><td>${a.right ? 'Right' : 'Wrong'}${a.secs ? `, ${a.secs} seconds` : ''}${a.hints ? `, ${a.hints} hint${a.hints > 1 ? 's' : ''}` : ''}${a.sure ? ', sure' : ''}</td></tr>`).join('')}</table></div></details>` : 'None yet'}</dd>
       <dt>Mistake types</dt><dd>${mis.length ? mis.map(([t, n]) => `${L.MISTAKES[t][0]}: ${n} time${n > 1 ? 's' : ''}`).join('<br>') : 'None yet'}</dd><dt>Daily puzzles</dt><dd>${Object.values(S.daily).filter(d => d.done).length} solved, plus ${S.solved} random</dd><dt>Problems seen</dt><dd>${S.seen.length}, so they do not repeat</dd><dt>Calculator</dt><dd>The last map you entered, and your settings</dd></dl><div class="row"><button class="btn warn" type="button" data-all>Reset everything</button><a class="btn" href="#learn">Back to topics</a></div></div>`;
-    el.onclick = e => { const b = e.target.closest('[data-rs]'); if (b) { delete S.skills[b.dataset.rs]; S.answers = S.answers.filter(a => a.skill !== b.dataset.rs); save(); route(); } if (e.target.closest('[data-all]')) openDialog('Reset everything?', '<p>This deletes your scores, reviews, puzzles and settings from this device. It cannot be undone.</p><div class="row"><button class="btn warn" type="button" data-do="yes">Reset everything</button><button class="btn" type="button" data-close>Keep it</button></div>', { on: () => { S = start(); undo.length = redo.length = 0; R = null; save(); calm(); dlg.close(); route(); } }); };
+    el.onclick = e => { const b = e.target.closest('[data-rs]'); if (b) { delete S.skills[b.dataset.rs]; S.answers = S.answers.filter(a => a.skill !== b.dataset.rs); save(); route(); } if (e.target.closest('[data-all]')) openDialog('Reset everything?', '<p>This deletes your scores, reviews, puzzles and settings from this device. It cannot be undone.</p><div class="row"><button class="btn warn" type="button" data-do="yes">Reset everything</button><button class="btn" type="button" data-close>Keep it</button></div>', { on: () => { S = start(); undo.length = redo.length = 0; R = null; save(); calm(); theme(); dlg.close(); route(); } }); };
   };
 
   /* ================= Settings ================= */
   $('#gear').onclick = () => {
     const s = S.settings, box = (id, t, on) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${t}</label>`;
-    openDialog('Settings', `<div><h3>Map labels</h3>${box('sw1', 'Swap rows and columns', s.swap)}${box('sw2', 'Reverse the letter order', s.reverse)}<p class="mute small">Textbooks differ. This changes only the drawing, never the answer.</p></div><div><h3>Motion</h3>${box('sw3', 'Reduce motion', s.calm)}</div><div><h3>Offline use</h3><p class="mute" id="offl">${offlineText()}</p></div><label class="f">Goal<select id="sg"><option value="">Not set</option>${[['scratch', 'Learn from scratch'], ['exam', 'Exam soon'], ['refresh', 'Refresh for work']].map(([v, t]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Exam date<input type="date" id="sd" value="${S.examDate || ''}"></label><div class="row"><button class="btn" type="button" data-do="quiz">Take the placement quiz</button><button class="btn" type="button" data-do="memory">What we remember</button></div>`,
+    openDialog('Settings', `<div class="row" style="justify-content:space-between"><h3>Appearance</h3><div data-theme-seg>${seg('theme', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], s.theme, 'Appearance')}</div></div><div><h3>Map labels</h3><div class="setrow">${box('sw1', 'Swap rows and columns', s.swap)}${box('sw2', 'Reverse the letter order', s.reverse)}</div></div><div><h3>Motion</h3>${box('sw3', 'Reduce motion', s.calm)}</div><div class="setrow"><label class="f">Goal<select id="sg"><option value="">Not set</option>${[['scratch', 'Learn from scratch'], ['exam', 'Exam soon'], ['refresh', 'Refresh for work']].map(([v, t]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Exam date<input type="date" id="sd" value="${S.examDate || ''}"></label></div><div class="setrow"><button class="btn" type="button" data-do="quiz">Take the placement quiz</button><button class="btn" type="button" data-do="memory">What we remember</button></div><p class="mute small"><b>Offline:</b> <span id="offl">${offlineText()}</span></p>`,
       { on: a => { dlg.onclose = null; dlg.close(); go(a); }, change: () => { s.swap = $('#sw1').checked; s.reverse = $('#sw2').checked; s.calm = $('#sw3').checked; S.goal = $('#sg').value || null; L.setExam(S, $('#sd').value, today()); calm(); save(); live.forEach(m => m.redo()); } });
+    $('[data-theme-seg]').onclick = e => { const b = e.target.closest('[data-act=theme]'); if (!b) return; s.theme = b.dataset.v; $$('[data-act=theme]').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); theme(); };
   };
 
   /* ================= Install ================= */
@@ -737,6 +749,6 @@
   const keepSafe = () => { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { /* the browser decides */ }); };
   if (installed()) keepSafe(); addEventListener('appinstalled', keepSafe);
 
-  App.state = () => S; App.restore = o => { load(o); save(); calm(); route(); };
+  App.state = () => S; App.restore = o => { load(o); save(); calm(); theme(); route(); };
   route();
 })();
