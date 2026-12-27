@@ -1,0 +1,333 @@
+/* The 3D parts, drawn with Three.js: the map board and the folding map.
+   One renderer is shared, and a frame is drawn only when something moves. */
+import * as T from './vendor/three.module.min.js';
+const K = self.KM, D = self.KD;
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('calm');
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+let gl = null;
+function renderer() {
+  if (gl) return gl;
+  gl = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  gl.domElement.className = 'gl';
+  return gl;
+}
+
+/* A mounted scene: camera orbit, fitting, tap against drag, drawing on demand. */
+class View {
+  constructor(host, { theta = 0, phi = .62, ratio = () => 1, label }) {
+    this.host = host; this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(26, 1, .1, 200);
+    this.home = { theta, phi }; this.theta = theta; this.phi = phi; this.ratio = ratio; this.tweens = new Set(); this.box = [-3, 3, -3, 3, 0, .5];
+    const r = this.gl = renderer(); this.canvas = r.domElement; host.appendChild(this.canvas);
+    this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', label);
+    this.scene.add(new T.HemisphereLight(0xffffff, 0xb9c4d8, 1.55));
+    const sun = this.sun = new T.DirectionalLight(0xffffff, 1.75); sun.position.set(-5, 13, 6); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; this.scene.add(sun, sun.target);
+    this.off = []; const on = (t, e, f, o) => { t.addEventListener(e, f, o); this.off.push(() => t.removeEventListener(e, f, o)); };
+    let down = null;
+    on(this.canvas, 'pointerdown', e => { down = { x: e.clientX, y: e.clientY, th: this.theta, ph: this.phi, id: e.pointerId, moved: false }; });
+    on(this.canvas, 'pointermove', e => {
+      if (!down) { this.hover && e.pointerType === 'mouse' && this.hover(e); return; }
+      if (e.pointerId !== down.id) return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!down.moved && Math.hypot(dx, dy) < 8) return;
+      if (!down.moved) { down.moved = true; try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* already gone */ } }
+      this.theta = down.th - dx * .008; if (e.pointerType === 'mouse') this.phi = clamp(down.ph - dy * .006, .02, 1.35);
+      this.spun = true; this.draw();
+    });
+    on(this.canvas, 'pointerup', e => { if (down && !down.moved && this.tap) this.tap(e); down = null; });
+    on(this.canvas, 'pointercancel', () => { down = null; });
+    on(this.canvas, 'pointerleave', () => { this.leave && this.leave(); });
+    this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host);
+    this.size();
+  }
+  size() {
+    const w = this.host.clientWidth; if (!w) return;
+    const h = Math.round(Math.min(w * this.ratio(w), Math.max(320, innerHeight * .78)));
+    if (w === this.w && h === this.h) return this.draw();
+    this.w = w; this.h = h; this.gl.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.resized && this.resized(w); this.draw();
+  }
+  /* Put the camera where the box [x0, x1, z0, z1, y0, y1] fills the view and sits in its middle. */
+  place() {
+    const dir = new T.Vector3(Math.sin(this.phi) * Math.sin(this.theta), Math.cos(this.phi), Math.sin(this.phi) * Math.cos(this.theta));
+    const f = Math.tan(this.cam.fov * Math.PI / 360) * .97, a = this.cam.aspect, [x0, x1, z0, z1, y0, y1] = this.box;
+    const fwd = dir.clone().negate(), right = new T.Vector3(Math.cos(this.theta), 0, -Math.sin(this.theta)), up = right.clone().cross(fwd);
+    const eye = new T.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), pts = []; let dist = 10;
+    for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [y0, y1]) pts.push(new T.Vector3(x, y, z).sub(eye));
+    let sx = 0, sy = 0;
+    for (let k = 0; k < 6; k++) {
+      let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, more = -Infinity;
+      for (const p of pts) { const d = dist - p.dot(dir), h = (p.dot(right) - sx) / d, v = (p.dot(up) - sy) / d; l = Math.min(l, h); r = Math.max(r, h); b = Math.min(b, v); t = Math.max(t, v); }
+      sx += (l + r) / 2 * dist; sy += (b + t) / 2 * dist;
+      for (const p of pts) more = Math.max(more, p.dot(dir) + Math.abs(p.dot(right) - sx) / (f * a), p.dot(dir) + Math.abs(p.dot(up) - sy) / f);
+      dist = more;
+    }
+    eye.addScaledVector(right, sx).addScaledVector(up, sy);
+    this.cam.up.copy(up); this.cam.position.copy(eye).addScaledVector(dir, dist); this.cam.lookAt(eye);
+  }
+  draw() { if (!this.raf && !this.dead) this.raf = requestAnimationFrame(now => { this.raf = 0; this.frame(now); }); }
+  frame(now) {
+    if (this.dead) return;
+    for (const t of [...this.tweens]) {
+      if (t.start === undefined) t.start = now;
+      const k = t.ms <= 0 || calm() ? 1 : clamp((now - t.start - (t.wait || 0)) / t.ms, 0, 1);
+      t.run(ease(k)); if (k === 1) { this.tweens.delete(t); t.done && t.done(); }
+    }
+    this.place(); this.gl.render(this.scene, this.cam);
+    if (this.tweens.size) this.draw();
+  }
+  tween(ms, run, done, wait) { const t = { ms, run, done, wait }; this.tweens.add(t); this.draw(); return t; }
+  reset(phi) { const a = this.theta, b = this.phi, c = phi === undefined ? this.home.phi : phi; this.tween(450, t => { this.theta = mix(a, this.home.theta, t); this.phi = mix(b, c, t); }); }
+  ray(e) {
+    const r = this.canvas.getBoundingClientRect(), R = new T.Raycaster();
+    R.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), this.cam); return R;
+  }
+  destroy() {
+    this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.off.forEach(f => f());
+    this.scene.traverse(o => { if (o.geometry && !o.geometry.shared) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (!m.shared) { m.map && !m.map.shared && m.map.dispose(); m.dispose(); } }); });
+    if (this.canvas.parentNode === this.host) this.canvas.remove();
+  }
+}
+
+/* ---------- Shapes and lettering ---------- */
+function roundRect(x0, y0, x1, y1, r) {
+  const s = new T.Shape(), w = x1 - x0, h = y1 - y0; r = Math.min(r, w / 2, h / 2);
+  s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0); s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2);
+  s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI); s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5); return s;
+}
+function slab(shape, h, bevel) {
+  const g = new T.ExtrudeGeometry(shape, { depth: Math.max(.001, h - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 8 });
+  g.translate(0, 0, bevel); g.rotateX(-Math.PI / 2); return g;           // now lies flat, with its foot at y = 0
+}
+let tileGeo; const tile = () => { if (!tileGeo) { tileGeo = slab(roundRect(-.47, -.47, .47, .47, .1), 1, .035); tileGeo.shared = true; } return tileGeo; };
+let planeGeo; const plane = () => { if (!planeGeo) { planeGeo = new T.PlaneGeometry(1, 1); planeGeo.rotateX(-Math.PI / 2); planeGeo.shared = true; } return planeGeo; };
+
+const inks = new Map();
+function inkTexture(key, w, h, paint) {
+  if (inks.has(key)) return inks.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; paint(x, w, h);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.shared = true;
+  if (inks.size > 700) { inks.forEach(q => q.dispose()); inks.clear(); }
+  inks.set(key, t); return t;
+}
+const MONO = '"IBM Plex Mono", Consolas, monospace';
+const label = (text, color, size, weight = 600, w = 256, h = 128) => inkTexture(['L', text, color, size, weight].join('|'), w, h, x => { x.fillStyle = color; x.font = `${weight} ${size}px ${MONO}`; x.fillText(text, w / 2, h / 2); });
+const face = (v, cell, ink, mute) => inkTexture(['F', v, cell, ink, mute].join('|'), 160, 160, x => {
+  if (v !== null && v !== undefined) { x.fillStyle = v === 0 ? mute : ink; x.font = `${v === 0 ? 400 : 600} 78px ${MONO}`; x.fillText(v === 2 ? 'X' : v, 80, 62); }
+  x.fillStyle = v === 1 ? ink : mute; x.globalAlpha = v === 1 ? .75 : 1; x.font = `400 30px ${MONO}`; x.fillText(cell, 80, 122);
+});
+
+/* ---------- The board ---------- */
+const TALL = { 0: .14, 1: .4, 2: .27, null: .14 };
+const GAP = 1.5;
+
+export function board(host, o) {
+  let V, L, tiles = [], groups = [], dress = [], stacked = false, cur = null, mats = null, theme = '', built = '', hot = -1, spots = [];
+  V = new View(host, { phi: .4, label: 'K-map in 3D. Drag to turn it. Use the flat view for keyboard and screen readers.', ratio: w => ratio(w) });
+
+  function ratio(w) { if (stacked) return wide(w) ? .85 : 1.15; const e = extent(w); return clamp(((e[3] - e[2]) * .87 + .15) / (e[1] - e[0]), .5, 1.7); }
+  function wide(w) { return (w || (V && V.w) || host.clientWidth) > 560; }
+  function slot(i, w) {
+    const many = L.maps.length, X = L.cols.length + GAP, Z = L.rows.length + GAP;
+    if (many === 1) return [0, 0, 0];
+    if (stacked) return [0, 2.3 * [0, 1, 3, 2][i], 0];       // stacked in Gray order, so touching layers differ by one letter
+    const cols = many === 2 ? (wide(w) ? 2 : 1) : 2, rows = many / cols;
+    return [((i % cols) - (cols - 1) / 2) * X, 0, (Math.floor(i / cols) - (rows - 1) / 2) * Z];
+  }
+  function extent(w) {
+    if (!L) L = D.layoutFor(o); const many = L.maps.length, Q = L.cols.length, R = L.rows.length, cols = many === 1 || stacked ? 1 : many === 2 ? (wide(w) ? 2 : 1) : 2, rows = stacked ? 1 : many / cols;
+    const dx = (cols - 1) / 2 * (Q + GAP), dz = (rows - 1) / 2 * (R + GAP);
+    return [-dx - Q / 2 - 1.05, dx + Q / 2 + .25, -dz - R / 2 - .95, dz + R / 2 + (many > 1 ? .75 : .2), 0, stacked ? 2.3 * (many - 1) + .4 : .3];
+  }
+  function materials() {
+    const key = ['--card', '--ink', '--mute', '--tile1', '--tilex', '--deck'].map(css).join(); if (key === theme) return;
+    theme = key; built = '';
+    const m = (c, r = .62) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: .02 });
+    mats = { deck: m(css('--deck'), .5), 0: m(css('--tile0')), 1: m(css('--tile1'), .45), 2: m(css('--tilex')), sel: m(css('--g0'), .4), at: m(css('--navy2'), .4), own: m(css('--litown'), .5), other: m(css('--litother'), .5), bad: m(css('--bad'), .5) };
+    mats.null = mats[0]; Object.values(mats).forEach(q => { q.shared = true; });
+    const dark = document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+    V.sun.intensity = dark ? 1.5 : 1.75;
+  }
+  function build() {
+    const names = o.names || K.LETTERS; L = D.layoutFor(o); materials();
+    const key = [o.n, names.join(), JSON.stringify(o.layout), o.badCols, theme].join('|'); if (key === built) return false;
+    built = key; V.scene.children.filter(c => c.isGroup).forEach(c => V.scene.remove(c)); tiles = []; groups = []; spots = [];
+    const R = L.rows.length, Q = L.cols.length, ink = css('--ink'), mute = css('--mute');
+    L.maps.forEach((m, mi) => {
+      const g = new T.Group(); g.position.set(...slot(mi)); g.userData.map = mi; V.scene.add(g); spots.push(g);
+      const deck = new T.Mesh(slab(roundRect(-Q / 2 - .12, -R / 2 - .12, Q / 2 + .12, R / 2 + .12, .2), .22, .05), mats.deck); deck.position.y = -.22; deck.receiveShadow = deck.castShadow = true; g.add(deck);
+      const put = (tex, w, h, x, z) => { const p = new T.Mesh(plane(), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); p.scale.set(w, 1, h); p.position.set(x, -.2, z); g.add(p); return p; };
+      L.cols.forEach((c, k) => put(label(c.label, mute, 62, 400), 1.1, .55, k - Q / 2 + .5, -R / 2 - .68));
+      L.rows.forEach((c, r) => put(label(c.label, mute, 62, 400), 1.1, .55, -Q / 2 - .62, r - R / 2 + .5));
+      put(label(L.colV.map(v => names[v]).join(''), ink, 58), .92, .46, -Q / 2 - .38, -R / 2 - .66);
+      put(label(L.rowV.map(v => names[v]).join(''), ink, 58), .92, .46, -Q / 2 - .82, -R / 2 - .28);
+      if (m.fixed.length) put(label(D.mapTitle(m, names), ink, 64, 600, 512, 128), 2.6, .65, 0, R / 2 + .46);
+      m.cells.forEach((row, r) => row.forEach((c, k) => {
+        const t = new T.Mesh(tile(), mats[0]); t.position.set(k - Q / 2 + .5, 0, r - R / 2 + .5); t.scale.y = .16; t.castShadow = t.receiveShadow = true;
+        const f = new T.Mesh(plane(), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); f.scale.set(.86, 1, .86); f.renderOrder = 3; g.add(t, f);
+        f.position.set(t.position.x, .17, t.position.z); tiles[c] = { t, f, tall: .16, mi }; t.userData.cell = c;
+      }));
+    });
+    return true;
+  }
+  function height(q, h, delay) {
+    if (q.tall === h) return; const a = q.t.scale.y; q.tall = h; if (q.tw) V.tweens.delete(q.tw);
+    q.tw = V.tween(260, t => { q.t.scale.y = mix(a, h, t); q.f.position.y = q.t.scale.y + .008; }, null, delay || 0);
+  }
+  function paint() {
+    const fresh = build(), ink = css('--ink'), mute = css('--mute');
+    const sel = new Set(o.sel || []), lit = o.lit || {}, own = new Set(lit.own || []), other = new Set(lit.other || []), bad = new Set(o.bad || []);
+    tiles.forEach((q, c) => {
+      const v = o.table ? o.table[c] : null;
+      const m = bad.has(c) ? 'bad' : sel.has(c) ? 'sel' : lit.at === c ? 'at' : own.has(c) ? 'own' : other.has(c) ? 'other' : v; q.t.material = mats[m];
+      const dark = m === 'sel' || m === 'at' || m === 'bad';
+      q.f.material.map = dark ? face(v, c, '#ffffff', '#dfe7f5') : face(v, c, v === 1 ? css('--on1') : ink, mute); q.f.material.needsUpdate = true;
+      height(q, TALL[v === undefined ? null : v] + (sel.has(c) ? .1 : 0), fresh ? c * 9 : 0);
+    });
+    paintGroups(); fit();
+  }
+  function paintGroups() {
+    const key = JSON.stringify((o.groups || []).map(g => [g.cells, g.color])) + built;
+    if (key !== paintGroups.key) {
+      const old = new Set((paintGroups.sigs || []));
+      dress.forEach(m => { m.parent && m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); }); dress = []; groups = [];
+      const R = L.rows.length, Q = L.cols.length, sigs = [];
+      (o.groups || []).forEach((g, i) => {
+        const col = new T.Color(css(`--g${(g.color === undefined ? i : g.color) % D.COLORS}`)), ins = .05 + (i % 4) * .035, top = .5 + (i % 4) * .035, parts = [], sig = g.cells.join(); sigs.push(sig);
+        const add = (m, mi, solid) => { spots[mi].add(m); dress.push(m); parts.push({ m, solid }); };
+        L.maps.forEach((m, mi) => {
+          const ps = D.pieces(g.cells, m, o.n); if (!ps) return;
+          ps.forEach(({ r, q }) => {
+            const out = .15, x0 = q.a - Q / 2 + (q.lo ? -out : ins), x1 = q.b + 1 - Q / 2 + (q.hi ? out : -ins), z0 = r.a - R / 2 + (r.lo ? -out : ins), z1 = r.b + 1 - R / 2 + (r.hi ? out : -ins);
+            const sh = roundRect(x0, -z1, x1, -z0, .2);
+            const glass = new T.Mesh(slab(sh, top, 0), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .13, depthWrite: false, side: T.DoubleSide })); glass.renderOrder = 4 + i;
+            const pts = sh.getSpacedPoints(90).slice(0, -1).map(p => new T.Vector3(p.x, 0, -p.y));
+            // Leave the wrapped side open, so the eye carries on over the edge.
+            const cut = p => (q.lo && p.x < x0 + .19) || (q.hi && p.x > x1 - .19) || (r.lo && p.z < z0 + .19) || (r.hi && p.z > z1 - .19);
+            const shut = !(q.lo || q.hi || r.lo || r.hi); let run = [], lines = [];
+            if (shut) lines = [pts]; else { const s = pts.findIndex(cut), ring = [...pts.slice(s), ...pts.slice(0, s)]; ring.forEach(p => { if (cut(p)) { if (run.length > 1) lines.push(run); run = []; } else run.push(p); }); if (run.length > 1) lines.push(run); }
+            add(glass, mi);
+            lines.forEach(l => { const tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(l, shut, 'catmullrom', 0), shut ? 120 : 80, .034, 8, shut), new T.MeshStandardMaterial({ color: col, roughness: .4, transparent: true })); tube.position.y = top; tube.renderOrder = 5 + i; tube.castShadow = true; add(tube, mi, true); });
+          });
+        });
+        // Posts between layers show that the same place on the next map is a neighbour.
+        const on = L.maps.map((m, mi) => mi).filter(mi => D.pieces(g.cells, L.maps[mi], o.n));
+        if (on.length > 1) g.cells.filter(c => tiles[c].mi === on[0]).forEach(c => {
+          const p = new T.Mesh(new T.CylinderGeometry(.045, .045, 1, 10), new T.MeshStandardMaterial({ color: col, roughness: .5, transparent: true })); p.position.copy(tiles[c].t.position); p.userData.post = on; add(p, on[0], true);
+        });
+        groups.push(parts);
+        if (!old.has(sig)) V.tween(420, t => parts.forEach(({ m }) => { if (m.userData.post) return; m.scale.setScalar(1); m.position.y = (m.geometry.type === 'TubeGeometry' ? top : 0) + (1 - t) * .7; m.userData.fade = t; shade(); }), null, 60);
+      });
+      paintGroups.key = key; paintGroups.sigs = sigs; posts();
+    }
+    shade();
+  }
+  function shade() {
+    const h = o.hl === undefined || o.hl === null ? -1 : o.hl;
+    groups.forEach((ps, i) => ps.forEach(({ m, solid }) => { const f = m.userData.fade === undefined ? 1 : m.userData.fade; m.material.opacity = f * (h < 0 ? (solid ? 1 : .13) : h === i ? (solid ? 1 : .3) : (solid ? .18 : .03)); m.castShadow = solid && (h < 0 || h === i); }));
+  }
+  function posts() {
+    dress.forEach(m => { if (!m.userData.post) return; const ys = m.userData.post.map(i => spots[i].position.y), lo = Math.min(...ys), hi = Math.max(...ys); m.visible = stacked && hi - lo > .3; m.scale.y = Math.max(.01, hi - lo); m.position.y = (lo + hi) / 2 - spots[m.userData.post[0]].position.y + .3; });
+  }
+  function fit(move) {
+    const to = extent(), from = V.box.slice(), y = to[5], s = Math.max(to[1] - to[0], to[3] - to[2]) * .75 + y;
+    Object.assign(V.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: .5, far: 60 }); V.sun.shadow.camera.updateProjectionMatrix(); V.sun.position.set(-5, 15 + y, 6);
+    if (!move) { V.box = to; V.draw(); return; }
+    const a = spots.map(g => g.position.clone()), b = spots.map((g, i) => new T.Vector3(...slot(i))), p0 = V.phi, p1 = stacked ? 1 : V.home.phi, t0 = V.theta, t1 = stacked ? .5 : 0;
+    V.moving = true; V.tween(800, t => { spots.forEach((g, i) => g.position.lerpVectors(a[i], b[i], t)); V.box = to.map((v, i) => mix(from[i], v, t)); V.phi = mix(p0, p1, t); V.theta = mix(t0, t1, t); posts(); }, () => { V.moving = false; });
+  }
+  V.resized = () => { if (!spots.length || V.moving) return; spots.forEach((g, i) => g.position.set(...slot(i))); fit(); };
+  const cellAt = e => { const hit = V.ray(e).intersectObjects(tiles.map(q => q.t), false)[0]; return hit ? hit.object.userData.cell : -1; };
+  V.tap = e => { const c = cellAt(e); if (c >= 0 && o.tap) o.tap(c); };
+  V.hover = e => { const c = o.tap ? cellAt(e) : -1; V.canvas.style.cursor = c >= 0 ? 'pointer' : 'grab'; if (c === hot) return; if (tiles[hot]) lift(hot, 0); hot = c; if (c >= 0) lift(c, .07); };
+  V.leave = () => { if (tiles[hot]) lift(hot, 0); hot = -1; };
+  const lift = (c, y) => { const q = tiles[c], a = q.t.position.y; V.tween(130, t => { q.t.position.y = mix(a, y, t); q.f.position.y = q.t.scale.y + .008 + q.t.position.y; }); };
+  const mq = matchMedia('(prefers-color-scheme: dark)'), re = () => { paintGroups.key = ''; paint(); }; mq.addEventListener('change', re);
+  const mo = new MutationObserver(re); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  paintGroups.key = ''; paintGroups.sigs = []; V.box = extent(); paint(); V.w = 0; V.size();
+  return {
+    update(next) { const n = o.n; o = next; if (n !== o.n) { stacked = false; V.theta = 0; V.phi = V.home.phi; paintGroups.sigs = []; L = null; } paint(); if (n !== o.n) { V.w = 0; V.size(); } },
+    reset() { V.reset(stacked ? 1 : undefined); }, top() { V.reset(.02); }, get stacked() { return stacked; },
+    stack() { stacked = !stacked; fit(true); V.w = 0; V.size(); return stacked; },
+    destroy() { mq.removeEventListener('change', re); mo.disconnect(); V.destroy(); }
+  };
+}
+
+/* ---------- The folding map ----------
+   t: 0 truth table, 1 flat map, 2 tube, 3 ring. */
+export function fold(host, opts) {
+  const n = opts.n || 4, L = K.layout(n), R = L.rows.length, Q = L.cols.length, m = L.maps[0];
+  const V = new View(host, { phi: 1.32, ratio: w => w > 560 ? .62 : .95, label: 'Truth table rows fly to a flat map, which rolls into a tube and then a ring.' });
+  V.home.phi = 1.32; let t = opts.t || 0, sel = new Set(opts.sel || []), play = null;
+  const S = 256, cv = document.createElement('canvas'); cv.width = Q * S; cv.height = R * S; const cx = cv.getContext('2d');
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const U = 96, W = 64, geo = new T.PlaneGeometry(1, 1, U, W), pos = geo.attributes.position;
+  const surf = new T.Mesh(geo, new T.MeshStandardMaterial({ map: tex, side: T.DoubleSide, roughness: .55 })); surf.castShadow = true; surf.frustumCulled = false; V.scene.add(surf);
+  V.sun.position.set(-4, 7, 12);
+  const cards = [];
+  m.cells.forEach((row, r) => row.forEach((c, k) => {
+    const card = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({ roughness: .55, side: T.DoubleSide })); card.userData = { c, r, k }; V.scene.add(card); cards.push(card);
+  }));
+  const colors = () => ({ card: css('--foldcard'), ink: css('--foldink'), line: css('--foldline'), on: css('--g0'), hint: css('--litown') });
+  const hints = n === 4 ? [0, 2, 8, 10] : [0, 2];
+  function paint() {
+    const c = colors(); cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    m.cells.forEach((row, r) => row.forEach((cell, k) => {
+      const on = sel.has(cell), hint = hints.includes(cell); cx.fillStyle = on ? c.on : hint ? c.hint : c.card; cx.fillRect(k * S, r * S, S, S);
+      cx.strokeStyle = c.line; cx.lineWidth = 6; cx.strokeRect(k * S, r * S, S, S);
+      cx.fillStyle = on ? '#fff' : c.ink; cx.font = `600 112px ${MONO}`; cx.fillText(cell, k * S + S / 2, r * S + S / 2 - 14); cx.font = `400 44px ${MONO}`; cx.globalAlpha = .8; cx.fillText(K.bin(cell, n), k * S + S / 2, r * S + S / 2 + 70); cx.globalAlpha = 1;
+    }));
+    tex.needsUpdate = true;
+    cards.forEach(q => {
+      const { c: cell } = q.userData, on = sel.has(cell), hint = hints.includes(cell);
+      const make = wide => inkTexture(['K', cell, wide, on, hint, n, c.card, c.on].join('|'), wide ? 512 : 256, wide ? 64 : 256, (x, w, h) => { x.fillStyle = on ? c.on : hint ? c.hint : c.card; x.fillRect(0, 0, w, h); x.strokeStyle = c.line; x.lineWidth = wide ? 3 : 6; x.strokeRect(0, 0, w, h); x.fillStyle = on ? '#fff' : c.ink; if (wide) { x.font = `400 40px ${MONO}`; x.fillText(K.bin(cell, n), w * .6, h / 2 + 2); x.font = `600 40px ${MONO}`; x.fillText(cell, w * .22, h / 2 + 2); } else { x.font = `600 112px ${MONO}`; x.fillText(cell, 128, 114); x.font = `400 44px ${MONO}`; x.fillText(K.bin(cell, n), 128, 198); } });
+      q.userData.wide = make(true); q.userData.square = make(false); q.userData.now = null;
+    });
+    shape();
+  }
+  function shape() {
+    const flat = t < 1; cards.forEach(q => { q.visible = flat; }); surf.visible = !flat;
+    const total = 1 << n, rh = 4.4 / total;
+    if (flat) {
+      cards.forEach(q => {
+        const { c, r, k, wide, square } = q.userData, u = ease(clamp(t * 1.9 - c / total * .9, 0, 1));
+        q.position.set(mix(0, k - Q / 2 + .5, u), mix(2.2 - (c + .5) * rh, R / 2 - r - .5, u), Math.sin(u * Math.PI) * 1.1 + c * .0004); q.scale.set(mix(2.2, 1, u), mix(rh * .97, 1, u), 1);
+        const s = u > .5 ? square : wide; if (q.userData.now !== s) { q.material.map = s; q.material.needsUpdate = true; q.userData.now = s; }
+      });
+    } else {
+      const a = ease(clamp(t - 1, 0, 1)) * Math.PI * 2, b = n === 4 ? ease(clamp(t - 2, 0, 1)) * Math.PI * 2 : 0, q = b / (Math.PI * 2), H = R * mix(1, 2.1, q);
+      const cs = Math.cos(b / 2), sn = Math.sin(b / 2), turn = a / 2, ct = Math.cos(turn), st = Math.sin(turn);
+      for (let i = 0; i < pos.count; i++) {
+        const u = (i % (U + 1)) / U - .5, v = .5 - Math.floor(i / (U + 1)) / W; let x, y = v * H, z;
+        if (a < 1e-3) { x = u * Q; z = 0; } else { const r = Q / a; x = r * Math.sin(u * a); z = r * (Math.cos(u * a) - 1) + r * Math.min(1, a / Math.PI) * a / (2 * Math.PI); const X = x * ct - z * st; z = x * st + z * ct; x = X; }
+        if (b > 1e-3) { const M = H / b, w = v * b, X = M - (M - x) * Math.cos(w); y = (M - x) * Math.sin(w); x = X - M * 1 * q; }
+        // Turn the ring so the four corners meet the right way up.
+        pos.setXYZ(i, x * cs + y * sn, -x * sn + y * cs, z);
+      }
+      pos.needsUpdate = true; geo.computeVertexNormals();
+    }
+    V.draw();
+  }
+  // Fit by a sphere here, since the shape itself changes.
+  V.place = function () {
+    const dir = new T.Vector3(Math.sin(this.phi) * Math.sin(this.theta), Math.cos(this.phi), Math.sin(this.phi) * Math.cos(this.theta));
+    const f = Math.tan(this.cam.fov * Math.PI / 360), r = t < 2 ? 2.55 : mix(2.55, 2.75, t - 2); this.cam.up.set(0, 1, 0);
+    this.cam.position.copy(dir.multiplyScalar(r / (f * Math.min(1, this.cam.aspect)) + 1)); this.cam.lookAt(0, 0, 0);
+  };
+  V.tap = e => { const hit = V.ray(e).intersectObjects(surf.visible ? [surf] : cards, false)[0]; if (!hit) return; const c = surf.visible ? m.cells[clamp(Math.floor((1 - hit.uv.y) * R), 0, R - 1)][clamp(Math.floor(hit.uv.x * Q), 0, Q - 1)] : hit.object.userData.c; api.toggle(c); };
+  const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', paint);
+  const api = {
+    set(v) { t = clamp(v, 0, n === 4 ? 3 : 2); shape(); }, get t() { return t; },
+    toggle(c) { sel.has(c) ? sel.delete(c) : sel.add(c); paint(); opts.onSel && opts.onSel([...sel]); }, clear() { sel.clear(); paint(); },
+    to(v, ms, each) { if (play) V.tweens.delete(play); const a = t; play = V.tween(ms, k => { t = mix(a, v, k); shape(); each && each(t); }); }, stop() { if (play) V.tweens.delete(play); play = null; },
+    destroy() { mq.removeEventListener('change', paint); tex.dispose(); V.destroy(); }
+  };
+  paint(); document.fonts && document.fonts.ready.then(() => V.dead || paint()); return api;
+}
