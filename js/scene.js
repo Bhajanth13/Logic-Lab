@@ -38,6 +38,7 @@ class View {
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       if (!down.moved && Math.hypot(dx, dy) < 8) return;
       if (!down.moved) { down.moved = true; try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* already gone */ } }
+      if (this.drag && this.drag(e, dx, dy, down)) return this.draw();
       this.theta = down.th - dx * .008; if (e.pointerType === 'mouse') this.phi = clamp(down.ph - dy * .006, .02, 1.35);
       this.spun = true; this.draw();
     });
@@ -84,7 +85,7 @@ class View {
       const k = t.ms <= 0 || calm() ? 1 : clamp((now - t.start - (t.wait || 0)) / t.ms, 0, 1);
       t.run(ease(k)); if (k === 1) { this.tweens.delete(t); t.done && t.done(); }
     }
-    this.place(); this.gl.render(this.scene, this.cam);
+    this.place(); this.gl.toneMapping = this.tone || T.NoToneMapping; this.gl.render(this.scene, this.cam);
     if (this.tweens.size || more) this.draw();
   }
   tween(ms, run, done, wait) { const t = { ms, run, done, wait }; this.tweens.add(t); this.draw(); return t; }

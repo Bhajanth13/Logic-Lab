@@ -28,6 +28,12 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn, Practi
 - Targeted practice, "Find the mistake", reviews on day 1, 3 and 7, timed exams and a daily puzzle.
 - A truth table that folds into a map, a tube and a ring.
 
+**Lab**
+- A 3D digital IC trainer kit: 15 inputs, 15 outputs, six ZIF sockets, clocks, mono pulse, 2-digit display and breadboard. The parts are modelled in millimetres from their usual drawings, and the ICs are drawn larger so that the pins can be read.
+- The twelve lab programs, in 33 circuits. Each has its own slides, from the theory and the pins to every wire. Then you build it yourself, with dotted lines as hints.
+- Lab tests that you put together: choose the programs, the time, and an empty kit, ICs in place or a circuit with a fault. Marks are out of 10 for each circuit.
+- "My function" and "Build in lab" turn any function that fits into a circuit of 74-series ICs.
+
 ## Run it
 
 There is no build step. Serve the folder with any web server:
@@ -54,6 +60,7 @@ Use the **Install** button. In Chrome and Edge it opens the browser's own instal
 node test/core.test.js
 node test/learn.test.js
 node test/decks.test.js
+node test/lab.test.js
 ```
 
 The solver is compared with a second method on all 65,535 four-variable maps that contain a 1. If `iverilog` and `ghdl` are installed, the generated Verilog and VHDL are also compiled and simulated.
@@ -67,6 +74,8 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/course.js`, `js/course2.js` | The slides of the five course modules |
 | `js/quiz.js` | Topic quizzes and entrance quizzes |
 | `js/icons.js` | Icons and topic signs |
+| `js/lab.js`, `js/labwork.js` | What the ICs do, checking, and the lab programs |
+| `js/parts.js`, `js/kit.js`, `js/labui.js` | Solid models of the parts, the trainer kit in 3D, and the lab screens |
 | `js/stage.js` | The Three.js stage for the slides |
 | `js/splash.js` | The opening scene |
 | `js/qm.js` | QM tables, chart and work pad |
