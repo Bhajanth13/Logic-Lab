@@ -65,8 +65,23 @@
 
   /* ---------- A wired kit ---------- */
   const CLOCKS = ['ck1', 'ck10', 'ck100', 'ck1k', 'ck10k', 'ck100k', 'ck1M'];
-  const base = id => id.replace(/^(vcc|gnd)\d+$/, '$1');
-  const blank = () => ({ chips: range(SLOTS).map(() => null), wires: [], sw: range(15).map(() => 0), on: false, clk: 0 });
+  /* On the breadboard the five holes of a short row are one point, and so is a whole rail. */
+  const HOLE = /^bb\.([PMpma-j])(\d+)$/, base = id => { const m = HOLE.exec(id); return m ? (/[a-e]/.test(m[1]) ? 'bu' + m[2] : /[f-j]/.test(m[1]) ? 'bl' + m[2] : 'br' + m[1]) : id.replace(/^(vcc|gnd)\d+$/, '$1'); };
+  const blank = () => ({ chips: range(SLOTS).map(() => null), wires: [], bb: [], vr: 0, sw: range(15).map(() => 0), on: false, clk: 0 });
+  /* ---------- Parts on the breadboard ----------
+     { t: 'ic', id, c } and { t: 'seg', c } sit with pin 1 in column c. { t: 'led', a, b } has its long leg
+     in hole a. { t: 'res', a, b } is a 330 ohm resistor. */
+  const COLS = 50, SEGPIN = ['e', 'd', 'COM', 'c', 'DP', 'b', 'a', 'COM', 'f', 'g'];
+  const legs = q => q.t === 'ic' ? range(CHIPS[q.id].n).map(i => { const n = CHIPS[q.id].n; return i < n / 2 ? `bb.f${q.c + i}` : `bb.e${q.c + n - 1 - i}`; }) : q.t === 'seg' ? range(10).map(i => i < 5 ? `bb.h${q.c + i}` : `bb.d${q.c + 9 - i}`) : [q.a, q.b];
+  const isHole = id => { const m = HOLE.exec(id); return !!m && +m[2] >= 1 && +m[2] <= COLS && (/[a-j]/.test(m[1]) || (m[2] - 1) % 6 !== 5); };
+  /* Holes under the 7-segment package cannot be reached. */
+  const taken = st => new Set([...st.wires.flat().filter(p => HOLE.test(p)), ...(st.bb || []).flatMap(q => q.t === 'seg' ? range(5).flatMap(i => [...'defgh'].map(k => `bb.${k}${q.c + i}`)) : legs(q))]);
+  /* The hole itself, or the nearest free one that is joined to it. */
+  function freeHole(st, id) { const m = HOLE.exec(id); if (!m) return id; const t = taken(st); if (!t.has(id)) return id; const rows = /[a-e]/.test(m[1]) ? 'abcde' : 'fghij', l = /[a-j]/.test(m[1]) ? [...rows].map(k => `bb.${k}${m[2]}`).sort((a, b) => Math.abs(a.charCodeAt(3) - id.charCodeAt(3)) - Math.abs(b.charCodeAt(3) - id.charCodeAt(3))) : range(COLS).map(i => `bb.${m[1]}${i + 1}`).filter(isHole).sort((a, b) => Math.abs(a.slice(4) - m[2]) - Math.abs(b.slice(4) - m[2])); return l.find(q => !t.has(q)) || null; }
+  /* Can this part go here? Says why not. */
+  function fits(st, q) { const l = legs(q), t = taken(st); if (!l.every(isHole)) return 'It does not fit there. Go a little to the left.'; if ((q.t === 'seg' ? [...taken({ wires: [], bb: [q] })] : l).some(p => t.has(p))) return 'Something is already there'; if ((q.t === 'led' || q.t === 'res') && base(q.a) === base(q.b)) return 'Those two holes are joined. Use another column for the second leg.'; return null; }
+  /* Every IC in use, in a socket or on the breadboard, and the name of its pins. */
+  const units = st => [...st.chips.map((c, i) => ({ c, at: p => `u${i + 1}.${p}` })), ...(st.bb || []).filter(q => q.t === 'ic').map(q => { const l = legs(q); return { c: q.id, at: p => l[p - 1] }; })];
   /* Points that are joined by wires become one net. */
   function nets(wires) {
     const up = new Map(), find = a => { a = base(a); while (up.has(a) && up.get(a) !== a) a = up.get(a); return a; };
@@ -74,22 +89,29 @@
   }
   /* Works out every level. An input with no wire reads 1, as TTL inputs do. */
   function run(st) {
-    const net = nets(st.wires), bad = new Set(), res = { v: () => null, led: range(15).map(() => 0), bcd: [null, null], volt: false, seg: range(7).map(() => 0), live: [], short: false, clash: false, race: false };
+    const net = nets(st.wires), bad = new Set(), res = { v: () => null, led: range(15).map(() => 0), bcd: [null, null], volt: false, seg: range(7).map(() => 0), live: [], short: false, clash: false, race: false, bled: [], bseg: [] };
     if (!st.on) { st.mem = []; st.out = []; return res; }
-    const hot = net('vcc'), low = net('gnd'); if (hot === low) { res.short = true; st.mem = []; st.out = []; return res; }
-    const live = st.chips.map((c, i) => { if (!c) return false; const C = CHIPS[c]; return net(`u${i + 1}.${C.vcc}`) === hot && net(`u${i + 1}.${C.gnd}`) === low; });
-    res.live = live; res.back = st.chips.map((c, i) => { if (!c) return false; const C = CHIPS[c]; return net(`u${i + 1}.${C.vcc}`) === low && net(`u${i + 1}.${C.gnd}`) === hot; });
-    st.mem = st.chips.map((c, i) => live[i] ? (st.mem && st.mem[i]) || {} : {}); st.out = st.chips.map((c, i) => live[i] ? (st.out && st.out[i]) || {} : {});
-    let level;
-    const levels = () => { level = new Map(); bad.clear(); const put = (id, v) => { const k = net(id); if (level.has(k) && level.get(k) !== v) { bad.add(k); level.set(k, 0); } else level.set(k, v); }; put('vcc', 1); put('gnd', 0); st.sw.forEach((v, i) => put('s' + i, v)); put('clk', st.clk); put('clkn', 1 - st.clk); CLOCKS.forEach(k => put(k, st.ck && st.ck[k] ? 1 : 0)); st.out.forEach((o, i) => Object.keys(o).forEach(p => put(`u${i + 1}.${p}`, o[p]))); };
+    const vr = st.vr || 0, vp = net('vp'), hot = net('vcc'), low = net('gnd'), U = units(st), good = k => k === hot || (k === vp && vr >= 4.75); if (hot === low || (vp === low && vr > 0)) { res.short = true; st.mem = []; st.out = []; return res; }
+    const pin = (q, p) => net(q.at(CHIPS[q.c][p])), live = U.map(q => !!q.c && good(pin(q, 'vcc')) && pin(q, 'gnd') === low);
+    res.live = live; res.back = U.map(q => !!q.c && pin(q, 'vcc') === low && pin(q, 'gnd') === hot); res.weak = vr < 4.75 && vp !== hot && U.some(q => q.c && pin(q, 'vcc') === vp);
+    st.mem = U.map((q, i) => live[i] ? (st.mem && st.mem[i]) || {} : {}); st.out = U.map((q, i) => live[i] ? (st.out && st.out[i]) || {} : {});
+    const R = (st.bb || []).filter(q => q.t === 'res').map(q => [net(q.a), net(q.b)]); let level, soft;
+    /* Outputs first. Then a resistor passes the level on to a point that nothing else drives. The variable
+       supply counts as 1 from 1.4 V, where a real TTL input is about to change. */
+    const levels = () => { level = new Map(); soft = new Map(); bad.clear(); const put = (id, v) => { const k = net(id); if (level.has(k) && level.get(k) !== v) { bad.add(k); level.set(k, 0); } else level.set(k, v); }; put('vcc', 1); put('gnd', 0); if (vp !== hot && vp !== low) put('vp', vr >= 1.4 ? 1 : 0); st.sw.forEach((v, i) => put('s' + i, v)); put('clk', st.clk); put('clkn', 1 - st.clk); CLOCKS.forEach(k => put(k, st.ck && st.ck[k] ? 1 : 0)); st.out.forEach((o, i) => Object.keys(o).forEach(p => put(U[i].at(p), o[p]))); for (let t = 0; t <= R.length; t++) { let more = false; R.forEach(([a, b]) => [[a, b], [b, a]].forEach(([x, y]) => { if (level.has(x) && !level.has(y)) { level.set(y, level.get(x)); soft.set(y, soft.has(x) ? soft.get(x) : x); more = true; } })); if (!more) break; } };
     let race = false;
     for (let t = 0; t < 160; t++) {
       levels(); let one = false, moved = false;
-      const next = st.chips.map((c, i) => { if (!live[i]) return {}; const C = CHIPS[c], p = [0]; for (let q = 1; q <= C.n; q++) { const v = level.get(net(`u${i + 1}.${q}`)); p.push(v === undefined ? 1 : v); } return C.ev(p, st.mem[i]); });
+      const next = U.map((u, i) => { if (!live[i]) return {}; const C = CHIPS[u.c], p = [0]; for (let q = 1; q <= C.n; q++) { const v = level.get(net(u.at(q))); p.push(v === undefined ? 1 : v); } return C.ev(p, st.mem[i]); });
       next.forEach((o, i) => Object.keys(o).forEach(p => { if (st.out[i][p] === o[p]) return; if (t > 40 && one) return; one = moved = true; if (t > 40) st.out[i] = Object.assign({}, st.out[i], { [p]: o[p] }); }));
       if (t <= 40) st.out = next; if (!moved) break; race = t >= 40;           // after 40 rounds one gate wins the race, as in a real latch
     }
     levels(); res.v = id => { const v = level.get(net(id)); return v === undefined ? null : v; }; res.clash = bad.size > 0; res.race = race;
+    /* Volts, for the LEDs and the display on the breadboard: they need about 1.7 V. */
+    const volts = id => { const k = net(id), o = soft.has(k) ? soft.get(k) : k; return !level.has(k) ? null : o === vp && vp !== hot ? vr : level.get(k) ? 5 : 0; }, glow = (a, b) => { const x = volts(a), y = volts(b); return x === null || y === null || x - y <= 1.7 ? 0 : Math.min(1, .15 + (x - y - 1.7) / 3); };
+    res.bled = (st.bb || []).map(q => q.t === 'led' ? glow(q.a, q.b) : 0); res.burn = (st.bb || []).some((q, i) => q.t === 'led' && res.bled[i] && !soft.has(net(q.a)) && !soft.has(net(q.b)));
+    res.bseg = (st.bb || []).map(q => { if (q.t !== 'seg') return null; const l = legs(q); return range(7).map(i => { const p = l[SEGPIN.indexOf('abcdefg'[i])]; return glow(l[2], p) || glow(l[7], p); }); });
+    res.vp = { v: vr, used: st.wires.some(w => w.includes('vp')) };
     res.led = range(15).map(i => res.v('l' + i) === 1 ? 1 : 0);
     res.bcd = ['k', 'h'].map(q => { const v = range(4).map(i => res.v(q + i)); return v.every(x => x === null) ? null : v.reduce((t, x, i) => t + (x ? 1 << i : 0), 0); });
     res.volt = st.wires.some(w => w.some(p => /^[pn]15$/.test(p)));
@@ -106,12 +128,13 @@
     range(15).forEach(i => { const x = 8.35 + i * 1.09; L.led.push([x, 2.8]); node['l' + i] = [x, 4.2]; node['s' + i] = [x, 5.85]; L.ind.push([x, 7.2]); L.sw.push([x, 8.3]); });
     range(4).forEach(i => { node['k' + i] = [1.15, 4.05 + i * 1.25]; node['h' + i] = [6.55, 4.05 + i * 1.25]; }); L.bcd = [3.85, 6.1];
     [[3.3, 14.2], [9.2, 14.2], [15.4, 14.2], [21.3, 14.2], [15.4, 23.1], [21.3, 23.1]].forEach(([x, z], i) => { L.slot.push([x, z]); node['vcc' + (i + 1)] = [x, z - 3.5]; node['gnd' + (i + 1)] = [x, z + 3.5]; });
-    l(['vcc8', 'gnd7'], 3, 1.6, 23.45); l(['vcc9', 'gnd9', 'p15', 'n15'], 6.3, 1.65, 23.45); l(['ck1', 'ck10', 'ck100', 'ck1k', 'ck10k', 'ck100k', 'ck1M'], 1.2, 1.68, 25.05); node.clk = [5.6, 26.65]; node.clkn = [11.2, 26.65]; L.push = [[7.4, 26.65], [9.2, 26.65]]; L.power = [2.6, 26.6]; L.knob = [1.15, 23.45];
+    l(['vp', 'gnd7'], 3, 1.6, 23.45); l(['vcc9', 'gnd9', 'p15', 'n15'], 6.3, 1.65, 23.45); l(['ck1', 'ck10', 'ck100', 'ck1k', 'ck10k', 'ck100k', 'ck1M'], 1.2, 1.68, 25.05); node.clk = [5.6, 26.65]; node.clkn = [11.2, 26.65]; L.push = [[7.4, 26.65], [9.2, 26.65]]; L.power = [2.6, 26.6]; L.knob = [1.45, 23.4];
     L.board = [1.05, 18.95, 11.95, 22.4]; L.digit = [6.5, 20.12]; l([...'abcdefg'].map(c => 'd' + c), 3.2, 1.1, 21.78);
+    { const q = .205, [x0, z0, x1, z1] = L.board, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, z = { P: -7.7, M: -6.7, a: -5.5, b: -4.5, c: -3.5, d: -2.5, e: -1.5, f: 1.5, g: 2.5, h: 3.5, i: 4.5, j: 5.5, p: 6.7, m: 7.7 }; L.bb = { q, cx, cz, rows: z, x: c => cx + (c - (COLS + 1) / 2) * q, z: k => cz + z[k] * q }; }
     L.pin = (slot, pins, p) => { const [x, z] = L.slot[slot], k = p <= pins / 2 ? p - 1 : pins - p; return [x + (p <= pins / 2 ? -2.1 : 2.1), z + k - 3.5]; }; return L;
   };
   /* The place of any point, for the ICs that are in now. */
-  const place = (L, chips, id) => { const m = /^u(\d+)\.(\d+)$/.exec(id); if (!m) return L.node[id] || L.node[id + '1'] || null; const c = chips[m[1] - 1]; return c && +m[2] <= CHIPS[c].n ? L.pin(m[1] - 1, CHIPS[c].n, +m[2]) : null; };
+  const place = (L, chips, id) => { const o = HOLE.exec(id); if (o) return [L.bb.x(+o[2]), L.bb.z(o[1])]; const m = /^u(\d+)\.(\d+)$/.exec(id); if (!m) return L.node[id] || L.node[id + '1'] || null; const c = chips[m[1] - 1]; return c && +m[2] <= CHIPS[c].n ? L.pin(m[1] - 1, CHIPS[c].n, +m[2]) : null; };
 
   /* ---------- Checking ---------- */
   /* The wires of an experiment as pairs of points. A name such as A or SUM stands for its switch or LED. */
@@ -122,7 +145,7 @@
   /* The things to try: every row for a circuit of gates, or the written steps when there is a clock. */
   function script(ex) { if (ex.steps) return ex.steps; const n = ex.in.length; return range(1 << n).map(i => ex.in.map((q, k) => `${q[0]}=${i >> (n - 1 - k) & 1}`).join(' ')); }
   function play(ex, st, only) {
-    const t = { chips: st.chips.slice(), wires: st.wires, sw: range(15).map(() => 0), on: true, clk: 0 }; (ex.start || '').split(' ').filter(Boolean).forEach(q => { const [k, v] = q.split('='); t.sw[ex.in.findIndex(x => x[0] === k)] = +v; }); run(t);
+    const t = { chips: st.chips.slice(), wires: st.wires, bb: st.bb, vr: st.vr, sw: range(15).map(() => 0), on: true, clk: 0 }; (ex.start || '').split(' ').filter(Boolean).forEach(q => { const [k, v] = q.split('='); t.sw[ex.in.findIndex(x => x[0] === k)] = +v; }); run(t);
     return (only || script(ex)).map(line => {
       let r; line.split(' ').forEach(q => { if (q === 'clk') r = pulse(t); else { const [k, v] = q.split('='); t.sw[ex.in.findIndex(x => x[0] === k)] = +v; } }); if (!line.includes('clk')) r = run(t);
       return { line, clk: line.includes('clk'), in: t.sw.slice(0, ex.in.length), out: ex.out.map((o, i) => o[2] ? r.seg['abcdefg'.indexOf(o[2][1])] : r.led[i]), short: r.short };
@@ -136,14 +159,15 @@
   function match(ex, chips) { const used = new Set(), at = ex.chips.map((c, i) => { if (chips[i] === c && !used.has(i)) { used.add(i); return i; } return -1; }); ex.chips.forEach((c, i) => { if (at[i] >= 0) return; const j = chips.findIndex((x, k) => x === c && !used.has(k)); if (j >= 0) { used.add(j); at[i] = j; } }); return at; }
   /* The next thing to do: put an IC in, take a wrong wire out, add a wire, or switch on. */
   function hint(ex, st) {
-    const at = match(ex, st.chips), miss = at.indexOf(-1); if (miss >= 0) { const free = st.chips[miss] ? st.chips.indexOf(null) : miss; return free < 0 ? { drop: st.chips.findIndex((_, i) => !at.includes(i)), chip: ex.chips[miss] } : { slot: free, chip: ex.chips[miss] }; }
-    const move = id => id.replace(/^(u|vcc|gnd)(\d+)/, (_, a, n) => a + (at[n - 1] + 1)), book = solution(ex).wires.map(w => w.map(move)), bn = nets(book), sn = nets(st.wires), known = new Set(book.flat().map(base));
+    const U = units(st), at = match(ex, U.map(q => q.c)), miss = at.indexOf(-1); if (miss >= 0) { const free = st.chips[miss] ? st.chips.indexOf(null) : miss; return free < 0 ? { drop: st.chips.findIndex((_, i) => !at.includes(i)), chip: ex.chips[miss] } : { slot: free, chip: ex.chips[miss] }; }
+    /* An IC on the breadboard takes its wires in the free holes next to its legs. */
+    const move = id => { const m = /^(u|vcc|gnd)(\d+)(?:\.(\d+))?$/.exec(id); if (!m) return id; const k = at[m[2] - 1]; return k < SLOTS ? m[1] + (k + 1) + (m[3] ? '.' + m[3] : '') : m[3] ? U[k].at(+m[3]) : m[1] + 9; }, open = id => freeHole(st, id) || id, book = solution(ex).wires.map(w => w.map(move)), bn = nets(book), sn = nets(st.wires), known = new Set(book.flat().map(base));
     const wrong = st.wires.findIndex(([a, b]) => known.has(base(a)) && known.has(base(b)) && bn(a) !== bn(b)); if (wrong >= 0) return { cut: wrong };
-    const need = book.find(([a, b]) => sn(a) !== sn(b)); if (need) return { wire: need }; return st.on ? null : { power: true };
+    const need = book.find(([a, b]) => sn(a) !== sn(b)); if (need) return { wire: need.map(open) }; return st.on ? null : { power: true };
   }
   /* Marks out of 10 in a lab test: ICs 2, supply 2, working circuit 6. */
   function mark(ex, st) {
-    const t = test(ex, st), r = run(Object.assign({}, st, { on: true, mem: [], out: [] })), ics = ex.free ? st.chips.some(Boolean) : match(ex, st.chips).every(i => i >= 0), power = ics && st.chips.every((c, i) => !c || r.live[i]);
+    const t = test(ex, st), r = run(Object.assign({}, st, { on: true, mem: [], out: [] })), U = units(st), ics = ex.free ? U.some(q => q.c) : match(ex, U.map(q => q.c)).every(i => i >= 0), power = ics && U.every((q, i) => !q.c || r.live[i]);
     if (t.ok) return { total: 10, parts: [2, 2, 6], test: t }; const parts = [ics ? 2 : 0, power ? 2 : 0, power && t.right >= t.rows.length * .75 ? 2 : 0]; return { total: parts[0] + parts[1] + parts[2], parts, test: t };
   }
   /* A working circuit with one mistake in it. */
@@ -172,6 +196,6 @@
     return Object.assign(best, { id: 'own', own: { n, table, letters }, name: 'Your own function', tips: [], refs: [], in: names.map((v, i) => [key[i], v]), out: [['OUT', 'F']], aim: `Build F(${names.join(', ')}) = Σm(${K.pick(table, 1).join(', ')})${K.pick(table, 2).length ? ` + d(${K.pick(table, 2).join(', ')})` : ''}.`, free: true });
   }
 
-  const api = { SLOTS, CHIPS, SEG, CLOCKS, base, blank, nets, run, pulse, layout, place, point, pairs, supply, solution, script, play, test, match, hint, mark, fault, own };
+  const api = { SLOTS, COLS, SEGPIN, HOLE, legs, isHole, taken, freeHole, fits, units, CHIPS, SEG, CLOCKS, base, blank, nets, run, pulse, layout, place, point, pairs, supply, solution, script, play, test, match, hint, mark, fault, own };
   root.KT = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -30,6 +30,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn, Practi
 
 **Lab**
 - A 3D digital IC trainer kit: 15 inputs, 15 outputs, six ZIF sockets, clocks, mono pulse, 2-digit display and breadboard. The parts are modelled in millimetres from their usual drawings, and the ICs are drawn larger so that the pins can be read.
+- The breadboard works: 50 columns with joined rows and rails, for ICs, LEDs, resistors, a 7-segment display and wires. The variable supply turns from 0 to 5 V.
 - The twelve lab programs, in 33 circuits. Each has its own slides, from the theory and the pins to every wire. Then you build it yourself, with dotted lines as hints.
 - Lab tests that you put together: choose the programs, the time, and an empty kit, ICs in place or a circuit with a fault. Marks are out of 10 for each circuit.
 - "My function" and "Build in lab" turn any function that fits into a circuit of 74-series ICs.

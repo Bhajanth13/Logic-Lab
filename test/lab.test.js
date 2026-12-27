@@ -49,6 +49,19 @@ log(`${T.WORK.length} circuits, ${wires} wires, hints and faults`);
 { const L = T.layout(), p = Object.entries(L.node).filter(q => !/^d/.test(q[0])).map(q => q[1]); range(6).forEach(i => range(16).forEach(q => p.push(L.pin(i, 16, q + 1)))); p.forEach((a, i) => p.slice(0, i).forEach(b => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > .9, `${a} ${b}`))); }
 log('sockets, other places and wrong wires');
 
+/* The breadboard: joined holes, ICs across the gap, resistor, LED, display and the variable supply. */
+{ const e = ex('g3'), b = T.blank(), put = q => { assert.equal(T.fits(b, q), null); b.bb.push(q); };
+  assert.equal(T.base('bb.a7'), T.base('bb.e7')); assert.notEqual(T.base('bb.e7'), T.base('bb.f7')); assert.equal(T.base('bb.P1'), T.base('bb.P50')); assert.notEqual(T.base('bb.P1'), T.base('bb.p1'));
+  put({ t: 'ic', id: '7486', c: 3 }); put({ t: 'ic', id: '7404', c: 14 }); assert.ok(T.fits(b, { t: 'ic', id: '7400', c: 9 })); assert.ok(T.fits(b, { t: 'ic', id: '7400', c: 46 }));
+  for (let i = 0; i < 40; i++) { const h = T.hint(e, b); if (!h) break; if (h.wire) { h.wire.forEach(p => assert.ok(!p.startsWith('bb') || (T.isHole(p) && !T.taken(b).has(p)), p)); b.wires.push(h.wire); } else if (h.power) b.on = true; else assert.fail(JSON.stringify(h)); }
+  assert.ok(T.test(e, b).ok, 'XOR and XNOR on the breadboard'); assert.equal(T.mark(e, b).total, 10);
+  const ms = T.blank(), f = ex('jk'); ms.bb = [{ t: 'ic', id: '7476', c: 20 }]; for (let i = 0; i < 40; i++) { const h = T.hint(f, ms); if (!h) break; if (h.wire) ms.wires.push(h.wire); else ms.on = true; } assert.ok(T.test(f, ms).ok, '7476 on the breadboard');
+  const k = T.blank(); k.on = true; k.bb = [{ t: 'res', a: 'bb.a5', b: 'bb.a10' }, { t: 'led', a: 'bb.c10', b: 'bb.c12' }]; k.wires = [['vp', 'bb.e5'], ['gnd7', 'bb.e12'], ['vp', 'l0']]; const at = v => { k.vr = v; return T.run(k); };
+  assert.equal(at(0).bled[1], 0); assert.equal(at(1.5).bled[1], 0); assert.ok(at(2.5).bled[1] > 0 && at(2.5).bled[1] < at(4.5).bled[1]); assert.equal(at(.5).led[0], 0); assert.equal(at(3).led[0], 1); assert.ok(!at(5).burn); k.wires[0][1] = 'bb.e10'; assert.ok(at(5).burn); k.wires.push(['vp', 'gnd9']); assert.ok(at(3).short); assert.ok(!at(0).short);
+  const w = T.blank(); w.on = true; w.chips[0] = '7404'; w.wires = [['vp', 'u1.14'], ['gnd1', 'u1.7'], ['u1.2', 'l0']]; w.vr = 3; assert.ok(!T.run(w).live[0] && T.run(w).weak); w.vr = 5; assert.ok(T.run(w).live[0]);
+  const d = T.blank(); d.on = true; d.bb = [{ t: 'seg', c: 10 }]; const L = T.legs(d.bb[0]); d.wires = [['vcc9', L[2].replace('.h', '.i')], ['gnd9', L[6].replace('.d', '.c')]]; assert.deepEqual(T.run(d).bseg[0].map(x => x > 0 ? 1 : 0), [1, 0, 0, 0, 0, 0, 0]); assert.equal(T.freeHole(d, 'bb.i12'), 'bb.j12'); }
+log('breadboard and variable supply');
+
 /* Your own function becomes a circuit that works. */
 let made = 0, big = 0; for (let n = 2; n <= 4; n++) for (let t = 0; t < 250; t++) { const tab = range(1 << n).map(() => [0, 0, 1, 1, 2][Math.floor(Math.random() * 5)]), e = T.own(n, tab); if (!e) { big++; continue; } made++; T.play(e, T.solution(e)).forEach((r, i) => { if (tab[i] !== 2) assert.equal(r.out[0], tab[i], JSON.stringify(tab)); }); }
 [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1], [1, 1, 0, 0]].forEach(tab => { const e = T.own(2, tab); T.play(e, T.solution(e)).forEach((r, i) => assert.equal(r.out[0], tab[i])); });

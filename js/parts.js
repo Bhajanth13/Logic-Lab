@@ -7,7 +7,7 @@ export const MM = {
   dip: { pitch: 2.54, row: 7.62, width: 6.35, length: { 14: 19.05, 16: 19.56 }, height: 3.3, stand: .51, lead: 1.52, tip: .46, thick: .25, draft: 7, notch: 1.02, below: 3.2 },   // JEDEC MS-001 DIP
   led: { d: 5, flange: 5.8, h: 8.6, base: 1 },                          // 5 mm round LED
   toggle: { thread: 6, pitch: .75, nut: 8, washer: 10.5, bat: 10.4, tip: 2.9, root: 2.1, swing: 12.5 },     // MTS miniature toggle, 1/4 inch bush
-  jack: { d: 6, bore: 2.05, h: 2.4 }, plug: { d: 3.9, h: 9.6 },         // 2 mm patch socket and stacking plug
+  jack: { d: 6.4, bore: 2.05, h: 4.6 }, plug: { pin: 2, body: 9.5, thick: 5.2, tip: [5.35, 10.9] },   // 2 mm patch socket and stacking plug
   digit: { w: 12.6, h: 19, t: 8, tall: 14.2, slant: 10, line: 1.9 },    // 0.56 inch 7-segment display
   rocker: { w: 15, d: 10.5, open: 13, h: 2 },                           // KCD11 rocker switch
   push: { d: 15, cap: 9.6 }, screw: { d: 5.5, h: 2 }                    // push button, M3 pan head
@@ -52,9 +52,19 @@ export function zifTop(l, w, h, y) { const o = (a, b) => outline(a, b, .5); retu
 export const zifLever = len => { const rod = turn([[0, 0], [.55, 0], [.55, len], [0, len]], 14), knob = turn([[0, len - .4], [.9, len - .4], [1.15, len], [1.2, len + 1.6], [.95, len + 2.3], [0, len + 2.5]], 18), axle = new T.CylinderGeometry(.6, .6, 4.2, 14); axle.rotateX(Math.PI / 2); return [join([rod, axle]), knob]; };
 
 /* ---------- 2 mm patch socket and stacking plug ---------- */
-export const jack = () => { const { d, bore, h } = MM.jack, R = d / 2, b = bore / 2; return turn([[R + .02, 0], [R, .1], [R, h - .7], [R, h - .7], [R - .25, h - .2], [R - .55, h], [b + .75, h], [b + .75, h], [b + .62, h - .25], [b + .62, h - .6]], 28); };
-export const jackSleeve = () => { const { bore, h } = MM.jack, b = bore / 2; return turn([[b + .62, h - .6], [b + .55, h - .42], [b + .1, h - .42], [b, h - .55], [b, h - .55], [b, .1], [0, .1]], 22); };
-export const plug = () => { const { d, h } = MM.plug, R = d / 2, p = [[0, .02], [R - .5, .02], [R - .15, .25], [R, .7]]; for (let i = 0; i < 5; i++) { const y = 1.3 + i * .85; p.push([R, y], [R, y], [R - .28, y + .12], [R - .28, y + .42], [R, y + .54], [R, y + .54]); } p.push([R, 6.1], [R - .35, 6.6], [1.05, 7.2], [1.02, h - .4], [.85, h], [.4, h]); return turn(p, 20); };
+/* The socket: a flange on the panel, a waist, a collar with a round rim, and a funnel that guides the pin. */
+export const jack = () => { const { d, bore, h } = MM.jack, R = d / 2, b = bore / 2, p = [[R + .1, 0], [R + .1, .45], [R + .1, .45], [R - .15, .6], [R - .15, .6], [R - .45, .95], [R - .45, 1.45], [R - .1, 1.8], [R - .1, 1.8], [R + .05, 2.1], [R + .05, h - .7]]; for (let i = 1; i <= 6; i++) { const t = i / 6 * Math.PI / 2; p.push([R - .5 + Math.cos(t) * .55, h - .7 + Math.sin(t) * .7]); } p.push([b + .85, h], [b + .85, h], [b + .55, h - .25], [b + .4, h - .9]); return turn(p, 22); };
+export const jackSleeve = () => { const { bore, h } = MM.jack, b = bore / 2; return turn([[b + .42, h - .9], [b + .38, h - .78], [b + .08, h - .78], [b, h - .92], [b, h - .92], [b, .4], [0, .4]], 18); };
+/* The plug lies flat against its cable: a housing with a stepped shoulder for the thumb, ribs on both sides,
+   a slot, a second socket on top for the next plug, and a sprung pin. The pin is on the axis x = 0. */
+export const plugBody = () => {
+  const { thick } = MM.plug, s = new T.Shape(), pts = [[-2.6, .5], [2.5, .5], [2.7, 1.15], [3.55, 1.6], [3.4, 2.05], [4.45, 2.5], [4.3, 2.95], [5.35, 3.4], [5.2, 3.85], [6.2, 4.35], [6.2, 8.8], [5.6, 9.45], [-2.05, 9.45], [-2.6, 8.9]]; pts.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath();
+  const g = new T.ExtrudeGeometry(s, { depth: thick - .7, bevelEnabled: true, bevelThickness: .35, bevelSize: .3, bevelOffset: -.3, bevelSegments: 3 }); g.translate(0, 0, -(thick - .7) / 2); const list = [g];
+  [-1, 1].forEach(z => { for (let i = 0; i < 6; i++) { const b = new T.BoxGeometry(.32, i < 2 ? 5.2 : 4.1 - i * .12, .22); b.translate(-1.5 + i * 1.02, i < 2 ? 5 : 6.1, z * (thick / 2 + .05)); list.push(b); } });
+  const n = turn([[1.75, 0], [1.75, .5], [1.35, .9], [1.3, 1.7], [1.1, 1.9], [0, 1.9]], 18); n.rotateZ(-.5); n.translate(4.45, 9.25, 0); list.push(n); return join(list);
+};
+export const plugMetal = () => { const R = MM.plug.pin / 2, list = [turn([[1.35, -.2], [1.35, .55], [1.1, .6]], 20), turn([[0, -8.4], [.35, -8.35], [R * .95, -7.2], [R, -6.9], [R, -6.9], [R * .62, -6.8], [R * .62, -1.2], [R, -1.1], [R, -1.1], [R, -.2], [1.35, -.2]], 18), turn([[1.75, 9.4], [1.75, 9.62], [1.45, 9.68], [1.05, 9.66], [1.02, 9.4], [1.02, 6]], 24)]; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, q = []; for (let i = 0; i <= 8; i++) { const t = i / 8; q.push([R * .72 + Math.sin(t * Math.PI) * .42, -6.7 + t * 5.4, .75]); } const g = strip(q, .14); g.rotateY(a); list.push(g); } return join(list); };
+export const plugDark = () => { const h = new T.CylinderGeometry(1, 1, .04, 20), b = new T.BoxGeometry(.75, 1.35, MM.plug.thick + .06); h.translate(0, 9.45, 0); b.translate(5.1, 7.6, 0); return join([h, b]); };
 
 /* ---------- Miniature toggle switch ---------- */
 export const toggleBush = () => { const { thread, pitch } = MM.toggle, R = thread / 2, p = [[R, 0]]; for (let y = 1.9; y < 5.4; y += pitch) p.push([R, y], [R - .32, y + pitch / 2]); p.push([R, 5.5], [R, 5.5], [R - .3, 5.8], [1.9, 5.8], [1.9, 5.8], [1.7, 5.2], [0, 5.2]); return turn(p, 26); };
@@ -86,6 +96,10 @@ export const pushRing = () => turn([[7.5, 0], [7.5, 1], [7.5, 1], [7, 2], [6.4, 
 export const pushCap = () => { const R = MM.push.cap / 2; return turn([[R, 0], [R, 3.9], [R, 3.9], [R - .2, 4.5], [R - .7, 4.8], [R - 1.4, 4.7], [2, 4.42], [0, 4.3]], 36); };
 export const screw = () => { const { d, h } = MM.screw, R = d / 2; return turn([[R, 0], [R, .5], [R - .15, 1.1], [R - .7, 1.7], [R - 1.5, h], [0, h]], 26); };
 export const screwCross = () => { const a = new T.BoxGeometry(2.9, .1, .62), b = new T.BoxGeometry(.62, .1, 2.9); return join([a, b]); };
+/* Jumper wire end: a square crimp housing, 2.5 mm wide, with its latch window and pin. Axial resistor, a quarter watt. */
+export const jumper = () => { const o = (a, r = .35) => outline(a, a, r); return loft([{ y: .1, p: o(2.1) }, { y: .3, p: o(2.4) }, { y: 8.6, p: o(2.4) }, { y: 8.8, p: o(2.2) }]); };
+export const jumperPin = () => { const p = new T.BoxGeometry(.64, 3.4, .64), w = [0, 1].map(i => { const b = new T.BoxGeometry(i ? 2.46 : .9, 1.9, i ? .9 : 2.46); b.translate(0, 5.6, 0); return b; }); p.translate(0, -1.4, 0); return join([p, ...w]); };
+export const resistor = () => turn([[0, -3.15], [.6, -3.15], [1, -2.85], [1.2, -2.4], [1.18, -1.9], [.98, -1.5], [.98, 1.5], [1.18, 1.9], [1.2, 2.4], [1, 2.85], [.6, 3.15], [0, 3.15]], 22);
 /* Control knob: a skirt, a grooved grip and a bright cap. */
 export const dial = () => { const s = new T.Shape(), n = 24; for (let i = 0; i <= n * 4; i++) { const a = i / (n * 4) * Math.PI * 2, R = 5.2 + (i % 4 < 2 ? 0 : -.35); i ? s.lineTo(Math.cos(a) * R, Math.sin(a) * R) : s.moveTo(R, 0); } const g = new T.ExtrudeGeometry(s, { depth: 7, bevelEnabled: true, bevelThickness: .4, bevelSize: .4, bevelOffset: -.4, bevelSegments: 2 }); g.rotateX(-Math.PI / 2); g.translate(0, 1.6, 0); const b = turn([[7, 0], [7, .7], [6.6, 1.5], [5, 1.8], [0, 1.8]], 40); return join([g, b]); };
 export const dialTop = () => { const a = turn([[4.1, 8.9], [4.1, 9.5], [3.8, 9.8], [0, 9.8]], 32), b = new T.BoxGeometry(.7, .16, 3); b.translate(0, 9.86, -2.3); return join([a, b]); };
