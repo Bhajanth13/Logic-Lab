@@ -146,7 +146,8 @@ export function board(host, o) {
   function extent(w) {
     if (!L) L = D.layoutFor(o); const many = L.maps.length, Q = L.cols.length, R = L.rows.length, cols = many === 1 || stacked ? 1 : many === 2 ? (wide(w) ? 2 : 1) : 2, rows = stacked ? 1 : many / cols;
     const dx = (cols - 1) / 2 * (Q + GAP), dz = (rows - 1) / 2 * (R + GAP);
-    return [-dx - Q / 2 - 1.05, dx + Q / 2 + .25, -dz - R / 2 - .95, dz + R / 2 + (many > 1 ? .75 : .2), 0, stacked ? 2.3 * (many - 1) + .4 : .3];
+    // On a computer the empty space on the right matches the row labels, so the tiles sit in the middle.
+    return [-dx - Q / 2 - 1.05, dx + Q / 2 + (many === 1 && matchMedia('(min-width:760px)').matches ? 1.05 : .25), -dz - R / 2 - .95, dz + R / 2 + (many > 1 ? .75 : .2), 0, stacked ? 2.3 * (many - 1) + .4 : .3];
   }
   function materials() {
     const key = ['--card', '--ink', '--mute', '--tile1', '--tilex', '--deck'].map(css).join(); if (key === theme) return;
