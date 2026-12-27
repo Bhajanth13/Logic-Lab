@@ -11,6 +11,11 @@ for (const s of L.SKILLS) for (const lv of [1, 2, 3]) for (let i = 0; i < 150; i
 }
 log('questions for ten skills at three levels');
 
+// Lessons: every group drawn fits its map, and a finished example is a shortest answer.
+for (const s of L.SKILLS) { const st = L.LESSONS[s.id].steps; assert.ok(st.length >= 4); for (const [h, p, v] of st) { assert.ok(h && v.k); if (v.k !== 'map') continue; const t = K.listTable(v.ones, v.xs, v.n, 1); for (const g of [...(v.show || []), ...(v.dots ? [v.dots] : [])]) { const c = L.groupOf(g, v.n); assert.ok(K.cellsToCube(c, v.n), g); assert.ok(c.every(x => t[x] !== 0), s.id + ' ' + g); } if (v.show && v.show.length > 1) assert.ok(K.check(v.show.map(g => L.groupOf(g, v.n)), t, v.n).ok, s.id + h); assert.ok(p || v.hl !== undefined); } }
+assert.ok(K.check([L.groupOf("BCD'", 4), L.groupOf("AC'", 4)], K.listTable('6,8,9,12,13,14', '', 4, 1), 4).ok);
+log('lesson steps match their maps');
+
 // Mistakes planted for "Find the mistake".
 for (const type of L.FIND) for (const n of [3, 4, 5]) for (let i = 0; i < 40; i++) { const b = L.broken(n, r, type); assert.equal(b.type, type); }
 log('planted mistakes');

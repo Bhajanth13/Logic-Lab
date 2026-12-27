@@ -12,7 +12,8 @@ Solve and learn Karnaugh maps for 2 to 6 variables, in 3D. It runs in the browse
 - Turn the 3D map, or stack the layers of a 5 or 6-variable map to see which cells are neighbours.
 
 **Learn**
-- A placement quiz that finds the first gap, and ten lessons that adapt to speed, accuracy and confidence.
+- Ten topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
+- A placement quiz that finds the first gap, and practice that adapts to speed, accuracy and confidence.
 - "Check my grouping", which names the first thing to fix.
 - Targeted practice, "Find the mistake", reviews on day 1, 3 and 7, timed exams and a daily puzzle.
 - A truth table that folds into a map, a tube and a ring.

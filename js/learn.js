@@ -23,18 +23,71 @@
   const skill = id => SKILLS.find(s => s.id === id);
   const allBelow = id => { const out = new Set(), go = i => skill(i).on.forEach(p => { if (!out.has(p)) { out.add(p); go(p); } }); go(id); return SKILLS.map(s => s.id).filter(s => out.has(s)); };
 
+  /* ---------- Lessons ----------
+     Each topic is a few short steps: one idea, with something to look at or play with.
+     v is the picture. For maps, `show` lists the groups drawn, `dots` one dotted group,
+     `hl` the group to explain, and `near` a cell whose neighbours light up. */
+  const EX = { n: 4, ones: '0,2,5,7,8,10,13,14', xs: '3,11,15' }, FIVE = { n: 5, ones: '5,7,13,15,21,23,29,31' }, SIX = { n: 6, ones: '5,7,21,23,37,39,53,55' };
+  const map = (m, o) => Object.assign({ k: 'map', xs: '' }, m, o);
   const LESSONS = {
-    binary: ['Each digit is worth double the one to its right.', ['From the right, the places are worth 1, 2, 4 and 8.', 'Add up the places that hold a 1. The places with 0 add nothing.', '1011 is 8 + 2 + 1, which is 11.'], { kind: 'places', bits: '1011' }],
-    logic: ['Three small rules build every circuit.', ["NOT flips a value. It is written with a ' mark, so A' is 1 when A is 0.", 'AND is 1 only when every input is 1. It is written AB.', 'OR is 1 when at least one input is 1. It is written A + B.', 'A truth table lists the output for every possible input row.'], { kind: 'truth', expr: 'AB + C', n: 3 }],
-    minterms: ['Every row of a truth table has a cell number.', ['Read the row as a binary number. Row 101 is cell 5.', "A minterm is the AND of all the letters, with a ' on each one that is 0. Cell 5 is AB'C.", "A maxterm is the opposite: an OR, with a ' on each letter that is 1. Cell 5 is A' + B + C'.", 'Minterms describe the 1s and maxterms describe the 0s.'], { kind: 'truth', expr: "AB'C", n: 3 }],
-    gray: ['Neighbours differ in exactly one bit.', ['Normal counting goes 00, 01, 10, 11. From 01 to 10, two bits change.', 'Gray code goes 00, 01, 11, 10. Only one bit changes each time.', 'The last label also differs from the first by one bit, so the row joins up into a loop.'], { kind: 'fold', n: 3 }],
-    map2: ['Group neighbouring 1s and a letter disappears.', ['Each cell is one row of the truth table.', 'Two cells side by side differ in one letter. That letter cannot affect the result, so it drops out.', 'Groups must have 1, 2 or 4 cells, and never cover a 0.'], { kind: 'map', n: 2, ones: [1, 3] }],
-    map3: ['The left and right edges touch.', ['Groups can have 1, 2, 4 or 8 cells. Bigger groups give shorter terms.', 'Columns 00 and 10 differ in one letter, so a group can wrap around the side.', 'Groups may overlap. Every 1 needs at least one group.'], { kind: 'fold', n: 3 }],
-    map4: ['Both pairs of edges touch, so the four corners are one group.', ['The top edge meets the bottom edge, and the left edge meets the right.', 'Make each group as big as possible, then use as few groups as possible.', 'Start with a 1 that only one group can cover. That group must be in the answer.'], { kind: 'map', n: 4, ones: [0, 2, 5, 7, 8, 10, 13, 15] }],
-    dontcare: ['Use an X only when it makes a group bigger.', ['An X marks an input that never happens, or where the output does not matter.', 'You may count an X as a 1 to grow a group.', 'You never have to cover an X. A group made only of Xs is wasted.'], { kind: 'map', n: 4, ones: [0, 2, 5, 7, 8, 10, 13, 14], xs: [3, 11, 15] }],
-    map5: ['The same place on both maps is a neighbour.', ['Five variables need two maps: one for A = 0 and one for A = 1.', 'If the same cells are 1 on both maps, they form one group and A drops out.', 'Tap Stack to put one map above the other and see the groups join.'], { kind: 'map', n: 5, ones: [5, 7, 13, 15, 21, 23, 29, 31] }],
-    map6: ['Four maps, joined like a small K-map of their own.', ['There is one map for each value of AB. Maps that sit side by side, or one above the other, are neighbours.', 'A group can cover 1, 2 or 4 maps, with the same cells in each.', 'Diagonal maps never join, because two letters change at once.'], { kind: 'map', n: 6, ones: [5, 7, 21, 23, 37, 39, 53, 55, 0, 32] }]
+    binary: { tag: 'Each digit is worth double the one to its right.', steps: [
+      ['A bit is a 0 or a 1', 'Computers count with only two digits. Tap the bits to switch them on and off.', { k: 'bits', bits: '0101', flip: true }],
+      ['Each place is worth double', 'From the right, the places are worth 1, 2, 4 and 8. Tap a bit and watch the total change.', { k: 'bits', bits: '0110', flip: true, sum: true }],
+      ['To read a number, add the 1s', '`1011` has a 1 in the 8, 2 and 1 places. 8 + 2 + 1 = 11. Places with a 0 add nothing.', { k: 'bits', bits: '1011', sum: true }],
+      ['To write a number, start big', 'For 13: 8 fits, and 5 is left. 4 fits, and 1 is left. 2 does not fit, so write 0. 1 fits. The answer is `1101`.', { k: 'bits', bits: '1101', sum: true }]] },
+    logic: { tag: 'Three small rules build every circuit.', steps: [
+      ['NOT flips a value', "If A is 1, then A' is 0. The ' mark means NOT. Tap the switch.", { k: 'gate', op: 'NOT' }],
+      ['AND needs every input to be 1', 'It is written `AB`. Think of two switches in a row: the light works only if both are on.', { k: 'gate', op: 'AND' }],
+      ['OR needs at least one 1', 'It is written `A + B`. Think of two switches side by side: either one turns on the light.', { k: 'gate', op: 'OR' }],
+      ['A truth table lists every case', 'Three inputs give 8 rows. The last column is the output for that row.', { k: 'truth', expr: 'AB + C', n: 3 }],
+      ["Work in order: ' then AND, then OR", "For `A'B + C` with A = 0, B = 1, C = 0: A' is 1, then A'B is 1, then 1 + 0 is 1.", { k: 'truth', expr: "A'B + C", n: 3, hide: -1, mark: 2 }]] },
+    minterms: { tag: 'Every row of a truth table has a cell number.', steps: [
+      ['Every row has a number', 'Read the inputs as a binary number. `101` is 5, so that row is cell 5. Tap the switches.', { k: 'cell', bits: '101' }],
+      ['A minterm describes one row', "Write every letter, and put a ' on each one that is 0. Row `101` gives `AB'C`.", { k: 'cell', bits: '101', min: true }],
+      ['A maxterm is the opposite', "Join the letters with +, and put the ' on each one that is 1. Row `101` gives `A' + B + C'`.", { k: 'cell', bits: '101', max: true }],
+      ['A list of cells is the whole question', '`Σm(1,3,5)` means the output is 1 in cells 1, 3 and 5, and 0 everywhere else.', map({ n: 3, ones: '1,3,5' })]] },
+    gray: { tag: 'Neighbours differ in exactly one bit.', steps: [
+      ['Normal counting can change two bits', 'From `01` to `10`, both bits change at once.', { k: 'codes', list: ['00', '01', '10', '11'] }],
+      ['Gray code changes one bit at a time', 'Swap the last two: `00, 01, 11, 10`. K-map rows and columns use this order.', { k: 'codes', list: ['00', '01', '11', '10'] }],
+      ['The end meets the start', 'From `10` back to `00` is one bit too. So the order is really a loop.', { k: 'codes', list: ['00', '01', '11', '10'], loop: true }],
+      ['That is why the edges touch', 'Press Tube. The left and right columns meet, because their labels differ by one bit.', { k: 'fold', n: 3, t: 1 }]] },
+    map2: { tag: 'Group neighbouring 1s and a letter disappears.', steps: [
+      ['A K-map is a truth table in a square', 'Each cell is one row. The row label gives A and the column label gives B. Cell 2 is A = 1, B = 0.', map({ n: 2, ones: '1,3' })],
+      ['Cells that share a side are neighbours', 'Neighbours differ in one letter. Tap any cell to light up its neighbours.', map({ n: 2, ones: '1,3' }, { near: 1 })],
+      ['Look for 1s side by side', 'Cells 1 and 3 are both 1 and share a side, so they can form a group.', map({ n: 2, ones: '1,3' }, { dots: 'B' })],
+      ['The letter that changes drops out', '', map({ n: 2, ones: '1,3' }, { show: ['B'], hl: 0 })],
+      ['The rules for groups', 'Groups have 1, 2 or 4 cells, and never cover a 0. They may overlap. Here two groups give `A + B`.', map({ n: 2, ones: '1,2,3' }, { show: ['A', 'B'] })]] },
+    map3: { tag: 'The left and right edges touch.', steps: [
+      ['Three letters need eight cells', 'A is on the side, and BC is along the top in Gray code order. That is why 3 comes before 2.', map({ n: 3, ones: '0,2,4,6' })],
+      ['Edge cells are neighbours too', 'Cell 0 has three neighbours: 1, 4 and also 2 on the far side. Tap other cells to see theirs.', map({ n: 3, ones: '0,2,4,6' }, { near: 0 })],
+      ['See the edges meet', 'Press Tube. The map rolls up, and cells 0 and 2 end up side by side.', { k: 'fold', n: 3, t: 1 }],
+      ['So a group can wrap around', '', map({ n: 3, ones: '0,2,4,6' }, { show: ["C'"], hl: 0 })],
+      ['Put it together', "Cells 0, 2, 4 and 6 give `C'`. Cell 7 joins 6 and gives `AB`. The answer is `C' + AB`.", map({ n: 3, ones: '0,2,4,6,7' }, { show: ["C'", 'AB'] })]] },
+    map4: { tag: 'All four edges touch, so the corners are one group.', steps: [
+      ['Four letters make a 4 by 4 map', 'AB is down the side and CD is along the top, both in Gray code order.', map(EX, { xs: '', ones: '0,2,5,7,8,10,13,15' })],
+      ['The four corners are one group', '', map({ n: 4, ones: '0,2,5,7,8,10,13,15' }, { show: ["B'D'"], hl: 0 })],
+      ['Always make groups as big as you can', "Cells 5 and 7 alone give `A'BD`. Add 13 and 15, and one more letter goes: `BD`.", map({ n: 4, ones: '0,2,5,7,8,10,13,15' }, { show: ["A'BD"], dots: 'BD' })],
+      ['Start with a 1 that has only one choice', 'Cell 6 can only join cell 14. That group must be in the answer, so draw it first.', map({ n: 4, ones: '6,8,9,12,13,14' }, { dots: "BCD'" })],
+      ['Then cover what is left', "Cells 8, 9, 12 and 13 make one group of four: `AC'`.", map({ n: 4, ones: '6,8,9,12,13,14' }, { show: ["BCD'"], dots: "AC'" })],
+      ['Join the terms with +', "Every 1 is covered with as few groups as possible. F = `AC' + BCD'`.", map({ n: 4, ones: '6,8,9,12,13,14' }, { show: ["AC'", "BCD'"] })]] },
+    dontcare: { tag: 'Use an X only when it makes a group bigger.', steps: [
+      ['X means the output does not matter', 'Some inputs never happen. You may treat each X as a 0 or as a 1, whichever helps.', map(EX)],
+      ['An X can make a group bigger', 'Without the Xs, cells 10 and 14 make a group of 2. Count 11 and 15 as 1, and it becomes a group of 4.', map(EX, { show: ["ACD'"], dots: 'AC' })],
+      ['A bigger group is a shorter term', '', map(EX, { show: ['AC'], hl: 0 })],
+      ['You never have to cover an X', "The X in cell 3 is left alone, because no group needs it. F = `AC + BD + B'D'`.", map(EX, { show: ['AC', 'BD', "B'D'"] })]] },
+    map5: { tag: 'The same place on both maps is a neighbour.', steps: [
+      ['Five letters need two maps', 'One map is for A = 0 and the other for A = 1. The rest of the labels are the same.', map(FIVE)],
+      ['The same place is a neighbour', 'Tap a cell. Its fifth neighbour lights up in the same place on the other map.', map(FIVE, { near: 5 })],
+      ['A group can cover both maps', 'The same four cells are 1 on both maps. Press Stack layers to see one sit above the other.', map(FIVE, { show: ['CE'] })],
+      ['Then A drops out', '', map(FIVE, { show: ['CE'], hl: 0 })]] },
+    map6: { tag: 'Four maps, joined like a small K-map of their own.', steps: [
+      ['Six letters need four maps', 'There is one map for each value of A and B.', map(SIX)],
+      ['Six neighbours for every cell', 'Tap a cell. It has four neighbours on its own map and two on other maps.', map(SIX, { near: 5 })],
+      ['Diagonal maps never join', 'Between diagonal maps both A and B change. Groups cover 1, 2 or 4 maps, with the same cells in each.', map({ n: 6, ones: '5,7,21,23' }, { show: ["A'C'DF"] })],
+      ['Four maps, two letters gone', '', map(SIX, { show: ["C'DF"], hl: 0 })]] }
   };
+  /* "BD" on a 4-variable map becomes the group of its cells. */
+  function groupOf(term, n) { const f = K.tableOf(K.parseExpr(term).tree, N.slice(0, n)); return range(1 << n).filter(c => f[c]); }
 
   /* ---------- Small helpers ---------- */
   const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
@@ -323,6 +376,6 @@
     return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(K.solveTable(table, n, 'sop'), n) };
   }
 
-  const API = { SKILLS, skill, allBelow, LESSONS, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, mark, unseen, surprise, paper, markPaper, wraps, spans };
+  const API = { SKILLS, skill, allBelow, LESSONS, groupOf, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, mark, unseen, surprise, paper, markPaper, wraps, spans };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KL = API;
 })(typeof self !== 'undefined' ? self : this);

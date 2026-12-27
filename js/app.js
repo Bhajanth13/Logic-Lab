@@ -349,7 +349,7 @@
       $('.goals', el).onclick = e => { const b = e.target.closest('[data-goal]'); if (b) setGoal(b.dataset.goal); }; return;
     }
     const due = L.dueNow(S, today()), next = L.nextSkill(S), running = S.exam && !S.exam.result;
-    el.innerHTML = `<div class="home"><section class="hero"><div class="wrap"><div class="stackv"><h1>${next ? next.name : 'Every skill is finished'}</h1><p>${next ? L.LESSONS[next.id][0] : 'Keep them fresh with reviews and mixed practice.'}</p><div class="row">${due.length ? `<button class="btn main" type="button" data-l="review">Review ${due.length} skill${due.length > 1 ? 's' : ''}</button>` : ''}${next ? `<button class="btn ${due.length ? '' : 'main'}" type="button" data-l="next">${S.skills[next.id] && S.skills[next.id].score !== null ? 'Continue' : 'Start'} lesson</button>` : ''}${S.goal === 'exam' || running ? `<a class="btn" href="#exam">${running ? 'Return to your exam' : 'Exam mode'}</a>` : ''}${!S.quiz && S.goal !== 'refresh' ? '<a class="btn" href="#quiz">Find my level</a>' : ''}</div>${S.examDate && S.examDate >= today() ? `<p>Your exam is on ${niceDay(S.examDate)}.</p>` : ''}</div><div data-fold></div></div></section>
+    el.innerHTML = `<div class="home"><section class="hero"><div class="wrap"><div class="stackv"><h1>${next ? next.name : 'Every skill is finished'}</h1><p>${next ? L.LESSONS[next.id].tag : 'Keep them fresh with reviews and mixed practice.'}</p><div class="row">${due.length ? `<button class="btn main" type="button" data-l="review">Review ${due.length} skill${due.length > 1 ? 's' : ''}</button>` : ''}${next ? `<button class="btn ${due.length ? '' : 'main'}" type="button" data-l="next">${S.skills[next.id] && S.skills[next.id].score !== null ? 'Continue' : 'Start'} lesson</button>` : ''}${S.goal === 'exam' || running ? `<a class="btn" href="#exam">${running ? 'Return to your exam' : 'Exam mode'}</a>` : ''}${!S.quiz && S.goal !== 'refresh' ? '<a class="btn" href="#quiz">Find my level</a>' : ''}</div>${S.examDate && S.examDate >= today() ? `<p>Your exam is on ${niceDay(S.examDate)}.</p>` : ''}</div><div data-fold></div></div></section>
       <div class="wrap section"><h2>Topics</h2><ol class="path">${L.SKILLS.map(s => { const [t, v] = skillState(s.id), k = S.skills[s.id]; return `<li class="${t === 'New' ? 'new' : ''} ${k && k.done ? 'done' : ''} ${next && next.id === s.id ? 'next' : ''}"><button type="button" data-topic="${s.id}"><b>${s.name}</b><span><span class="mute small">${t}</span><span class="meter" style="display:block;margin-top:6px"><i style="width:${v}%"></i></span></span></button></li>`; }).join('')}</ol><p class="mute small about" style="margin-top:12px">Every topic is open. Each one builds on those before it.</p></div>
       <div class="wrap section" style="padding-top:0"><h2>More ways to learn</h2><div class="goals more"><button type="button" data-href="practice"><b>Practice</b><span>New maps built around the mistake you make most.</span></button><button type="button" data-href="folding"><b>Folding map</b><span>See why the edges and corners touch.</span></button><button type="button" data-href="memory"><b>What we remember</b><span>See or delete everything saved on this device.</span></button></div></div></div>`;
     if (phone.matches) $('[data-fold]', el).remove(); else mountFold($('[data-fold]', el), { t: 3, cap: .35 });
@@ -379,32 +379,64 @@
     if (!g || begun || (direct && L.score(S, g) < 0 && S.start === id)) return startLesson(id);
     openDialog(L.skill(id).name, `<p>${L.skill(id).name} use${/s$/.test(L.skill(id).name) ? '' : 's'} ${L.skill(g).name.replace(/^[BLMG]/, c => c.toLowerCase())}. Want a 2-minute refresher first?</p><div class="row"><button class="btn main" type="button" data-do="ref">Take the refresher</button><button class="btn" type="button" data-do="skip">Skip it</button></div>`, { on: a => { dlg.close(); a === 'ref' ? startLesson(g, { mode: 'refresher', then: id }) : startLesson(id); } });
   }
-  function startLesson(id, o) { const k = L.of(S, id), isNew = k.score === null; R = Object.assign({ mode: 'lesson', id, T: L.sitting(isNew ? 1 : Math.max(1, k.level - 1)), phase: 'ask', trail: [], max: 15 }, o); if (R.mode === 'refresher') { R.max = 3; R.T.level = Math.min(2, R.T.level); } if (R.mode === 'lesson' && isNew) R.phase = 'try'; if (R.mode === 'refresher') R.phase = 'explain'; go('lesson'); }
+  function startLesson(id, o) { const k = L.of(S, id), isNew = k.score === null; R = Object.assign({ mode: 'lesson', id, T: L.sitting(isNew ? 1 : Math.max(1, k.level - 1)), phase: 'learn', step: 0, trail: [], max: 15 }, o); if (R.mode === 'refresher') { R.max = 3; R.T.level = Math.min(2, R.T.level); } go('lesson'); }
   function startReviews() { const q = L.dueNow(S, today()); if (!q.length) return go('learn'); R = { mode: 'review', queue: q, id: q[0], T: L.sitting(3), phase: 'ask', trail: [], second: false }; go('lesson'); }
   views.lesson = el => { if (!R) return go('learn'); lessonStep(el); };
   function clearMaps() { [...live].forEach(m => m.destroy()); }
-  function lessonHead() { const n = { lesson: 'Lesson', refresher: 'Refresher', review: 'Review' }[R.mode]; return `<div class="lhead"><div><a class="small" href="#learn">Topics</a><h1 style="font-size:clamp(22px,3vw,30px)">${L.skill(R.id).name}</h1></div><div class="row"><span class="mute small">${n}${R.mode === 'review' ? `, ${R.queue.length} left` : ''}</span><div class="dots" role="img" aria-label="${R.trail.filter(Boolean).length} of ${R.trail.length} right">${R.trail.slice(-15).map(x => `<i class="${x ? 'y' : 'n'}"></i>`).join('')}</div></div></div>`; }
+  function lessonHead() { const n = { lesson: 'Lesson', refresher: 'Refresher', review: 'Review' }[R.mode]; return `<div class="lhead"><div><a class="small" href="#learn">Topics</a><h1 style="font-size:clamp(22px,3vw,30px)">${L.skill(R.id).name}</h1></div><div class="row">${R.phase === 'ask' && R.mode !== 'review' ? '<button class="btn bare" type="button" data-idea>See the lesson</button>' : `<span class="mute small">${n}${R.mode === 'review' ? `, ${R.queue.length} left` : ''}</span>`}<div class="dots" role="img" aria-label="${R.trail.filter(Boolean).length} of ${R.trail.length} right">${R.trail.slice(-15).map(x => `<i class="${x ? 'y' : 'n'}"></i>`).join('')}</div></div></div>`; }
   function lessonStep(el) {
     clearMaps(); scrollTo(0, 0);
-    if (R.phase === 'explain') return explainView(el);
+    if (R.phase === 'learn') return learnView(el);
     if (R.phase === 'done') return doneView(el);
-    const lv = R.phase === 'try' ? 2 : R.mode === 'review' ? (R.second ? 2 : 3) : R.easy ? 1 : R.T.level, q = L.unseen(S, () => L.question(R.id, lv));
+    const lv = R.mode === 'review' ? (R.second ? 2 : 3) : R.easy ? 1 : R.T.level, q = L.unseen(S, () => L.question(R.id, lv));
     el.innerHTML = `<div class="wrap">${lessonHead()}<div data-q></div></div>`;
-    askQuestion($('[data-q]', el), q, { trial: R.phase === 'try', after: r => afterAnswer(el, q, r) });
+    askQuestion($('[data-q]', el), q, { after: r => afterAnswer(el, q, r) });
+    const back = $('[data-idea]', el); if (back) back.onclick = () => { R.phase = 'learn'; lessonStep(el); };
   }
-  function explainView(el) {
-    const [head, pts, f] = L.LESSONS[R.id];
-    el.innerHTML = `<div class="wrap">${lessonHead()}<div class="lesson"><div data-f></div><div class="stackv"><h2>${head}</h2><ul class="points">${pts.map(p => `<li>${p}</li>`).join('')}</ul><div class="row"><button class="btn main" type="button" data-go>Try a question</button>${L.skill(R.id).n ? '<button class="btn" type="button" data-calc>Open in the calculator</button>' : ''}</div></div></div></div>`;
-    const h = $('[data-f]', el);
-    if (f.kind === 'fold') mountFold(h, { n: f.n, t: 0, play: true, cap: phone.matches ? .32 : .5 });
-    else if (f.kind === 'map') { const t = K.listTable(f.ones.join(), (f.xs || []).join(), f.n, 1); mountMap(h, { n: f.n, table: t, groups: L.asGroups(K.solveTable(t, f.n, 'sop').best, f.n) }); $('[data-calc]', el) && ($('[data-calc]', el).onclick = () => toCalc(f.n, t)); }
-    else h.innerHTML = figure(f);
-    if (f.kind === 'fold' && $('[data-calc]', el)) $('[data-calc]', el).onclick = () => toCalc(3, K.listTable('0,2,4,6', '', 3, 1));
-    $('[data-go]', el).onclick = () => { R.phase = 'ask'; lessonStep(el); };
+  /* The teaching part: short steps, each with a picture to play with. Questions come only when asked for. */
+  function learnView(el) {
+    const steps = L.LESSONS[R.id].steps, last = steps.length - 1; let cur = null, key = '';
+    const tick = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+    el.innerHTML = `<div class="wrap learnpg"><div class="lhead"><div><a class="small" href="#learn">Topics</a><h1>${L.skill(R.id).name}</h1></div><button class="btn" type="button" data-go>Go to questions</button></div><div class="tbody"><div class="viz" data-f></div><div class="words" aria-live="polite"></div></div><div class="tnav"><button class="btn" type="button" data-to="-1">Back</button><div class="tdots" role="group" aria-label="Steps">${steps.map((q, i) => `<button type="button" data-at="${i}" aria-label="Step ${i + 1}: ${esc(q[0])}"></button>`).join('')}</div><button class="btn main" type="button" data-to="1"></button></div></div>`;
+    const V = $('.viz', el), page = $('.learnpg', el);
+    function draw() {
+      const [head, text, v] = steps[R.step]; let more = '';
+      const k = v.k === 'map' ? 'map' + v.n : v.k + R.step;
+      if (k !== key) { if (cur) { cur.destroy(); cur = null; } V.className = 'viz'; V.innerHTML = ''; V.onclick = null; }
+      if (v.k === 'map') {
+        const table = K.listTable(v.ones, v.xs, v.n, 1), cubes = (v.show || []).map(t => K.cellsToCube(L.groupOf(t, v.n), v.n)); if (v.hl !== undefined) more = L.explain(cubes[v.hl], v.n);
+        const lit = c => { const f = K.range(v.n).map(q => c ^ K.bitOf(v.n, q)); return { at: c, own: f.filter(x => (x ^ c) < 16), other: f.filter(x => (x ^ c) >= 16) }; };
+        const o = { n: v.n, table, groups: cubes.map((c, i) => ({ cells: K.cubeCells(c, v.n), color: i })), hl: null, hint: v.dots ? L.groupOf(v.dots, v.n) : null, hintRun: R.step, lit: v.near !== undefined ? lit(v.near) : null, tap: v.near !== undefined ? c => cur.update({ lit: lit(c) }) : null };
+        if (cur && k === key) cur.update(o); else cur = mountMap(V, o);
+      } else if (v.k === 'fold') cur = mountFold(V, { n: v.n, t: v.t, cap: phone.matches ? .3 : .42 });
+      else widget(V, v);
+      key = k; $('.words', el).innerHTML = `<h2>${tick(head)}</h2>${text ? `<p>${tick(text)}</p>` : ''}${more ? `<p>${esc(more)}</p>` : ''}${R.step === last && L.skill(R.id).n && v.k === 'map' ? '<div><button class="btn bare" type="button" data-calc>Open this map in the calculator</button></div>' : ''}`;
+      $('[data-to="-1"]', el).disabled = !R.step; $('[data-to="1"]', el).textContent = R.step === last ? (phone.matches ? 'Questions' : 'Start the questions') : 'Next'; $$('[data-at]', el).forEach((b, i) => b.setAttribute('aria-pressed', i === R.step));
+    }
+    const ask = () => { document.removeEventListener('keydown', keys); R.phase = 'ask'; lessonStep(el); }, to = i => { if (i > last) return ask(); if (i < 0) return; R.step = i; draw(); };
+    const keys = e => { if (dlg.open || e.target.closest('input,select,[data-pos]')) return; if (e.key === 'ArrowRight' && R.step < last) to(R.step + 1); if (e.key === 'ArrowLeft') to(R.step - 1); };
+    document.addEventListener('keydown', keys); onLeave(() => document.removeEventListener('keydown', keys));
+    page.addEventListener('click', e => { const b = e.target.closest('[data-go],[data-to],[data-at],[data-calc]'); if (!b) return; if (b.dataset.go !== undefined) return ask(); if (b.dataset.to) return to(R.step + +b.dataset.to); if (b.dataset.at) return to(+b.dataset.at); const v = steps[R.step][2]; toCalc(v.n, K.listTable(v.ones, v.xs, v.n, 1)); });
+    draw();
+  }
+  /* Small things to play with: bits, switches, cell numbers and codes. */
+  function widget(host, v) {
+    let bits = (v.bits || (v.op === 'NOT' ? '0' : '01')).split('').map(Number);
+    const box = (b, i, top, name) => `<button type="button" class="bit ${b ? 'on' : ''}" data-i="${i}" aria-pressed="${!!b}" aria-label="${name}, ${b}" ${v.k === 'bits' && !v.flip ? 'disabled' : ''}><small>${top}</small><b>${b}</b></button>`;
+    function paint() {
+      const val = bits.reduce((t, b) => t * 2 + b, 0), n = bits.length;
+      if (v.k === 'bits') { const on = bits.map((b, i) => b ? 1 << (n - 1 - i) : 0).filter(Boolean); host.innerHTML = `<div class="play"><div class="bitrow">${bits.map((b, i) => box(b, i, v.sum || !v.flip ? 1 << (n - 1 - i) : '', `Bit ${i + 1}`)).join('')}</div>${v.sum ? `<p class="big">${on.length > 1 ? on.join(' + ') + ' = ' : ''}<b>${val}</b></p>` : `<p class="big"><b>${bits.join('')}</b></p>`}</div>`; }
+      if (v.k === 'gate') { const A = bits[0], B = bits[1], out = v.op === 'NOT' ? 1 - A : v.op === 'AND' ? A & B : A | B, name = v.op === 'NOT' ? "A'" : v.op === 'AND' ? 'AB' : 'A + B', rows = v.op === 'NOT' ? ['0', '1'] : ['00', '01', '10', '11']; host.innerHTML = `<div class="play"><div class="bitrow">${bits.map((b, i) => box(b, i, K.LETTERS[i], K.LETTERS[i])).join('')}<span class="arrow" aria-hidden="true">→</span><div class="lamp ${out ? 'on' : ''}"><small>${name}</small><b>${out}</b></div></div><table class="ttab"><tr>${bits.map((_, i) => `<th>${K.LETTERS[i]}</th>`).join('')}<th>${name}</th></tr>${rows.map(q => { const x = q.split('').map(Number), z = v.op === 'NOT' ? 1 - x[0] : v.op === 'AND' ? x[0] & x[1] : x[0] | x[1]; return `<tr class="${q === bits.join('') ? 'hl' : ''}">${x.map(d => `<td>${d}</td>`).join('')}<td>${z}</td></tr>`; }).join('')}</table></div>`; }
+      if (v.k === 'cell') { const g = { care: (1 << n) - 1, val }, t = v.max ? K.termText(g, n, null, 'pos').slice(1, -1) : K.termText(g, n); host.innerHTML = `<div class="play"><div class="bitrow">${bits.map((b, i) => box(b, i, K.LETTERS[i], K.LETTERS[i])).join('')}</div><p class="big">Cell <b>${val}</b></p>${v.min || v.max ? `<p class="big">${v.max ? 'Maxterm' : 'Minterm'} <b>${t}</b></p>` : ''}</div>`; }
+      if (v.k === 'truth') host.innerHTML = `<div class="play">${figure({ kind: 'truth', expr: v.expr, n: v.n }).replace(/<tr class="">/g, () => '<tr>')}</div>`;
+      if (v.k === 'truth' && v.mark !== undefined) $$('tr', host)[v.mark + 1].className = 'hl';
+      if (v.k === 'codes') host.innerHTML = `<div class="play codes">${v.list.map((c, i) => { const p = i ? v.list[i - 1] : v.loop ? v.list[v.list.length - 1] : null, d = p ? K.pop(parseInt(c, 2) ^ parseInt(p, 2)) : 0; return `${i ? `<span class="chg ${d > 1 ? 'two' : ''}">${d} bit${d > 1 ? 's' : ''} change${d > 1 ? '' : 's'}</span>` : ''}<span class="cd">${c.split('').map((q, j) => `<i class="${i && q !== v.list[i - 1][j] ? 'ch' : ''}">${q}</i>`).join('')}</span>`; }).join('')}${v.loop ? `<span class="chg">1 bit changes</span><span class="cd back">${v.list[0].split('').map((q, j) => `<i class="${q !== v.list[v.list.length - 1][j] ? 'ch' : ''}">${q}</i>`).join('')}</span>` : ''}</div>`;
+    }
+    host.onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i; bits[i] = 1 - bits[i]; paint(); $(`[data-i="${i}"]`, host).focus({ preventScroll: true }); };
+    paint();
   }
   function toCalc(n, table) { undo.push({ n: S.solve.n, names: S.solve.names, table: S.solve.table }); Object.assign(S.solve, { n, names: K.LETTERS.slice(0, n), table: table.slice(), mode: 'solve', input: 'map', form: 'sop' }); save(); go('solve'); }
   function afterAnswer(el, q, r) {
-    if (R.phase === 'try') { R.phase = 'explain'; return lessonStep(el); }
     const k = L.of(S, R.id);
     if (R.mode === 'review') {
       if (r.right && !r.sure && !R.second) { R.second = true; return lessonStep(el); }
@@ -436,7 +468,7 @@
     const map = isMapFig(q.fig) || q.kind === 'draw'; let chosen = null, hints = 0, spent = 0, since = performance.now(), over = false, pad = null, fig = null;
     const vis = () => { if (document.hidden) spent += performance.now() - since; else since = performance.now(); }; document.addEventListener('visibilitychange', vis); onLeave(() => document.removeEventListener('visibilitychange', vis));
     const secs = () => (spent + (document.hidden ? 0 : performance.now() - since)) / 1000;
-    host.innerHTML = `<div class="lesson ${q.fig || map ? '' : 'solo'}">${q.fig || map ? '<div data-fig></div>' : ''}<div class="stackv">${o.trial ? '<p class="mute">Try this first. It is not scored.</p>' : ''}<p class="ask">${q.ask}</p><div data-in></div><div data-hint class="stackv"></div><div class="row" data-btns></div><div data-say class="stackv" aria-live="polite"></div></div></div>`;
+    host.innerHTML = `<div class="lesson ${q.fig || map ? '' : 'solo'}">${q.fig || map ? '<div data-fig></div>' : ''}<div class="stackv"><p class="ask">${q.ask}</p><div data-in></div><div data-hint class="stackv"></div><div class="row" data-btns></div><div data-say class="stackv" aria-live="polite"></div></div></div>`;
     const F = $('[data-fig]', host), I = $('[data-in]', host), B = $('[data-btns]', host), say = $('[data-say]', host);
     if (q.kind === 'draw') pad = mountPad(F, { n: q.n, table: q.table, groups: q.given, locked: () => over });
     else if (isMapFig(q.fig)) fig = mountMap(F, { n: q.fig.n, table: q.fig.table, groups: q.fig.groups, hl: q.fig.hl });
@@ -448,7 +480,7 @@
     function btns() {
       if (over) return; const d = ready() ? '' : 'disabled';
       B.innerHTML = o.quiz ? `<button class="btn main" type="button" data-b="sure" ${d}>${o.quiz === 2 ? 'Check' : "I'm sure"}</button>${o.quiz === 2 ? '' : `<button class="btn" type="button" data-b="unsure" ${d}>Not sure</button>`}<button class="btn" type="button" data-b="none">I don't know</button>`
-        : `<button class="btn main" type="button" data-b="sure" ${d}>Check, I'm sure</button><button class="btn" type="button" data-b="unsure" ${d}>Check, not sure</button>${(hints < 3 || onMap) && !o.trial ? `<button class="btn bare" type="button" data-b="hint">Hint</button>` : ''}`;
+        : `<button class="btn main" type="button" data-b="sure" ${d}>Check, I'm sure</button><button class="btn" type="button" data-b="unsure" ${d}>Check, not sure</button>${(hints < 3 || onMap) ? `<button class="btn bare" type="button" data-b="hint">Hint</button>` : ''}`;
     }
     btns();
     B.onclick = e => { const b = e.target.closest('[data-b]'); if (!b || over) return; const a = b.dataset.b; if (a === 'hint') return hint(); if (a === 'none') { over = true; return o.after({ none: true }); } submit(a === 'sure'); };
@@ -465,7 +497,7 @@
     function submit(sure) {
       const j = judge(); if (j.retry) { say.innerHTML = `<div class="say"><span>${esc(j.note)}</span></div>`; return; }
       const time = secs(); over = true; if (o.quiz) return o.after({ right: j.ok, sure });
-      let r = { right: j.ok, sure }; if (!o.trial) { const a = L.record(S, q, { right: j.ok, secs: time, hints, sure, mistake: j.mistake }); Object.assign(r, a); r.act = R ? L.step(R.T, a.path) : null; if (R) R.trail.push(j.ok); save(); }
+      let r = { right: j.ok, sure }; { const a = L.record(S, q, { right: j.ok, secs: time, hints, sure, mistake: j.mistake }); Object.assign(r, a); r.act = R ? L.step(R.T, a.path) : null; if (R) R.trail.push(j.ok); save(); }
       B.innerHTML = ''; if (q.kind === 'choice') $$('[data-o]', I).forEach((b, i) => { b.disabled = true; if (q.options[i].ok) b.classList.add('right'); else if (i === chosen) b.classList.add('miss'); }); if (q.kind === 'text') $('#ans', I).disabled = true;
       feedback(j, r);
     }
