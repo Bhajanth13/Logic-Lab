@@ -199,7 +199,10 @@
       try {
         if (P.input === 'expr') { const r = K.exprTable(P.expr, 0, P.names); error = null; if (r.table.join() !== P.table.join() || r.names.join() !== P.names.join()) change({ n: r.n, names: r.names, table: r.table }, true); controls(); }
         else if (P.input === 'ask') {
-          const names = K.parseVars(texts[2]), t = K.listTable(texts[0], texts[1], names.length, P.kind === 'M' ? 0 : 1), fn = texts[3].trim(), same = names.join() === P.names.join();
+          const names = K.parseVars(texts[2]), box = $('#qf', el);
+          // A new variable took the function's letter: pick a free one, unless the name is being typed.
+          if (document.activeElement !== box && names.some(v => v.toUpperCase() === texts[3].trim().toUpperCase())) { texts[3] = K.freeOutput(names); if (box) box.value = texts[3]; }
+          const t = K.listTable(texts[0], texts[1], names.length, P.kind === 'M' ? 0 : 1), fn = texts[3].trim(), same = names.join() === P.names.join();
           error = null; if (!same || t.join() !== P.table.join()) { if (names.length !== P.n) lit = null; change({ n: names.length, names, table: t }, true); controls(); }
           const clash = names.some(v => v.toUpperCase() === fn.toUpperCase()), bad = fn && (clash ? `${fn} is already a variable. Give the function another letter.` : K.nameProblem(fn));
           if (bad) throw new K.InputError(bad); P.out = fn; readout(); output();
@@ -220,13 +223,21 @@
       } else if (map) map.update({ n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit });
     }
     function acts() { part('acts').innerHTML = `<button class="btn" type="button" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button class="btn" type="button" data-act="redo" ${redo.length ? '' : 'disabled'}>Redo</button><button class="btn" type="button" data-act="clear">Clear</button><button class="btn" type="button" data-act="random">Random</button><button class="btn" type="button" data-act="presets">Examples</button><button class="btn" type="button" data-act="png" aria-label="Save image"><span class="lg">Save image</span><span class="sm">Image</span></button>`; }
+    /* Phones: the equation stays on one line. Shrink it to fit, then let it slide sideways. */
+    function oneLine() {
+      const a = part('answer'); a.style.fontSize = ''; a.classList.remove('more'); if (!phone.matches) return;
+      let f = 19; a.style.fontSize = f + 'px'; while (a.scrollWidth > a.clientWidth + 1 && f > 13) a.style.fontSize = (f -= .5) + 'px';
+      edge();
+    }
+    const edge = () => { const a = part('answer'); a.classList.toggle('more', phone.matches && a.scrollLeft + a.clientWidth < a.scrollWidth - 3); };
+    part('answer').addEventListener('scroll', edge, { passive: true }); addEventListener('resize', oneLine); onLeave(() => removeEventListener('resize', oneLine)); document.fonts && document.fonts.ready.then(() => el.isConnected && oneLine());
     function readout() {
       const s = shown(), form = mine() ? 'sop' : P.form; part('form').innerHTML = mine() ? '<span class="mute" style="color:#c3cee4;font-weight:500">Your answer</span>' : seg('form', [['sop', 'SOP'], ['pos', 'POS']], P.form, 'Answer form');
       const F = `<span class="op">${esc(outName())} =</span> `; let h;
       if (s.constant !== null) h = F + (form === 'pos' ? 1 - s.constant : s.constant);
       else if (!s.cubes.length) h = F + '<span class="op">draw a group</span>';
       else h = F + s.cubes.map((c, i) => `<button type="button" class="term g${i % 8}" data-act="term" data-v="${i}" aria-pressed="${hl === i}">${c ? K.termText(c, P.n, P.names, form) : '?'}</button>`).join(form === 'pos' ? '' : '<span class="op"> + </span>');
-      const a = part('answer'); a.innerHTML = h; a.classList.toggle('long', a.textContent.length > 42);
+      const a = part('answer'); a.innerHTML = h; a.classList.toggle('long', a.textContent.length > 42); if (a.dataset.eq !== a.textContent) a.scrollLeft = 0; a.dataset.eq = a.textContent; oneLine();
       const ok = s.cubes.filter(Boolean), g = s.constant === null ? K.gates(ok, P.n, form) : { total: 0 }, c = K.costOf(ok);
       part('meta').innerHTML = (s.constant !== null ? 'Always the same value' : `<b>${g.total} gate${g.total === 1 ? '' : 's'}</b><span class="xtra"><br>${c.groups} group${c.groups === 1 ? '' : 's'}, ${c.letters} letters</span>`);
     }
@@ -281,7 +292,7 @@
     }
     function light() { $$('.ct', el).forEach(c => { const i = +c.dataset.g; c.classList.toggle('on', hl === i); c.classList.toggle('off', hl !== null && hl !== i); }); $$('.term', el).forEach((t, i) => t.setAttribute('aria-pressed', hl === i)); }
     function setMode(v) { P.mode = v; hl = null; lit = null; verdict = null; if (v === 'try') P.form = 'sop'; all(true); show(v === 'try' ? 'why' : 'ask'); }
-    function setHl(i) { hl = i; if (map) map.update({ hl }); else if (pad) pad.map.update({ hl }); light(); why(); if (i !== null) show('why'); }
+    function setHl(i) { hl = i; if (map) map.update({ hl }); else if (pad) pad.map.update({ hl }); light(); why(); if (i !== null) { show('why'); const t = $$('.term', el)[i], a = part('answer'); if (phone.matches && t) a.scrollTo({ left: t.offsetLeft - a.offsetLeft - (a.clientWidth - t.offsetWidth) / 2, behavior: S.settings.calm ? 'auto' : 'smooth' }); } }
     el.addEventListener('change', e => {
       const v = e.target.value;
       if (e.target.id === 'nv') { const n = +v, t = Array(1 << n).fill(0).map((_, i) => P.table[i] || 0); if (n !== P.n) { lit = null; change({ n, table: t }); } }
@@ -565,7 +576,7 @@
   /* ================= Settings ================= */
   $('#gear').onclick = () => {
     const s = S.settings, box = (id, t, on) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${t}</label>`;
-    openDialog('Settings', `<div><h3>Map labels</h3>${box('sw1', 'Swap rows and columns', s.swap)}${box('sw2', 'Reverse the letter order', s.reverse)}<p class="mute small">Textbooks differ. This changes only the drawing, never the answer.</p></div><div><h3>Motion</h3>${box('sw3', 'Reduce motion', s.calm)}</div><label class="f">Goal<select id="sg"><option value="">Not set</option>${[['scratch', 'Learn from scratch'], ['exam', 'Exam soon'], ['refresh', 'Refresh for work']].map(([v, t]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Exam date<input type="date" id="sd" value="${S.examDate || ''}"></label><div class="row"><button class="btn" type="button" data-do="quiz">Take the placement quiz</button><button class="btn" type="button" data-do="memory">What we remember</button></div>`,
+    openDialog('Settings', `<div><h3>Map labels</h3>${box('sw1', 'Swap rows and columns', s.swap)}${box('sw2', 'Reverse the letter order', s.reverse)}<p class="mute small">Textbooks differ. This changes only the drawing, never the answer.</p></div><div><h3>Motion</h3>${box('sw3', 'Reduce motion', s.calm)}</div><div><h3>Offline use</h3><p class="mute" id="offl">${offlineText()}</p></div><label class="f">Goal<select id="sg"><option value="">Not set</option>${[['scratch', 'Learn from scratch'], ['exam', 'Exam soon'], ['refresh', 'Refresh for work']].map(([v, t]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Exam date<input type="date" id="sd" value="${S.examDate || ''}"></label><div class="row"><button class="btn" type="button" data-do="quiz">Take the placement quiz</button><button class="btn" type="button" data-do="memory">What we remember</button></div>`,
       { on: a => { dlg.onclose = null; dlg.close(); go(a); }, change: () => { s.swap = $('#sw1').checked; s.reverse = $('#sw2').checked; s.calm = $('#sw3').checked; S.goal = $('#sg').value || null; L.setExam(S, $('#sd').value, today()); calm(); save(); live.forEach(m => m.redo()); } });
   };
 
@@ -588,12 +599,20 @@
     const me = os(), framed = self !== top, list = [me, ...Object.keys(STEPS).filter(k => k !== me)], one = k => `<ol class="steps">${STEPS[k][1].map(s => `<li>${s}</li>`).join('')}</ol>`;
     openDialog('Install K-map Studio', `${framed || !isSecureContext ? '<p class="err">This is a preview inside another page. Open the app at its own web address to install it.</p>' : ''}<p>It gets its own icon and window, and works without internet.</p><div><h3 style="margin-bottom:8px">On this device: ${STEPS[me][0]}</h3>${one(me)}</div>${list.slice(1).map(k => `<details><summary>${STEPS[k][0]}</summary>${one(k)}</details>`).join('')}`);
   };
+  /* Offline: every file is stored on the device once the service worker is active. */
+  let offline = false;
   if ('serviceWorker' in navigator && self === top && /^https?:$/.test(location.protocol)) {
     const had = !!navigator.serviceWorker.controller;
     addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* the app works without it */ }));
     // A new release is ready: load it now, unless that would interrupt a question.
+    navigator.serviceWorker.ready.then(() => { offline = true; const m = $('#offl'); if (m) m.textContent = offlineText(); if (!had) toast('Ready to use offline'); });
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !['#lesson', '#quiz', '#exam', '#practice'].includes(location.hash) && !dlg.open) location.reload(); });
   }
+
+  function offlineText() { return offline ? 'Ready. The whole app is saved on this device and works without internet.' : 'Not saved yet. Open the app once with internet and wait a few seconds.'; }
+  // Ask the browser not to clear the saved app and progress when storage runs low.
+  const keepSafe = () => { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { /* the browser decides */ }); };
+  if (installed()) keepSafe(); addEventListener('appinstalled', keepSafe);
 
   App.state = () => S; App.restore = o => { load(o); save(); calm(); route(); };
   route();
