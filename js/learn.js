@@ -1,0 +1,304 @@
+/* The teaching side without any screens: skills, questions, scores, reviews,
+   practice problems, exam marking and the daily puzzle. */
+(function (root) {
+  'use strict';
+  const K = root.KM || require('./core.js');
+  const N = K.LETTERS, range = K.range;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const code = s => `<code>${esc(s)}</code>`;
+
+  /* ---------- Skills ---------- */
+  const SKILLS = [
+    { id: 'binary', name: 'Binary digits', on: [], secs: 20 },
+    { id: 'logic', name: 'Logic and truth tables', on: ['binary'], secs: 25 },
+    { id: 'minterms', name: 'Minterms and maxterms', on: ['logic'], secs: 25 },
+    { id: 'gray', name: 'Gray code', on: ['binary'], secs: 20 },
+    { id: 'map2', name: '2-variable maps', on: ['minterms', 'gray'], secs: 30, n: 2 },
+    { id: 'map3', name: '3-variable maps', on: ['map2'], secs: 45, n: 3 },
+    { id: 'map4', name: '4-variable maps', on: ['map3'], secs: 60, n: 4 },
+    { id: 'dontcare', name: "Don't cares", on: ['map4'], secs: 60, n: 4 },
+    { id: 'map5', name: '5-variable maps', on: ['dontcare'], secs: 90, n: 5 },
+    { id: 'map6', name: '6-variable maps', on: ['map5'], secs: 120, n: 6 }
+  ];
+  const skill = id => SKILLS.find(s => s.id === id);
+  const allBelow = id => { const out = new Set(), go = i => skill(i).on.forEach(p => { if (!out.has(p)) { out.add(p); go(p); } }); go(id); return SKILLS.map(s => s.id).filter(s => out.has(s)); };
+
+  const LESSONS = {
+    binary: ['Each digit is worth double the one to its right.', ['From the right, the places are worth 1, 2, 4 and 8.', 'Add up the places that hold a 1. The places with 0 add nothing.', '1011 is 8 + 2 + 1, which is 11.'], { kind: 'places', bits: '1011' }],
+    logic: ['Three small rules build every circuit.', ["NOT flips a value. It is written with a ' mark, so A' is 1 when A is 0.", 'AND is 1 only when every input is 1. It is written AB.', 'OR is 1 when at least one input is 1. It is written A + B.', 'A truth table lists the output for every possible input row.'], { kind: 'truth', expr: 'AB + C', n: 3 }],
+    minterms: ['Every row of a truth table has a cell number.', ['Read the row as a binary number. Row 101 is cell 5.', "A minterm is the AND of all the letters, with a ' on each one that is 0. Cell 5 is AB'C.", "A maxterm is the opposite: an OR, with a ' on each letter that is 1. Cell 5 is A' + B + C'.", 'Minterms describe the 1s and maxterms describe the 0s.'], { kind: 'truth', expr: "AB'C", n: 3 }],
+    gray: ['Neighbours differ in exactly one bit.', ['Normal counting goes 00, 01, 10, 11. From 01 to 10, two bits change.', 'Gray code goes 00, 01, 11, 10. Only one bit changes each time.', 'The last label also differs from the first by one bit, so the row joins up into a loop.'], { kind: 'fold', n: 3 }],
+    map2: ['Group neighbouring 1s and a letter disappears.', ['Each cell is one row of the truth table.', 'Two cells side by side differ in one letter. That letter cannot affect the result, so it drops out.', 'Groups must have 1, 2 or 4 cells, and never cover a 0.'], { kind: 'map', n: 2, ones: [1, 3] }],
+    map3: ['The left and right edges touch.', ['Groups can have 1, 2, 4 or 8 cells. Bigger groups give shorter terms.', 'Columns 00 and 10 differ in one letter, so a group can wrap around the side.', 'Groups may overlap. Every 1 needs at least one group.'], { kind: 'fold', n: 3 }],
+    map4: ['Both pairs of edges touch, so the four corners are one group.', ['The top edge meets the bottom edge, and the left edge meets the right.', 'Make each group as big as possible, then use as few groups as possible.', 'Start with a 1 that only one group can cover. That group must be in the answer.'], { kind: 'map', n: 4, ones: [0, 2, 5, 7, 8, 10, 13, 15] }],
+    dontcare: ['Use an X only when it makes a group bigger.', ['An X marks an input that never happens, or where the output does not matter.', 'You may count an X as a 1 to grow a group.', 'You never have to cover an X. A group made only of Xs is wasted.'], { kind: 'map', n: 4, ones: [0, 2, 5, 7, 8, 10, 13, 14], xs: [3, 11, 15] }],
+    map5: ['The same place on both maps is a neighbour.', ['Five variables need two maps: one for A = 0 and one for A = 1.', 'If the same cells are 1 on both maps, they form one group and A drops out.', 'Tap Stack to put one map above the other and see the groups join.'], { kind: 'map', n: 5, ones: [5, 7, 13, 15, 21, 23, 29, 31] }],
+    map6: ['Four maps, joined like a small K-map of their own.', ['There is one map for each value of AB. Maps that sit side by side, or one above the other, are neighbours.', 'A group can cover 1, 2 or 4 maps, with the same cells in each.', 'Diagonal maps never join, because two letters change at once.'], { kind: 'map', n: 6, ones: [5, 7, 21, 23, 37, 39, 53, 55, 0, 32] }]
+  };
+
+  /* ---------- Small helpers ---------- */
+  const int = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+  const one = (r, list) => list[int(r, 0, list.length - 1)];
+  const mix = (r, list) => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = int(r, 0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const cubeAt = (r, n, free) => { const vs = mix(r, range(n)).slice(0, free); let care = (1 << n) - 1; vs.forEach(v => { care &= ~K.bitOf(n, v); }); return { care, val: int(r, 0, (1 << n) - 1) & care }; };
+  const choice = (r, right, wrong) => mix(r, [Object.assign({ ok: true }, right), ...wrong.filter((w, i, a) => w.t !== right.t && a.findIndex(q => q.t === w.t) === i).slice(0, 3)]);
+  const opt = (t, why) => ({ t, why });
+
+  /* ---------- Random maps with a purpose ---------- */
+  const SAVED = () => K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1);
+  /* Joins a few random groups, so the map has something worth finding. */
+  function builtMap(r, n, xs) {
+    const t = Array(1 << n).fill(0), count = n <= 2 ? int(r, 1, 2) : int(r, 2, 3);
+    for (let i = 0; i < count; i++) K.cubeCells(cubeAt(r, n, Math.min(n - 1, int(r, n > 4 ? n - 3 : n > 2 ? 1 : 0, n > 4 ? n - 1 : n > 3 ? 2 : n - 1))), n).forEach(c => { t[c] = 1; });
+    if (n > 2 && r() < .45) t[int(r, 0, t.length - 1)] = 1;
+    if (xs) for (let i = 0, k = int(r, 2, 4); i < k; i++) t[int(r, 0, t.length - 1)] = 2;
+    return t;
+  }
+  const spans = (g, n) => n > 4 && [0, 1].slice(0, n - 4).some(v => !(g.care & K.bitOf(n, v)));
+  const wraps = (g, n) => {
+    if (n < 3) return false; const L = K.layout(n), m = L.maps.find(q => (q.base & g.care & ~15) === (g.val & ~15)) || L.maps[0]; const rs = new Set(), cs = new Set();
+    m.cells.forEach((row, i) => row.forEach((c, k) => { if (K.inCube(g, c)) { rs.add(i); cs.add(k); } }));
+    const w = (s, size) => size === 4 && s.has(0) && s.has(3) && s.size === 2; return w(rs, L.rows.length) || w(cs, L.cols.length);
+  };
+  function findMap(r, n, xs, want) {
+    for (let i = 0; i < 500; i++) {
+      const table = builtMap(r, n, xs), res = K.solveTable(table, n, 'sop');
+      if (res.constant !== null || res.best.length > 4 || (n > 2 && res.best.length < 2)) continue;
+      if (!want || want(res, table)) return { n, table, res };
+    }
+    const table = SAVED(); return { n: 4, table, res: K.solveTable(table, 4, 'sop') };
+  }
+  const usesX = (res, t) => {
+    if (!res.best.some(g => K.cubeCells(g, 4).some(c => t[c] === 2))) return false;
+    const plain = K.solve(K.pick(t, 1), [], 4); const a = K.costOf(plain.best), b = K.costOf(res.best); return a.groups * 100 + a.letters > b.groups * 100 + b.letters;
+  };
+  function mapFor(r, id) {
+    const s = skill(id), n = s.n;
+    const want = { map3: q => r() < .5 || q.best.some(g => wraps(g, 3)), map4: q => q.best.some(g => K.letters(g) <= 2), dontcare: usesX, map5: q => q.best.some(g => spans(g, 5)), map6: q => q.best.some(g => spans(g, 6)) }[id];
+    return findMap(r, n, id === 'dontcare', want);
+  }
+  const cellsOf = (g, n) => K.cubeCells(g, n);
+  const asGroups = (list, n) => list.map(g => ({ cells: cellsOf(g, n) }));
+
+  /* ---------- Hints for a map: where, which rule, one step ---------- */
+  function mapHints(p, have) {
+    const done = new Set((have || []).map(c => c.slice().sort((a, b) => a - b).join()));
+    const g = p.res.best.find(q => !done.has(cellsOf(q, p.n).join())) || p.res.best[0], cells = cellsOf(g, p.n);
+    const sp = spans(g, p.n), wr = wraps(g, p.n), corners = p.n === 4 && cells.join() === '0,2,8,10', size = cells.length;
+    const where = corners ? 'Look at the four corners.' : sp ? 'Look at the same place on another map.' : wr ? 'Look at the edges.' : `Look around cell ${cells.find(c => p.table[c] === 1)}.`;
+    const rule = corners || wr ? 'Edges touch, so a group can wrap around.' : sp ? 'The same cell on the next map is a neighbour.' : cells.some(c => p.table[c] === 2) ? 'An X can count as a 1 when it makes a group bigger.' : size === 1 ? 'A 1 with no neighbours gets a group of its own.' : `There is a group of ${size} here. Groups double in size: 1, 2, 4, 8.`;
+    return { text: [where, rule, 'This group is now drawn for you. Do the next one.'], cells };
+  }
+
+  /* ---------- Questions ----------
+     kind: choice | text | draw. Every question carries its level, normal time and explanation. */
+  const GEN = {
+    binary(r, lv) {
+      const v = int(r, 3, 15), b = K.bin(v, 4), on = [8, 4, 2, 1].filter(p => v & p);
+      if (lv === 1) { const p = one(r, on); return { ask: `${code(b)} is ${v}. Why does it include ${p}?`, fig: { kind: 'places', bits: b, sum: true }, options: choice(r, { t: `The ${p}s place holds a 1` }, [opt(`The number has ${p} digits`, 'The number always has 4 digits here.'), opt(`The ${p}s place holds a 0`, 'A place with 0 adds nothing.'), opt('Every place is always added', 'Only places with a 1 are added.')]), tell: `The places are 8, 4, 2 and 1. Add those that hold a 1: ${on.join(' + ')} = ${v}.` }; }
+      if (lv === 2) { const p = one(r, on), rest = on.filter(q => q !== p); return { kind: 'text', num: true, ask: `Fill the gap: ${code(b)} = ${[...rest, '?'].join(' + ')}`, fig: { kind: 'places', bits: b }, answer: String(p), tell: `${on.join(' + ')} = ${v}, so the gap is ${p}.` }; }
+      if (r() < .6) return { kind: 'text', num: true, ask: `What is ${code(b)} in decimal?`, answer: String(v), tell: `${on.join(' + ')} = ${v}.` };
+      return { kind: 'text', ask: `Write ${v} in binary, with 4 digits.`, answer: b, tell: `${v} = ${on.join(' + ')}, which is ${b}.` };
+    },
+    logic(r, lv) {
+      const op = one(r, ['AND', 'OR']), e = op === 'AND' ? 'AB' : 'A + B';
+      if (lv === 1) return { ask: `This is ${op}. Why is the output 1 in the last row?`, fig: { kind: 'truth', expr: e, n: 2 }, options: choice(r, { t: op === 'AND' ? 'Every input is 1' : 'At least one input is 1' }, [opt('The last row is always 1', 'It depends on the inputs, not the place in the table.'), opt(op === 'AND' ? 'At least one input is 0' : 'Every input must be 0', 'Look at the inputs in the last row.'), opt('The inputs are different', 'In the last row both inputs are 1.')]), tell: op === 'AND' ? 'AND gives 1 only when every input is 1.' : 'OR gives 1 when at least one input is 1.' };
+      const ex = lv === 2 ? one(r, ["A'B", "A + B'", "A'B'", "A' + B", "AB'"]) : one(r, ["AB + C", "A'B + C", "A(B + C)", "AB' + C'", "(A + B)C'", "A'C + B"]), n = lv === 2 ? 2 : 3;
+      const t = K.exprTable(ex, n).table, row = int(r, 0, t.length - 1), vals = range(n).map(v => `${N[v]} = ${(row >> (n - 1 - v)) & 1}`).join(', ');
+      return { ask: lv === 2 ? `Fill the empty output for F = ${code(ex)}.` : `F = ${code(ex)}, with ${vals}. What is F?`, fig: lv === 2 ? { kind: 'truth', expr: ex, n, hide: row } : null, options: ['0', '1'].map(x => ({ t: x, ok: +x === t[row], why: 'Work out the brackets and the \' marks first, then AND, then OR.' })), tell: `With ${vals}, ${code(ex)} is ${t[row]}. Do the ' marks first, then AND, then OR.` };
+    },
+    minterms(r, lv) {
+      const c = int(r, 1, 6), full = v => ({ care: 7, val: v }), min = v => K.termText(full(v), 3), max = v => K.termText(full(v), 3, null, 'pos').slice(1, -1), b = K.bin(c, 3);
+      if (lv === 1) { const v = one(r, range(3).filter(i => !(c & K.bitOf(3, i)))); return { ask: `Cell ${c} is ${code(b)}, and its minterm is ${code(min(c))}. Why does ${N[v]} have a ' mark?`, options: choice(r, { t: `${N[v]} is 0 in this row` }, [opt(`${N[v]} is 1 in this row`, 'A letter that is 1 is written plain in a minterm.'), opt(`${N[v]} does not matter`, 'In a minterm every letter matters.'), opt('Every minterm has one', 'Cell 7 is ABC, with none.')]), tell: "In a minterm, a letter that is 0 gets the ' mark, so that the AND comes out as 1." }; }
+      if (lv === 2) { const w = [c ^ 7, c ^ 1, c ^ 4]; return { ask: `Row ${code(b)} is cell ${c}. Which minterm is it?`, fig: { kind: 'bits', bits: b }, options: choice(r, { t: min(c) }, w.map(x => opt(min(x), `That is cell ${x}, which is ${K.bin(x, 3)}.`))), tell: `A, B, C are ${b.split('').join(', ')}. Mark each 0 with a ': ${min(c)}.` }; }
+      const k = r();
+      if (k < .5) return { kind: 'text', num: true, ask: `Which cell number is ${code(min(c))}?`, answer: String(c), tell: `${min(c)} means ABC = ${b}, which is cell ${c}.` };
+      if (k < .75) return { ask: `Which maxterm belongs to cell ${c}?`, options: choice(r, { t: max(c) }, [c ^ 7, c ^ 2, c ^ 1].map(x => opt(max(x), `That is the maxterm of cell ${x}.`))), tell: `Cell ${c} is ${b}. In a maxterm a letter that is 1 gets the ' mark: ${max(c)}.` };
+      return { kind: 'text', ask: `Write the minterm for cell ${c}, using A, B and C.`, answer: min(c), like: true, tell: `Cell ${c} is ${b}, so the minterm is ${min(c)}.` };
+    },
+    gray(r, lv) {
+      const G = ['00', '01', '11', '10'], i = int(r, 0, 3), nx = G[(i + 1) % 4], w3 = range(8).map(q => K.bin(q ^ (q >> 1), 3));
+      if (lv === 1) return { ask: `The labels go ${code('00, 01, 11, 10')}. Why does 11 come before 10?`, fig: { kind: 'steps' }, options: choice(r, { t: 'So only one bit changes at each step' }, [opt('11 is the bigger number', 'The order is not about size.'), opt('It is the normal counting order', 'Normal counting goes 01, then 10.'), opt('So the 1s sit in the middle', 'That is a side effect, not the reason.')]), tell: 'From 01 to 10 two bits would change. From 01 to 11 only one does.' };
+      if (lv === 2) return { ask: `Fill the gap: ${code(G.map((g, q) => q === (i + 1) % 4 ? '??' : g).join(', '))}`, options: choice(r, { t: nx }, G.filter(g => g !== nx).map(g => opt(g, 'That label is already in the row.'))), tell: `Gray code is 00, 01, 11, 10, so the gap is ${nx}.` };
+      if (r() < .5) { const j = int(r, 0, 3); return { kind: 'text', ask: j === 3 ? `After ${code('10')}, Gray code loops round. Which label comes next?` : `What comes after ${code(G[j])} in 2-bit Gray code?`, answer: G[(j + 1) % 4], tell: `The loop is 00, 01, 11, 10 and back to 00. After ${G[j]} comes ${G[(j + 1) % 4]}.` }; }
+      const a = one(r, w3), good = K.bin(parseInt(a, 2) ^ (1 << int(r, 0, 2)), 3), bad = range(8).map(q => K.bin(q, 3)).filter(q => K.pop(parseInt(q, 2) ^ parseInt(a, 2)) > 1);
+      return { ask: `Which label could sit next to ${code(a)}?`, options: choice(r, { t: good }, mix(r, bad).map(q => opt(q, `${K.pop(parseInt(q, 2) ^ parseInt(a, 2))} bits change from ${a} to ${q}.`))), tell: `Neighbours differ in one bit. ${a} and ${good} do.` };
+    }
+  };
+  function mapQuestion(r, id, lv) {
+    const p = mapFor(r, id), { n, table, res } = p, base = { n, table, res };
+    if (lv === 1) {
+      const gi = int(r, 0, res.best.length - 1), g = res.best[gi], txt = K.termText(g, n), out = range(n).filter(v => !(g.care & K.bitOf(n, v))), fig = { kind: 'solved', n, table, groups: asGroups(res.best, n), hl: gi };
+      if (out.length && r() < .5) { const v = one(r, out); return Object.assign(base, { ask: `The highlighted group is ${code(txt)}. Why is ${N[v]} missing?`, fig, options: choice(r, { t: `${N[v]} is 0 in some cells and 1 in others` }, [opt(`${N[v]} is 0 in every cell`, `Then the term would contain ${N[v]}'.`), opt(`${N[v]} is 1 in every cell`, `Then the term would contain ${N[v]}.`), opt('The group is too small', 'Small groups keep more letters, not fewer.')]), tell: `${N[v]} changes inside the group, so it cannot affect the result there. It drops out.` }); }
+      const flip = v => K.termText({ care: g.care, val: g.val ^ v }, n), bits = range(n).map(v => K.bitOf(n, v)), wrong = [...bits.filter(b => g.care & b).map(b => opt(flip(b), 'Check which value each letter keeps.')), ...bits.filter(b => !(g.care & b)).map(b => opt(K.termText({ care: g.care | b, val: g.val }, n), 'One of these letters changes inside the group.')), ...bits.filter(b => (g.care & b) && K.letters(g) > 1).map(b => opt(K.termText({ care: g.care & ~b, val: g.val & ~b }, n), 'That would be a group twice this size.'))];
+      return Object.assign(base, { ask: 'Which term is the highlighted group?', fig, hideTerms: true, options: choice(r, { t: txt }, mix(r, wrong)), tell: explain(g, n) });
+    }
+    if (lv === 2) { const keep = res.best.length > 1 ? int(r, 1, res.best.length - 1) : 0; return Object.assign(base, { kind: 'draw', ask: keep ? `${keep === 1 ? 'One group is' : keep + ' groups are'} drawn. Draw the missing one${res.best.length - keep > 1 ? 's' : ''}.` : 'Draw the one group that covers every 1.', given: asGroups(res.best.slice(0, keep), n).map(g => g.cells) }); }
+    if (r() < .3 && n < 6) return Object.assign(base, { kind: 'text', like: true, short: true, ask: 'Type the shortest sum of products for this map.', fig: { kind: 'solved', n, table, groups: [] }, answer: K.answerText(res, n), tell: `F = ${code(K.answerText(res, n))}` });
+    return Object.assign(base, { kind: 'draw', ask: 'Draw the groups for the shortest answer.', given: [] });
+  }
+  /* "A is always 1 and C is always 1. B and D change, so they drop out." */
+  function explain(g, n, names, form) {
+    names = names || N; const keep = [], drop = [];
+    range(n).forEach(v => { const b = K.bitOf(n, v); g.care & b ? keep.push(`${names[v]} is always ${g.val & b ? 1 : 0}`) : drop.push(names[v]); });
+    const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+    return (keep.length ? list(keep) + '. ' : '') + (drop.length ? `${list(drop)} change${drop.length > 1 ? '' : 's'}, so ${drop.length > 1 ? 'they drop' : 'it drops'} out. ` : 'No letter changes. ') + `This group is ${K.termText(g, n, names, form)}.`;
+  }
+  const RULES = {
+    binary: ['Look at which places hold a 1.', 'From the right, the places are worth 1, 2, 4 and 8.'], logic: ["Start with the letters that have a ' mark.", 'AND needs every input to be 1. OR needs only one.'],
+    minterms: ['Write the cell number in binary first.', "In a minterm, 0 gets the ' mark. In a maxterm, 1 gets it."], gray: ['Compare the labels one bit at a time.', 'Exactly one bit may change.'],
+    map: ['Look at one letter at a time across the group.', 'A letter stays only if it has the same value in every cell.']
+  };
+  function question(id, lv, r) {
+    r = r || Math.random; const q = GEN[id] ? GEN[id](r, lv) : mapQuestion(r, id, lv);
+    q.kind = q.kind || 'choice'; q.skill = id; q.level = lv; q.secs = skill(id).secs * (q.kind === 'draw' ? 1 : lv === 1 ? .6 : .9);
+    if (q.kind !== 'draw') { const R = RULES[id] || RULES.map; const last = q.kind === 'choice' ? q.options.find(o => !o.ok) : null; q.hints = [R[0], R[1], last ? `It is not "${last.t}".` : `The answer starts with ${q.answer[0]}.`]; }
+    return q;
+  }
+  /* Marks a typed answer. `like` accepts any equal expression; `short` also needs it to be the shortest. */
+  function markText(q, text) {
+    const t = text.trim(); if (!q.like) return { ok: q.num ? /^\d+$/.test(t) && +t === +q.answer : t.replace(/\s/g, '') === q.answer };
+    let f, cost; const n = q.n || 3;
+    try { const e = K.parseExpr(t); if (e.vars.some(v => !N.slice(0, n).includes(v))) return { ok: false, note: `Use only the letters ${N.slice(0, n).join(', ')}.` }; f = K.tableOf(e.tree, N.slice(0, n)); cost = K.sopCost(t); } catch (e) { return { ok: false, retry: true, note: e.message }; }
+    if (!q.short) return { ok: f.join() === K.tableOf(K.parseExpr(q.answer).tree, N.slice(0, n)).join() };
+    const wrong = q.table.findIndex((v, c) => v !== 2 && v !== f[c]); if (wrong >= 0) return { ok: false, note: `Your answer gives ${f[wrong]} in cell ${wrong}, but the map has ${q.table[wrong]}.`, mistake: f[wrong] ? 'zero' : 'uncovered' };
+    const best = K.costOf(q.res.best); if (!cost) return { ok: false, retry: true, note: 'Write it without brackets, as terms joined by +.' };
+    if (cost.groups > best.groups || cost.letters > best.letters) return { ok: false, note: 'That is correct for every cell, but a shorter answer exists.', mistake: 'letter' };
+    return { ok: true };
+  }
+
+  /* ---------- Learning speed and scores ---------- */
+  const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const fresh = () => ({ score: null, level: 1, last3: [], done: false, stage: 0, due: null, secure: false });
+  const blank = () => ({ v: 1, goal: null, examDate: null, skills: {}, answers: [], ratios: [], mistakes: {}, daily: {}, quiz: false });
+  const of = (S, id) => S.skills[id] || (S.skills[id] = fresh());
+  const pace = S => S.ratios.length ? Math.min(2, Math.max(.5, median(S.ratios))) : 1;
+  const isQuick = (S, q, secs) => secs <= 1.3 * q.secs * pace(S);
+
+  /* a: {right, secs, hints, sure, mistake}. Changes the score and says how it went. */
+  function record(S, q, a) {
+    const k = of(S, q.skill), quick = isQuick(S, q, a.secs);
+    const points = a.right ? (quick && a.sure && !a.hints ? 100 : 85) : (quick || a.sure ? 0 : 20);
+    k.score = .7 * (k.score || 0) + .3 * points;
+    if (q.level === 3) k.last3 = [...k.last3, !!a.right].slice(-2);
+    if (a.right) S.ratios = [...S.ratios, a.secs / q.secs].slice(-10);
+    if (!a.right && a.mistake) S.mistakes[a.mistake] = (S.mistakes[a.mistake] || 0) + 1;
+    S.answers = [...S.answers, { skill: q.skill, right: !!a.right, secs: Math.round(a.secs), hints: a.hints || 0, sure: !!a.sure, mistake: a.right ? null : a.mistake || null }].slice(-20);
+    const path = a.right ? (quick && a.sure && !a.hints ? 'fast' : 'steady') : (quick || a.sure ? 'idea' : 'lost');
+    return { quick, points, path, finished: k.score >= 80 && k.last3.length === 2 && k.last3.every(Boolean) };
+  }
+  /* A sitting keeps the streaks. Returns what to do next. */
+  const sitting = level => ({ level, run: { fast: 0, right: 0, lost: 0, wrong: 0 }, count: 0 });
+  function step(T, path) {
+    const r = T.run; T.count++; let act = 'more';
+    r.fast = path === 'fast' ? r.fast + 1 : 0; r.lost = path === 'lost' ? r.lost + 1 : 0;
+    if (path === 'fast' || path === 'steady') { r.right++; r.wrong = 0; } else { r.right = 0; r.wrong++; }
+    if (r.wrong >= 3) { T.level = Math.max(1, T.level - 1); Object.assign(r, { fast: 0, right: 0, lost: 0, wrong: 0 }); act = 'show'; }
+    else if (r.fast >= 2 && T.level < 3) { T.level = 3; r.right = 0; act = 'up'; }
+    else if (r.right >= 2 && T.level < 3) { T.level++; r.right = 0; act = 'up'; }
+    else if (r.lost >= 2) { r.lost = 0; if (T.level > 1) { T.level--; act = 'down'; } else act = 'earlier'; }
+    return act;
+  }
+
+  /* ---------- Dates and reviews ---------- */
+  const day = d => { d = d || new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const plus = (s, k) => { const [y, m, d] = s.split('-').map(Number); return day(new Date(y, m - 1, d + k)); };
+  const GAPS = [1, 2, 4];
+  function plan(S, id, stage, today) {
+    const k = of(S, id); k.stage = stage; k.secure = false; let due = plus(today, stage === 1 && k.jump ? 3 : GAPS[stage]); delete k.jump;
+    if (S.examDate && S.examDate > today && due >= S.examDate) { const before = plus(S.examDate, -1); due = before > today ? before : today; }
+    k.due = due;
+  }
+  function finish(S, id, today) { const k = of(S, id); k.done = true; plan(S, id, 0, today); }
+  function reviewed(S, id, right, today) { const k = of(S, id); if (!right) return plan(S, id, 0, today); if (k.stage >= 2) { k.secure = true; k.due = null; } else plan(S, id, k.stage + 1, today); }
+  const dueNow = (S, today) => SKILLS.map(s => s.id).filter(id => S.skills[id] && S.skills[id].due && S.skills[id].due <= today).sort((a, b) => S.skills[a].score - S.skills[b].score).slice(0, 5);
+  function setExam(S, date, today) { S.examDate = date || null; if (date && date > today) SKILLS.forEach(s => { const k = S.skills[s.id]; if (k && k.due && k.due >= date) k.due = plus(date, -1) > today ? plus(date, -1) : today; }); }
+  const known = (S, id) => S.skills[id] && S.skills[id].score >= 80;
+  const gap = (S, id) => allBelow(id).filter(p => !known(S, p)).sort((a, b) => score(S, a) - score(S, b))[0] || null;
+  const score = (S, id) => S.skills[id] && S.skills[id].score !== null ? S.skills[id].score : -1;
+  const nextSkill = S => (SKILLS.find(s => S.start && s.id === S.start && !(S.skills[s.id] && S.skills[s.id].done)) || SKILLS.slice(S.start ? SKILLS.findIndex(s => s.id === S.start) : 0).find(s => !(S.skills[s.id] && S.skills[s.id].done)) || SKILLS.find(s => !(S.skills[s.id] && S.skills[s.id].done)) || null);
+
+  /* ---------- Placement quiz: walk up, stop at the first gap ---------- */
+  const QUIZ = [['Binary numbers', 'binary'], ['Logic', 'logic'], ['Minterms', 'minterms'], ['Gray code', 'gray'], ['Neighbours', 'map2'], ['Largest group', 'map4']];
+  function quizItem(i, second, r) {
+    r = r || Math.random; const yes = (ok, tell) => ['Yes', 'No'].map(t => ({ t, ok: (t === 'Yes') === ok })), id = QUIZ[i][1]; let q;
+    if (i === 0) { const v = second ? int(r, 9, 14) : 5; q = { kind: 'text', num: true, ask: `What is ${code(K.bin(v, second ? 4 : 3))} in decimal?`, answer: String(v) }; }
+    else if (i === 1) q = second ? { ask: 'A = 1 and B = 0. What is A OR B?', options: [{ t: '0' }, { t: '1', ok: true }] } : { ask: 'A = 1 and B = 0. What is A AND B?', options: [{ t: '0', ok: true }, { t: '1' }] };
+    else if (i === 2) q = { kind: 'text', num: true, ask: `Which cell number is ${code(second ? "AB'C" : "A'BC")}?`, answer: second ? '5' : '3' };
+    else if (i === 3) q = { kind: 'text', ask: `What comes after ${code(second ? '11' : '01')} in Gray code?`, answer: second ? '10' : '11' };
+    else if (i === 4) q = { ask: `On a 3-variable map, are cells ${second ? '1 and 7' : '0 and 2'} neighbours?`, options: yes(!second) };
+    else { const p = second ? { t: K.listTable('5,7,13,15,1', '', 4, 1), c: 7, right: [5, 7, 13, 15], bad: [[5, 7], [7, 15], [1, 5]] } : { t: K.listTable('0,2,8,10,5,13', '', 4, 1), c: 8, right: [0, 2, 8, 10], bad: [[0, 8], [8, 10], [8]] }; q = { ask: `Which is the largest group that covers cell ${p.c}?`, fig: { kind: 'solved', n: 4, table: p.t, groups: [] }, options: mix(r, [{ t: 'Cells ' + p.right.join(', '), ok: true }, ...p.bad.map(b => ({ t: (b.length > 1 ? 'Cells ' : 'Cell ') + b.join(', ') }))]) }; }
+    q.kind = q.kind || 'choice'; q.skill = id; q.level = 3; q.secs = 25; return q;
+  }
+  /* answer: 'sure' | 'unsure' | 'wrong' | 'none' for question 1, then 'right' | 'wrong' for question 2. */
+  function quizMove(Z, ans) {
+    const cur = QUIZ[Z.i][1];
+    if (!Z.second) { if (ans === 'sure') { Z.known.push([cur, true]); Z.i++; } else if (ans === 'none') Z.stop = cur; else Z.second = true; }
+    else { Z.second = false; if (ans === 'right') { Z.known.push([cur, false]); Z.i++; } else Z.stop = cur; }
+    if (!Z.stop && Z.i >= QUIZ.length) Z.stop = 'dontcare';
+    return Z.stop || null;
+  }
+  function quizDone(S, Z, today) {
+    Z.known.forEach(([id, sure]) => { const k = of(S, id); if (id === 'map2') { const m = of(S, 'map3'); Object.assign(m, { score: 80, done: true, level: 3 }); plan(S, 'map3', 0, today); } Object.assign(k, { score: 80, done: true, level: 3 }); if (sure) k.jump = true; plan(S, id, sure ? 1 : 0, today); });
+    S.start = Z.stop; S.quiz = true;
+  }
+
+  /* ---------- Practice ---------- */
+  const MISTAKES = {
+    small: ['Group too small', 'Always make groups as big as possible.'], zero: ['Covers a 0', 'Check every cell in the group.'], uncovered: ['A 1 is left out', 'Check that every 1 is covered.'],
+    extra: ['A group is not needed', 'Stop when all the 1s are covered.'], label: ['Wrong label order', 'Gray code goes 00, 01, 11, 10.'], letter: ['A letter was not removed', 'Read a term from the letters that stay the same.'],
+    size: ['Wrong group size', 'Sizes must be 1, 2, 4, 8, 16, 32 or 64.'], block: ['Not one full block', 'Every cell needs its neighbours in the group.'], longer: ['Too many groups', 'Fewer groups means fewer gates.']
+  };
+  const topMistake = S => { const c = {}; S.answers.forEach(a => { if (a.mistake) c[a.mistake] = (c[a.mistake] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || null; };
+  function practice(S, n, r) {
+    r = r || Math.random; const top = topMistake(S), aim = top && r() < .7 ? top : null;
+    const want = { small: (q) => q.best.some(g => wraps(g, n) || spans(g, n) || K.letters(g) <= n - 2), block: q => q.best.some(g => wraps(g, n)), uncovered: q => q.best.some(g => K.letters(g) === n), extra: q => q.primes.length > q.best.length, longer: q => q.searched || q.answers.length > 1, zero: (q, t) => q.best.some(g => range(n).some(v => { const b = K.bitOf(n, v); return (g.care & b) && K.cubeCells(g, n).filter(c => t[c ^ b] === 0).length === 1; })), size: q => q.best.some(g => K.cubeCells(g, n).length >= 4) }[aim];
+    const p = findMap(r, n, n === 4 && r() < .4, want); return Object.assign(p, { kind: 'draw', skill: n === 4 && p.table.includes(2) ? 'dontcare' : 'map' + p.n, level: 3, secs: skill('map' + p.n).secs, given: [], aim, ask: 'Draw the groups for the shortest answer.' });
+  }
+  const FIND = ['small', 'zero', 'uncovered', 'extra', 'label', 'letter'];
+  function broken(n, r, type) {
+    r = r || Math.random; type = type || one(r, FIND);
+    for (let i = 0; i < 500; i++) {
+      const p = findMap(r, n, false), best = p.res.best; n = p.n; let gs = best.map(g => cellsOf(g, n)), terms = best.map(g => K.termText(g, n)), at = -1, extra = {};
+      if (type === 'small') { const j = best.findIndex(g => cellsOf(g, n).length > 1); if (j < 0) continue; const free = one(r, range(n).filter(v => !(best[j].care & K.bitOf(n, v)))), b = K.bitOf(n, free), h = { care: best[j].care | b, val: best[j].val | (r() < .5 ? b : 0) }; gs[j] = cellsOf(h, n); terms[j] = K.termText(h, n); at = j; }
+      if (type === 'zero') { const j = int(r, 0, best.length - 1), v = one(r, range(n).filter(q => best[j].care & K.bitOf(n, q))); if (v === undefined || K.letters(best[j]) < 2) continue; const h = { care: best[j].care & ~K.bitOf(n, v), val: best[j].val & ~K.bitOf(n, v) }; gs[j] = cellsOf(h, n); terms[j] = K.termText(h, n); at = j; }
+      if (type === 'uncovered') { if (best.length < 2) continue; const j = int(r, 0, best.length - 1); gs.splice(j, 1); terms.splice(j, 1); }
+      if (type === 'extra') { const e = p.res.primes.find(q => !best.some(b => K.cubeKey(b) === K.cubeKey(q))); if (!e) continue; gs.push(e.cells); terms.push(K.termText(e, n)); at = gs.length - 1; }
+      if (type === 'label') { if (n < 3) continue; extra.badCols = true; }
+      if (type === 'letter') { const j = best.findIndex(g => cellsOf(g, n).length > 1); if (j < 0) continue; const v = one(r, range(n).filter(q => !(best[j].care & K.bitOf(n, q)))); terms[j] = K.termText({ care: best[j].care | K.bitOf(n, v), val: best[j].val }, n); at = j; }
+      const c = K.check(gs, p.table, n, p.res); if (['label', 'letter'].includes(type) ? !c.ok : c.type !== type) continue;
+      return Object.assign({ n, table: p.table, res: p.res, type, groups: gs, terms, at, skill: 'map' + n, level: 3, secs: 40, kind: 'find' }, extra);
+    }
+    return broken(4, r, 'uncovered');
+  }
+
+  /* ---------- Daily puzzle: the date is the seed ---------- */
+  const DAYS = [[5, 'Hardest'], [3, 'Easy'], [3, 'Easy, with Xs'], [4, 'Medium'], [4, 'Medium, with Xs'], [4, 'Hard'], [4, 'Harder, with Xs']];
+  function daily(date) {
+    const [y, m, d] = date.split('-').map(Number), wd = new Date(y, m - 1, d).getDay(), [n, name] = DAYS[wd], r = K.rng(y * 10000 + m * 100 + d), xs = wd === 2 || wd === 4 || wd === 6;
+    const need = { 0: q => q.best.length >= 3 && q.best.some(g => spans(g, 5)), 1: q => q.best.length === 2, 2: () => true, 3: q => q.best.length === 3, 4: q => q.best.length === 3, 5: q => q.best.length >= 3 && q.best.some(g => wraps(g, 4)) && q.primes.length > q.best.length, 6: q => q.best.length >= 3 && q.primes.length >= q.best.length + 2 }[wd];
+    const p = findMap(r, n, false, q => need(q));
+    if (xs) for (let i = 0; i < 300; i++) { const t = p.table.map(v => r() < .14 ? 2 : v), q = K.solveTable(t, p.n, 'sop'); if (t.includes(2) && q.constant === null && q.best.length >= 2 && need(q)) { p.table = t; p.res = q; break; } }
+    return Object.assign(p, { date, name, kind: 'draw', given: [], ask: 'Draw the groups for the shortest answer.' });
+  }
+
+  /* ---------- Exam ---------- */
+  function paper(ids, count, r) { r = r || Math.random; return range(count).map(i => { const p = mapFor(r, ids[i % ids.length]); return { skill: ids[i % ids.length], n: p.n, table: p.table, map: Array(1 << p.n).fill(0), groups: [], terms: [], final: '' }; }); }
+  function markPaper(Q) {
+    const { n, table, map } = Q, wrong = range(1 << n).filter(c => map[c] !== table[c]), res = K.solveTable(map, n, 'sop'), names = N.slice(0, n), steps = [];
+    steps.push({ name: 'Fill the map', got: Math.max(0, 3 - wrong.length), of: 3, note: wrong.length ? `Wrong cell${wrong.length > 1 ? 's' : ''}: ${wrong.slice(0, 8).join(', ')}${wrong.length > 8 ? '...' : ''}.` : 'Every cell is right.' });
+    const c = K.check(Q.groups, map, n, res), part = { longer: 3, extra: 3, uncovered: 2, small: 2, block: 1, size: 1, zero: 1 }; const nothing = !Q.groups.length;
+    steps.push({ name: 'Draw the groups', got: c.ok ? (nothing && res.constant !== 0 ? 0 : 4) : nothing ? 0 : part[c.type], of: 4, note: c.ok ? 'These are the best groups for your map.' : c.msg, mistake: c.ok ? null : c.type });
+    const cubes = Q.groups.map(g => K.cellsToCube(g, n)); let hit = 0;
+    const same = (a, b) => { try { const e = K.parseExpr(a); return e.vars.every(v => names.includes(v)) && K.tableOf(e.tree, names).join() === b; } catch (_) { return false; } };
+    Q.groups.forEach((g, i) => { if (cubes[i] && same(Q.terms[i] || '', range(1 << n).map(x => +g.includes(x)).join()) && (K.sopCost(Q.terms[i]) || {}).letters === K.letters(cubes[i])) hit++; });
+    const all = Q.groups.length; steps.push({ name: 'Read the terms', got: all ? Math.floor(2 * hit / all) : 0, of: 2, note: all ? `${hit} of ${all} terms match your groups.` : 'No groups to read.', mistake: hit < all ? 'letter' : null });
+    let fin = false; const cover = range(1 << n).map(x => +Q.groups.some(g => g.includes(x))).join();
+    if (all && same(Q.final || '', cover)) { const k = K.sopCost(Q.final), b = K.costOf(res.best); fin = !!k && k.groups <= b.groups && k.letters <= b.letters; }
+    steps.push({ name: 'Final answer', got: fin ? 1 : 0, of: 1, note: fin ? 'Joined correctly, and as short as possible.' : (Q.final || '').trim() ? 'It does not match your groups, or it can be shorter.' : 'No answer written.' });
+    return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(K.solveTable(table, n, 'sop'), n) };
+  }
+
+  const API = { SKILLS, skill, allBelow, LESSONS, question, markText, mapHints, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, paper, markPaper, wraps, spans };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KL = API;
+})(typeof self !== 'undefined' ? self : this);
