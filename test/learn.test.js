@@ -37,3 +37,9 @@ for (let i = 0; i < 60; i++) { const d = L.plus('2026-12-27', i), a = L.daily(d)
 for (const id of ['map3', 'map4', 'dontcare', 'map5']) { const Q = L.paper([id], 1, r)[0], fill = t => { Q.map = t; const s = K.solveTable(t, Q.n, 'sop'); Q.groups = s.best.map(g => K.cubeCells(g, Q.n)); Q.terms = s.best.map(g => K.termText(g, Q.n)); Q.final = K.answerText(s, Q.n); };
   fill(Q.table.slice()); assert.equal(L.markPaper(Q).total, 10); const w = Q.table.slice(); const z = w.indexOf(0); w[z] = 1; fill(w); assert.equal(L.markPaper(Q).total, 9); }
 log('daily puzzle and exam marking');
+
+// Random puzzles do not repeat until a size has nothing new left.
+for (const [n, want] of [[3, 60], [4, 400], [5, 400], [6, 200]]) { const S = L.blank(), keys = new Set(), t0 = Date.now(); for (let i = 0; i < want; i++) { const p = L.surprise(S, n, r); assert.equal(p.n, n); assert.equal(K.solveTable(p.table, n, 'sop').constant, null); keys.add(p.table.join('')); } assert.equal(keys.size, want, n + ' variables'); if (n === 6) log(`${want} six-variable puzzles in ${Date.now() - t0} ms`); }
+{ const S = L.blank(); let last = ''; for (let i = 0; i < 60; i++) { const k = L.surprise(S, 2, r).table.join(''); assert.notEqual(k, last); last = k; } }
+{ const S = L.blank(), asks = Array.from({ length: 12 }, () => L.unseen(S, () => L.question('binary', 3, r)).ask); assert.equal(new Set(asks).size, 12); }
+log('no repeats');

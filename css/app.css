@@ -233,3 +233,14 @@ dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 28px))
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
 @media(max-width:759px){.lhead select{min-height:40px;padding:4px 8px;font-size:15px}}
 @media(max-width:759px){.lhead .row{flex:none}#dn{width:88px!important}#dd{width:98px!important}.lhead p.mute{line-height:1.3}}
+
+/* The question on two lines: F(A,B,C,D) =  and  Σm( ) + d( ) */
+.ask-eq{gap:8px!important;padding:12px!important}.ask-eq .eq{flex-wrap:nowrap;gap:4px;font-size:20px}.ask-eq .eq b{flex:none;min-width:0}
+.ask-eq .eq input,.ask-eq .eq select{min-height:42px;padding:5px 8px;font-size:15px;font-family:var(--mono);font-weight:600;transition:flex-grow .18s,border-color .15s}
+.ask-eq .eq #qf{flex:0 0 46px;text-align:center;padding-inline:3px}.ask-eq .eq #qv{flex:0 1 170px}.ask-eq .eq #kind{flex:none;width:62px;padding-inline:6px 2px}
+.ask-eq .eq #qc{flex:2.3 1 0;order:0}.ask-eq .eq #qx{flex:1 1 0}
+@media(max-width:759px){.ask-eq{padding:8px!important;gap:6px!important}.ask-eq .eq{gap:2px;font-size:18px}.ask-eq .eq input,.ask-eq .eq select{min-height:40px;padding:4px 5px;font-size:14px;letter-spacing:-.02em}.ask-eq .eq input:focus{font-size:16px}.ask-eq .eq #kind{width:50px;padding-inline:4px 0}.ask-eq .eq #qv{flex-basis:150px}}
+
+.ask-eq .eq{gap:3px}.ask-eq .eq input{padding-inline:6px}.ask-eq .eq #qc,.ask-eq .eq #qx{font-size:14px;letter-spacing:-.02em;min-width:34px}.ask-eq .eq #kind{width:56px}
+@media(max-width:759px){.ask-eq .eq{gap:2px}.ask-eq .eq input{padding-inline:5px}.ask-eq .eq #qc:focus,.ask-eq .eq #qx:focus{font-size:16px}.ask-eq .eq #kind{width:46px;padding-inline:3px 0;font-size:14px}}
+#toast{bottom:auto;top:calc(var(--top) + 74px + env(safe-area-inset-top,0px));transform:translate(-50%,-14px)}

@@ -168,7 +168,7 @@
   /* ---------- Learning speed and scores ---------- */
   const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const fresh = () => ({ score: null, level: 1, last3: [], done: false, stage: 0, due: null, secure: false });
-  const blank = () => ({ v: 1, goal: null, examDate: null, skills: {}, answers: [], ratios: [], mistakes: {}, daily: {}, quiz: false });
+  const blank = () => ({ v: 1, goal: null, examDate: null, skills: {}, answers: [], ratios: [], mistakes: {}, daily: {}, seen: [], play: {}, solved: 0, quiz: false });
   const of = (S, id) => S.skills[id] || (S.skills[id] = fresh());
   const pace = S => S.ratios.length ? Math.min(2, Math.max(.5, median(S.ratios))) : 1;
   const isQuick = (S, q, secs) => secs <= 1.3 * q.secs * pace(S);
@@ -284,8 +284,30 @@
     return Object.assign(p, { date, name, kind: 'draw', given: [], ask: 'Draw the groups for the shortest answer.' });
   }
 
+  /* ---------- No repeats ----------
+     Every problem leaves a short fingerprint. New ones are drawn until one is unseen.
+     When all of a small set are used up, the one seen longest ago comes back. */
+  function print(q) {
+    const s = q.table ? 'm' + q.n + q.table.join('') : 'q' + q.ask; let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+  function mark(S, q) { const k = print(q), i = S.seen.indexOf(k); if (i >= 0) S.seen.splice(i, 1); S.seen.push(k); if (S.seen.length > 4000) S.seen.splice(0, S.seen.length - 4000); return q; }
+  function unseen(S, make, tries) {
+    let old = null, at = Infinity;
+    for (let i = 0; i < (tries || 60); i++) { const q = make(), k = S.seen.indexOf(print(q)); if (k < 0) return mark(S, q); if (k < at) { at = k; old = q; } }
+    return mark(S, old);
+  }
+  /* A random puzzle of any size, made on the device. */
+  function surprise(S, n, r) {
+    r = r || Math.random; const hard = { 4: q => q.best.length >= 3, 5: q => q.best.some(g => spans(g, 5)), 6: q => q.best.some(g => spans(g, 6)) }[n];
+    const p = unseen(S, () => { let q; do q = findMap(r, n, n > 2 && r() < .4, hard && r() < .7 ? hard : null); while (q.n !== n); return q; });
+    return { n, table: p.table, name: LEVEL[n] + (p.table.includes(2) ? ', with Xs' : '') };
+  }
+
   /* ---------- Exam ---------- */
-  function paper(ids, count, r) { r = r || Math.random; return range(count).map(i => { const p = mapFor(r, ids[i % ids.length]); return { skill: ids[i % ids.length], n: p.n, table: p.table, map: Array(1 << p.n).fill(0), groups: [], terms: [], final: '' }; }); }
+  function paper(ids, count, r, S) { r = r || Math.random; return range(count).map(i => { const p = S ? unseen(S, () => mapFor(r, ids[i % ids.length])) : mapFor(r, ids[i % ids.length]); return { skill: ids[i % ids.length], n: p.n, table: p.table, map: Array(1 << p.n).fill(0), groups: [], terms: [], final: '' }; }); }
   function markPaper(Q) {
     const { n, table, map } = Q, wrong = range(1 << n).filter(c => map[c] !== table[c]), res = K.solveTable(map, n, 'sop'), names = N.slice(0, n), steps = [];
     steps.push({ name: 'Fill the map', got: Math.max(0, 3 - wrong.length), of: 3, note: wrong.length ? `Wrong cell${wrong.length > 1 ? 's' : ''}: ${wrong.slice(0, 8).join(', ')}${wrong.length > 8 ? '...' : ''}.` : 'Every cell is right.' });
@@ -301,6 +323,6 @@
     return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(K.solveTable(table, n, 'sop'), n) };
   }
 
-  const API = { SKILLS, skill, allBelow, LESSONS, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, paper, markPaper, wraps, spans };
+  const API = { SKILLS, skill, allBelow, LESSONS, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, mark, unseen, surprise, paper, markPaper, wraps, spans };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KL = API;
 })(typeof self !== 'undefined' ? self : this);

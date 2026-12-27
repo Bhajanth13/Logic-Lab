@@ -177,21 +177,24 @@
     /* Small screens show one panel at a time under the map. */
     const show = p => { pane = p; $('.bench', el).dataset.pane = p; ptabs(); };
     function ptabs() { part('ptabs').innerHTML = seg('pane', [['ask', 'Question'], ['why', mine() ? 'Check' : 'Why'], ['circuit', 'Circuit'], ['verilog', 'Verilog'], ['vhdl', 'VHDL'], ['steps', 'Steps']], pane === 'out' ? P.tab : pane, 'Panel'); }
-    const tight = s => phone.matches || short.matches ? s.replace(/, /g, ',') : s;
+    const tight = s => s.replace(/, /g, ',');
     const listText = v => K.pick(P.table, v).join(', ');
     function inputs() {
       const I = P.input; let h = '';
       if (I === 'map') h += `<p class="mute small" style="margin-top:8px">${mine() ? 'Tap the cells of one group, then add it. Switch back to change the map.' : 'Tap a cell to change it from 0 to 1 to X.'}</p>`;
       if (I === 'ask') {
-        if (!texts) texts = [tight(listText(P.kind === 'M' ? 0 : 1)), tight(listText(2)), P.names.join(', '), outName()];
+        if (!texts) texts = [tight(listText(P.kind === 'M' ? 0 : 1)), tight(listText(2)), P.names.join(','), outName()];
         const f = (id, i, label, more) => `<input class="code" id="${id}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${label}" value="${esc(texts[i])}" ${more}>`;
-        h += `<div class="ask-eq"><div class="eq">${f('qf', 3, 'Function name', 'maxlength="12"')}<b>(</b>${f('qv', 2, 'Variables', 'placeholder="A, B, C, D"')}<b>)&nbsp;=</b></div><div class="eq cells">${seg('kind', [['m', 'Σm'], ['M', 'ΠM']], P.kind, 'List of minterms or maxterms')}<b>(</b>${f('qc', 0, P.kind === 'M' ? 'Cells that are 0' : 'Cells that are 1', 'inputmode="decimal" placeholder="0, 2, 5"')}<b>)</b></div><div class="eq"><b class="dc">${P.kind === 'M' ? '· d' : '+ d'}</b><b>(</b>${f('qx', 1, "Don't cares", 'inputmode="decimal" placeholder="none"')}<b>)</b></div></div><p class="mute small">${P.kind === 'M' ? 'ΠM lists the 0s' : 'Σm lists the 1s'}, and d lists the don't cares.</p>`;
+        h += `<div class="ask-eq"><div class="eq">${f('qf', 3, 'Function name', 'maxlength="12"')}<b>(</b>${f('qv', 2, 'Variables', 'placeholder="A, B, C, D"')}<b>)</b><b>=</b></div><div class="eq"><select id="kind" aria-label="List of minterms or maxterms"><option value="m">Σm</option><option value="M" ${P.kind === 'M' ? 'selected' : ''}>ΠM</option></select><b>(</b>${f('qc', 0, P.kind === 'M' ? 'Cells that are 0' : 'Cells that are 1', 'inputmode="decimal" placeholder="0,2,5"')}<b>)</b><b>${P.kind === 'M' ? '·' : '+'}</b><b>d</b><b>(</b>${f('qx', 1, "Don't cares", 'inputmode="decimal" placeholder="–"')}<b>)</b></div></div><p class="mute small">${P.kind === 'M' ? 'ΠM lists the 0s' : 'Σm lists the 1s'}, and d lists the don't cares.</p>`;
       }
       if (I === 'table') h += `<div class="tt" style="margin-top:10px">${P.table.map((v, c) => `<div><span>${c}</span><span>${K.bin(c, P.n)}</span><button type="button" class="v${v}" data-act="row" data-v="${c}" aria-label="Row ${c}, output ${v === 2 ? 'X' : v}">${v === 2 ? 'X' : v}</button></div>`).join('')}</div>`;
       if (I === 'min' || I === 'max') { const v = I === 'min' ? 1 : 0; if (!texts) texts = [listText(v), listText(2)]; h += `<div class="lists" style="margin-top:10px"><label class="f">${I === 'min' ? 'Cells that are 1' : 'Cells that are 0'}<input class="code" id="lst" type="text" inputmode="text" autocomplete="off" value="${esc(texts[0])}" placeholder="0, 2, 5-7"></label><label class="f">Don't cares (X)<input class="code" id="lstx" type="text" autocomplete="off" value="${esc(texts[1])}" placeholder="none"></label></div>`; }
       if (I === 'expr') h += `<label class="f" style="margin-top:10px">F =<input class="code" id="exp" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(P.expr)}" placeholder="A'B + C(D + A)"></label><p class="mute small">Use + for OR, letters side by side for AND, and ' for NOT. ^ is XOR.</p>`;
-      part('input').innerHTML = h + '<div data-r="err"></div>'; showErr();
+      part('input').innerHTML = h + '<div data-r="err"></div>'; share(); showErr();
     }
+    /* The two number boxes share one line by how much is typed in each. */
+    function share() { [['#qc', 6], ['#qx', 3]].forEach(([k, min]) => { const b = $(k, el); if (b) b.style.flexGrow = Math.max(min, b.value.length + 1.4 + (document.activeElement === b ? 2 : 0)); }); }
+    el.addEventListener('focusin', share); el.addEventListener('focusout', () => setTimeout(share));
     function showErr() {
       const b = part('err'); if (!b) return; if (!error) { b.innerHTML = ''; return; }
       let h = `<div class="err" role="alert" style="margin-top:10px"><div>${esc(error.message)}</div>`;
@@ -301,6 +304,7 @@
     el.addEventListener('change', e => {
       const v = e.target.value;
       if (e.target.id === 'nv') { const n = +v, t = Array(1 << n).fill(0).map((_, i) => P.table[i] || 0); if (n !== P.n) { lit = null; change({ n, table: t }); } }
+      if (e.target.id === 'kind') { P.kind = v; inputs(); typed(); }
       if (e.target.id === 'md') setMode(v);
       if (e.target.id === 'how') { P.input = v; texts = null; error = null; if (v === 'expr') P.expr = K.answerText(solved(P.form), P.n, P.names, P.form); save(); inputs(); }
     });
@@ -309,7 +313,6 @@
       if (a === 'form') { P.form = v; pick = 0; hl = null; all(false); }
       if (a === 'mode') setMode(v);
       if (a === 'pane') { if (v === 'ask' || v === 'why') show(v); else { P.tab = v; save(); show('out'); tabs(); output(); } }
-      if (a === 'kind') { P.kind = v; inputs(); typed(); }
       if (a === 'row') { const t = P.table.slice(); t[+v] = (t[+v] + 1) % 3; const y = $('.tt', el).scrollTop; change({ table: t }); const q = $('.tt', el); q.scrollTop = y; $(`[data-act=row][data-v="${v}"]`, q).focus({ preventScroll: true }); }
       if (a === 'fixn') { const keep = texts; P.n = +v; P.names = K.moreVars(P.input === 'ask' ? K.parseVars(keep[2]) : [], P.n); if (P.input === 'ask') keep[2] = P.names.join(', '); P.table = Array(1 << P.n).fill(0); texts = keep; error = null; controls(); inputs(); typed(); all(false); }
       if (a === 'clash') { const c = error.fix.clash, k = +v ? 0 : 1; texts[k] = K.parseList(texts[k], P.n).filter(x => x !== c).join(', '); error = null; inputs(); typed(); }
@@ -330,7 +333,7 @@
     });
     el.addEventListener('input', e => {
       const t = e.target; if (t.id === 'lst' || t.id === 'lstx') { texts = [$('#lst').value, $('#lstx').value]; typed(); } if (t.id === 'exp') { P.expr = t.value; typed(); }
-      const q = ['qc', 'qx', 'qv', 'qf'].indexOf(t.id); if (q >= 0) { texts[q] = t.value; typed(); }
+      const q = ['qc', 'qx', 'qv', 'qf'].indexOf(t.id); if (q >= 0) { texts[q] = t.value; share(); typed(); }
       if (t.id === 'mod') { P.module = t.value.trim(); save(); output(); } if (t.id === 'oname') { const v = t.value.trim(); P.out = K.nameProblem(v) ? '' : v; save(); output(); readout(); }
     });
     el.addEventListener('mouseover', e => { const t = e.target.closest('.term,.ct'); if (!t || hl !== null || mine()) return; const i = +(t.dataset.v || t.dataset.g); if (map) map.update({ hl: i }); const out = () => { t.removeEventListener('mouseleave', out); if (map && hl === null) map.update({ hl: null }); }; t.addEventListener('mouseleave', out); });
@@ -385,7 +388,7 @@
     clearMaps(); scrollTo(0, 0);
     if (R.phase === 'explain') return explainView(el);
     if (R.phase === 'done') return doneView(el);
-    const lv = R.phase === 'try' ? 2 : R.mode === 'review' ? (R.second ? 2 : 3) : R.easy ? 1 : R.T.level, q = L.question(R.id, lv);
+    const lv = R.phase === 'try' ? 2 : R.mode === 'review' ? (R.second ? 2 : 3) : R.easy ? 1 : R.T.level, q = L.unseen(S, () => L.question(R.id, lv));
     el.innerHTML = `<div class="wrap">${lessonHead()}<div data-q></div></div>`;
     askQuestion($('[data-q]', el), q, { trial: R.phase === 'try', after: r => afterAnswer(el, q, r) });
   }
@@ -509,9 +512,9 @@
     R = null; const top = L.topMistake(S);
     el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><div data-size></div></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
     const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', 'Draw groups'], ['find', 'Find the mistake']], prac.mode, 'Practice mode'); $('[data-size]', el).innerHTML = seg('z', [3, 4, 5, 6].map(n => [n, n + (n === 3 && !phone.matches ? ' variables' : '')]), prac.n, 'Variables'); };
-    const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.practice(S, prac.n), { after: deal }); };
+    const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.unseen(S, () => L.practice(S, prac.n)), { after: deal }); };
     function find(h) {
-      const b = L.broken(prac.n), t0 = performance.now(); let done = false;
+      const b = L.unseen(S, () => L.broken(prac.n)), t0 = performance.now(); let done = false;
       h.innerHTML = `<div class="lesson"><div data-m></div><div class="stackv"><p class="ask">Someone wrote this answer. What went wrong?</p><p><code style="font-size:19px">F = ${b.terms.join(' + ')}</code></p><div class="opts">${L.FIND.map(t => `<button type="button" data-o="${t}">${L.MISTAKES[t][0]}</button>`).join('')}</div><div data-say></div></div></div>`;
       const map = mountMap($('[data-m]', h), { n: b.n, table: b.table, badCols: b.badCols, groups: b.groups.map((c, i) => ({ cells: c, color: i })) });
       h.querySelector('.opts').onclick = e => {
@@ -527,14 +530,21 @@
   /* ================= Daily puzzle ================= */
   let dday = null;
   views.daily = el => {
-    const t = today(), d = dday && dday <= t ? dday : t, own = L.dailySize(d), size = S.dailyN || own, id = x => (S.dailyN && S.dailyN !== L.dailySize(x)) ? `${x}-${S.dailyN}` : x, p = L.daily(d, size), rec = S.daily[id(d)] || { checks: 0, done: false, groups: [] };
+    const t = today(), today1 = S.daily[S.dailyN && S.dailyN !== L.dailySize(t) ? `${t}-${S.dailyN}` : t];
+    // Once today's puzzle is solved, the page moves on to random ones.
+    const rnd = dday === 'random' || (!dday && !!today1 && today1.done), d = !rnd && dday && dday <= t ? dday : t, own = L.dailySize(d), size = S.dailyN || own, id = x => (S.dailyN && S.dailyN !== L.dailySize(x)) ? `${x}-${S.dailyN}` : x, blankRec = () => ({ checks: 0, done: false, groups: [] });
+    let p, rec;
+    if (rnd) { let g = S.play[size]; if (!g || g.rec.done) { g = S.play[size] = Object.assign(L.surprise(S, size), { rec: blankRec() }); save(); } p = { n: g.n, table: g.table, name: g.name, res: K.solveTable(g.table, g.n, 'sop'), ask: 'Draw the groups for the shortest answer.' }; rec = g.rec; }
+    else { p = L.daily(d, size); L.mark(S, p); rec = S.daily[id(d)] || blankRec(); }
+    const fresh = () => { if (S.play[size]) delete S.play[size]; dday = 'random'; save(); route(); };
     const past = K.range(7).map(i => L.plus(t, -i));
-    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${niceDay(d)}. ${p.name}.</p></div><div class="row"><select id="dn" aria-label="Number of variables" style="width:auto">${[2, 3, 4, 5, 6].map(q => `<option value="${q}" ${q === p.n ? 'selected' : ''}>${q} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select><select id="dd" aria-label="Choose a day" style="width:auto">${past.map(x => `<option value="${x}" ${x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[id(x)] && S.daily[id(x)].done ? ', solved' : ''}</option>`).join('')}</select></div></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute about">Everyone gets the same map for each size. Check as often as you like.</p><div class="row"><button class="btn main" type="button" data-c>Check my grouping</button><button class="btn bare" type="button" data-h>Hint</button></div><div data-say aria-live="polite"></div></div></div></div>`;
-    $('#dn', el).onchange = e => { S.dailyN = +e.target.value; dday = d; save(); route(); };
+    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${rnd ? 'Random puzzle' : niceDay(d)}. ${p.name}.</p></div><div class="row"><select id="dn" aria-label="Number of variables" style="width:auto">${[2, 3, 4, 5, 6].map(q => `<option value="${q}" ${q === p.n ? 'selected' : ''}>${q} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select><select id="dd" aria-label="Choose a day" style="width:auto"><option value="random" ${rnd ? 'selected' : ''}>Random</option>${past.map(x => `<option value="${x}" ${!rnd && x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[id(x)] && S.daily[id(x)].done ? ', solved' : ''}</option>`).join('')}</select></div></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute about">${rnd ? 'A new map each time, made on this device. It will not repeat one you have had.' : 'Everyone gets the same map for each size. Check as often as you like.'}</p><div class="row"><button class="btn main" type="button" data-c><span class="lg">Check my grouping</span><span class="sm">Check</span></button><button class="btn" type="button" data-h>Hint</button><button class="btn" type="button" data-new>New puzzle</button></div><div data-say aria-live="polite"></div></div></div></div>`;
+    $('#dn', el).onchange = e => { S.dailyN = +e.target.value; dday = rnd ? 'random' : d; save(); route(); };
+    $('[data-new]', el).onclick = fresh;
     $('#dd', el).onchange = e => { dday = e.target.value; route(); };
     const drawn = rec.groups, say = $('[data-say]', el), pad = mountPad($('[data-pad]', el), { n: p.n, table: p.table, locked: () => rec.done, change: g => { rec.groups = g; } }); if (drawn.length) pad.set(drawn);
-    const won = () => { const s = `K-map puzzle, ${niceDay(d)}, ${p.n} variables: solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}`; say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${rec.groups.map(g => K.termText(K.cellsToCube(g, p.n), p.n)).join(' + ')}</code></span><div class="row"><button class="btn main" type="button" data-share>Copy result to share</button></div></div>`; $('[data-share]', say).onclick = () => copy(s, 'Result'); };
-    const keep = () => { S.daily[id(d)] = rec; const old = Object.keys(S.daily).sort(); while (old.length > 200) delete S.daily[old.shift()]; save(); };
+    const won = () => { const s = `K-map puzzle, ${niceDay(d)}, ${p.n} variables: solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}`; say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${rec.groups.map(g => K.termText(K.cellsToCube(g, p.n), p.n)).join(' + ')}</code></span><div class="row"><button class="btn main" type="button" data-next>Next puzzle</button>${rnd ? '' : '<button class="btn" type="button" data-share>Copy result</button>'}</div></div>`; if (!rnd) $('[data-share]', say).onclick = () => copy(s, 'Result'); $('[data-next]', say).onclick = fresh; };
+    const keep = () => { if (rnd) { if (rec.done) S.solved++; return save(); } S.daily[id(d)] = rec; const old = Object.keys(S.daily).sort(); while (old.length > 200) delete S.daily[old.shift()]; save(); };
     if (rec.done) won();
     $('[data-h]', el).onclick = () => { if (rec.done) return; if (pad.hint(p.res)) say.innerHTML = ''; else toast('Every group you need is drawn. Remove any extra one.'); };
     $('[data-c]', el).onclick = () => { if (rec.done) return; if (pad.pending) return toast('Add the selected cells as a group first'); rec.checks++; const c = K.check(pad.groups, p.table, p.n, p.res); if (c.ok) { rec.done = true; pad.flag(null); won(); } else { pad.flag(c); say.innerHTML = `<div class="say"><b>${esc(c.msg)}</b></div>`; } keep(); };
@@ -546,7 +556,7 @@
     if (!E) {
       const tops = L.SKILLS.filter(s => s.n);
       el.innerHTML = `<div class="wrap section stackv" style="max-width:760px;margin-left:auto;margin-right:auto"><h1>Exam mode</h1><p>Timed, with no hints. Marks out of 10: map 3, groups 4, terms 2, final answer 1. One early slip is counted once.</p><fieldset style="border:0;padding:0;margin:0"><legend><h3>Topics</h3></legend><div class="tops">${tops.map(s => `<label class="check"><input type="checkbox" value="${s.id}" ${['map3', 'map4', 'dontcare'].includes(s.id) ? 'checked' : ''}>${s.name}</label>`).join('')}</div></fieldset><div class="lists"><label class="f">Questions<select id="eq">${[1, 2, 3, 5, 8].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f">Time<select id="et">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div><div><button class="btn main" type="button" data-start>Start the paper</button></div></div>`;
-      $('[data-start]', el).onclick = () => { const ids = $$('fieldset input:checked', el).map(i => i.value); if (!ids.length) return toast('Choose at least one topic'); S.exam = { qs: L.paper(ids, +$('#eq').value), end: Date.now() + $('#et').value * 60000, at: 0, step: 0, result: null }; save(); route(); }; return;
+      $('[data-start]', el).onclick = () => { const ids = $$('fieldset input:checked', el).map(i => i.value); if (!ids.length) return toast('Choose at least one topic'); S.exam = { qs: L.paper(ids, +$('#eq').value, null, S), end: Date.now() + $('#et').value * 60000, at: 0, step: 0, result: null }; save(); route(); }; return;
     }
     if (E.result) return results(el, E);
     const finish = () => { if (S.exam !== E || E.result) return; E.result = E.qs.map(L.markPaper); E.qs.forEach((q, i) => { const r = E.result[i], k = L.of(S, q.skill), right = r.total >= 9; k.score = .7 * (k.score || 0) + .3 * (right ? 85 : 20); r.steps.forEach(s => { if (s.mistake) S.mistakes[s.mistake] = (S.mistakes[s.mistake] || 0) + 1; }); S.answers = [...S.answers, { skill: q.skill, right, secs: 0, hints: 0, sure: false, mistake: right ? null : (r.steps.find(s => s.mistake) || {}).mistake || null }].slice(-20); }); save(); clearInterval(tick); route(); };
@@ -583,7 +593,7 @@
     el.innerHTML = `<div class="wrap section stackv"><h1>What we remember</h1><p>All of this is saved on this device only. Nothing is sent anywhere.</p><dl class="mem"><dt>Goal</dt><dd>${{ exam: 'Exam soon', scratch: 'Learn from scratch', refresh: 'Refresh for work' }[S.goal] || 'Not set'}${S.examDate ? `, exam on ${niceDay(S.examDate)}` : ''}</dd>
       <dt>Skills</dt><dd class="sk">${sk.length ? sk.map(s => { const k = S.skills[s.id]; return `<div class="row skl"><span>${s.name}: score ${Math.round(k.score)}, help level ${k.level}${k.secure ? ', secure' : k.due ? `, next review ${niceDay(k.due)}` : ''}</span><button class="btn" type="button" data-rs="${s.id}">Reset</button></div>`; }).join('') : 'None yet'}</dd>
       <dt>Last answers</dt><dd>${S.answers.length ? `<details><summary>${S.answers.length} answers</summary><div class="scroll"><table class="t">${S.answers.slice().reverse().map(a => `<tr><td>${L.skill(a.skill).name}</td><td>${a.right ? 'Right' : 'Wrong'}${a.secs ? `, ${a.secs} seconds` : ''}${a.hints ? `, ${a.hints} hint${a.hints > 1 ? 's' : ''}` : ''}${a.sure ? ', sure' : ''}</td></tr>`).join('')}</table></div></details>` : 'None yet'}</dd>
-      <dt>Mistake types</dt><dd>${mis.length ? mis.map(([t, n]) => `${L.MISTAKES[t][0]}: ${n} time${n > 1 ? 's' : ''}`).join('<br>') : 'None yet'}</dd><dt>Daily puzzles</dt><dd>${Object.values(S.daily).filter(d => d.done).length} solved</dd><dt>Calculator</dt><dd>The last map you entered, and your settings</dd></dl><div class="row"><button class="btn warn" type="button" data-all>Reset everything</button><a class="btn" href="#learn">Back to topics</a></div></div>`;
+      <dt>Mistake types</dt><dd>${mis.length ? mis.map(([t, n]) => `${L.MISTAKES[t][0]}: ${n} time${n > 1 ? 's' : ''}`).join('<br>') : 'None yet'}</dd><dt>Daily puzzles</dt><dd>${Object.values(S.daily).filter(d => d.done).length} solved, plus ${S.solved} random</dd><dt>Problems seen</dt><dd>${S.seen.length}, so they do not repeat</dd><dt>Calculator</dt><dd>The last map you entered, and your settings</dd></dl><div class="row"><button class="btn warn" type="button" data-all>Reset everything</button><a class="btn" href="#learn">Back to topics</a></div></div>`;
     el.onclick = e => { const b = e.target.closest('[data-rs]'); if (b) { delete S.skills[b.dataset.rs]; S.answers = S.answers.filter(a => a.skill !== b.dataset.rs); save(); route(); } if (e.target.closest('[data-all]')) openDialog('Reset everything?', '<p>This deletes your scores, reviews, puzzles and settings from this device. It cannot be undone.</p><div class="row"><button class="btn warn" type="button" data-do="yes">Reset everything</button><button class="btn" type="button" data-close>Keep it</button></div>', { on: () => { S = start(); undo.length = redo.length = 0; R = null; save(); calm(); dlg.close(); route(); } }); };
   };
 
