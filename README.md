@@ -1,0 +1,62 @@
+# K-map Studio
+
+Solve and learn Karnaugh maps for 2 to 6 variables, in 3D. It runs in the browser, installs like an app and works offline.
+
+## What it does
+
+**Solve**
+- Enter a problem by tapping the map, or as a truth table, minterms, maxterms or an expression.
+- Get the shortest SOP and POS answers. Tap a term to see why each letter stays or drops out.
+- See the gate circuit, and how many gates grouping saves.
+- Copy or save **Verilog** and **VHDL** for your map: dataflow, gates, truth table and a self-checking testbench.
+- Turn the 3D map, or stack the layers of a 5 or 6-variable map to see which cells are neighbours.
+
+**Learn**
+- A placement quiz that finds the first gap, and ten lessons that adapt to speed, accuracy and confidence.
+- "Check my grouping", which names the first thing to fix.
+- Targeted practice, "Find the mistake", reviews on day 1, 3 and 7, timed exams and a daily puzzle.
+- A truth table that folds into a map, a tube and a ring.
+
+## Run it
+
+There is no build step. Serve the folder with any web server:
+
+```
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Publish it
+
+On GitHub, open **Settings > Pages**, choose **Deploy from a branch**, then **main** and **/ (root)**. Browsers offer to install the app only from an `https` address or `localhost`.
+
+When you release a change, raise `VERSION` in `sw.js` so installed copies update.
+
+## Install it
+
+Use the **Install app** button. In Chrome and Edge it opens the browser's own install prompt when the browser allows it. In other browsers, including Safari, it shows the steps for that device.
+
+## Tests
+
+```
+node test/core.test.js
+node test/learn.test.js
+```
+
+The solver is compared with a second method on all 65,535 four-variable maps that contain a 1. If `iverilog` and `ghdl` are installed, the generated Verilog and VHDL are also compiled and simulated.
+
+## Files
+
+| Path | What it holds |
+| --- | --- |
+| `js/core.js` | Solver, grouping checks, expression parser, Verilog and VHDL |
+| `js/learn.js` | Skills, questions, scoring, reviews, exam marking, daily puzzle |
+| `js/draw.js` | Flat map, circuit and picture export |
+| `js/scene.js` | 3D board and folding map (Three.js) |
+| `js/app.js` | Screens, saved data and install button |
+| `sw.js`, `manifest.webmanifest` | Offline use and installation |
+
+## Third-party parts
+
+Three.js 0.180 (MIT) and the IBM Plex fonts (SIL Open Font License). Their licences are in `js/vendor` and `fonts`.
