@@ -76,13 +76,16 @@ class View {
   draw() { if (!this.raf && !this.dead) this.raf = requestAnimationFrame(now => { this.raf = 0; this.frame(now); }); }
   frame(now) {
     if (this.dead) return;
+    // Steady motion, such as a signal in a wire, runs at 30 frames a second.
+    if (this.tick && !this.tweens.size && now - (this.last || 0) < 30) return this.draw(); this.last = now;
+    const more = this.tick && this.tick(now);
     for (const t of [...this.tweens]) {
       if (t.start === undefined) t.start = now;
       const k = t.ms <= 0 || calm() ? 1 : clamp((now - t.start - (t.wait || 0)) / t.ms, 0, 1);
       t.run(ease(k)); if (k === 1) { this.tweens.delete(t); t.done && t.done(); }
     }
     this.place(); this.gl.render(this.scene, this.cam);
-    if (this.tweens.size) this.draw();
+    if (this.tweens.size || more) this.draw();
   }
   tween(ms, run, done, wait) { const t = { ms, run, done, wait }; this.tweens.add(t); this.draw(); return t; }
   reset(phi) { const a = this.theta, b = this.phi, c = phi === undefined ? this.home.phi : phi; this.tween(450, t => { this.theta = mix(a, this.home.theta, t); this.phi = mix(b, c, t); }); }
@@ -352,3 +355,5 @@ export function fold(host, opts) {
   };
   paint(); document.fonts && document.fonts.ready.then(() => V.dead || paint()); return api;
 }
+
+export { T, View, css, calm, mix, clamp, roundRect, slab, label, inkTexture, MONO, plane };

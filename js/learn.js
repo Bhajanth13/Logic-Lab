@@ -100,7 +100,7 @@
       ['More dashes, bigger groups', 'One dash covers 2 cells, two dashes cover 4, and three dashes cover 8.', { k: 'dash', bits: '-0-0' }]] },
     qcomb: { tag: 'Join rows until nothing more joins.', steps: [
       ['Sort by the number of 1s', 'Two rows can only join if they are in neighbouring groups, so sorting saves a lot of checking.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'group' }],
-      ['Join pairs and tick them', '0 and 2 give `00-0`. Tick both, because they are now inside a bigger group. Tap a pair to see its two rows.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'col1' }],
+      ['Join pairs and tick them', '0 and 2 give `00-0`. Tick both, because they are now inside a bigger group.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'col1' }],
       ['Then join pairs into fours', 'The dashes must be in the same place, and one other bit must differ.', { k: 'qm', n: 4, ones: '0,2,5,7,8,10,13,15', step: 'col2' }],
       ['No tick means prime implicant', 'A row that never joined cannot grow. Those rows, marked P, go on to the chart.', { k: 'qm', n: 4, ones: '6,8,9,12,13,14', step: 'col2' }]] },
     qsop: { tag: 'The whole method, from the question to the answer.', steps: [

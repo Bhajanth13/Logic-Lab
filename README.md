@@ -22,7 +22,8 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn, Practi
 - Ten topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
 - A placement quiz that finds the first gap, and practice that adapts to speed, accuracy and confidence.
 - "Check my grouping", which names the first thing to fix.
-- Light and dark mode, in Settings.
+- Course slides in 3D: five modules, from number systems to counters. Tap the blocks, drag through the animations and try the small challenges.
+- Light, dark and automatic mode, in Settings.
 - Targeted practice, "Find the mistake", reviews on day 1, 3 and 7, timed exams and a daily puzzle.
 - A truth table that folds into a map, a tube and a ring.
 
@@ -51,6 +52,7 @@ Use the **Install app** button. In Chrome and Edge it opens the browser's own in
 ```
 node test/core.test.js
 node test/learn.test.js
+node test/decks.test.js
 ```
 
 The solver is compared with a second method on all 65,535 four-variable maps that contain a 1. If `iverilog` and `ghdl` are installed, the generated Verilog and VHDL are also compiled and simulated.
@@ -60,6 +62,9 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | Path | What it holds |
 | --- | --- |
 | `js/core.js` | Solver, grouping checks, expression parser, Verilog and VHDL |
+| `js/decks.js` | What each 3D slide shows, and the circuits behind it |
+| `js/stage.js` | The Three.js stage for the slides |
+| `js/splash.js` | The opening scene |
 | `js/qm.js` | QM tables, chart and work pad |
 | `js/learn.js` | Skills, questions, scoring, reviews, exam marking, daily puzzle |
 | `js/draw.js` | Flat map, circuit and picture export |

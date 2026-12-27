@@ -11,7 +11,7 @@
 
   /* ---------- Saved data ---------- */
   const start = () => Object.assign(L.blank(), {
-    method: 'kmap', dq: { kase: null, n: 4 },
+    method: 'kmap', decks: {}, dq: { kase: null, n: 4 },
     settings: { swap: false, reverse: false, calm: false, view: '3d', theme: 'auto' }, exam: null,
     solve: { n: 4, names: ['A', 'B', 'C', 'D'], table: K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1), form: 'sop', input: 'ask', kind: 'm', tab: 'circuit', style: { verilog: 'flow', vhdl: 'flow' }, module: 'kmap', out: '', mode: 'solve', expr: '' }
   });
@@ -64,6 +64,7 @@
   let sceneMod, sceneBad = false; const live = new Set();
   const hasGL = (() => { let r; return () => { if (r === undefined) { try { const c = document.createElement('canvas'); r = !!(c.getContext('webgl2')); } catch (_) { r = false; } } return r; }; })();
   const scene = () => sceneMod || (sceneMod = (document.fonts ? Promise.all(['600 40px "IBM Plex Mono"', '400 40px "IBM Plex Mono"'].map(f => document.fonts.load(f))).catch(() => 0) : Promise.resolve()).then(() => import('./scene.js')).catch(e => { sceneBad = true; throw e; }));
+  const stageMod = () => scene().then(() => import('./stage.js'));
   const want3d = () => S.settings.view === '3d' && !sceneBad && hasGL();
 
   /* A map in the page. Shows 3D or flat, with a switch. */
@@ -155,7 +156,7 @@
   function route() {
     let h = location.hash.slice(1); if (!views[h]) h = 'solve';
     off.forEach(f => f()); off = []; [...live].forEach(m => m.destroy()); if (dlg.open) dlg.close();
-    const tab = { lesson: 'learn', quiz: 'learn', folding: 'learn', memory: 'learn' }[h] || h; $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    const tab = { lesson: 'learn', quiz: 'learn', folding: 'learn', memory: 'learn', slides: 'learn', deck: 'learn' }[h] || h; $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     showMethod(); main.innerHTML = '<div data-view></div>'; const el = main.firstChild; views[h](el); scrollTo(0, 0);
   }
   const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
@@ -378,7 +379,7 @@
     const due = L.dueNow(S, today()), next = L.nextSkill(S, S.method), running = S.exam && !S.exam.result;
     el.innerHTML = `<div class="home"><section class="hero"><div class="wrap"><div class="stackv"><h1>${next ? next.name : 'Every skill is finished'}</h1><p>${next ? L.LESSONS[next.id].tag : 'Keep them fresh with reviews and mixed practice.'}</p><div class="row">${due.length ? `<button class="btn main" type="button" data-l="review">Review ${due.length} skill${due.length > 1 ? 's' : ''}</button>` : ''}${next ? `<button class="btn ${due.length ? '' : 'main'}" type="button" data-l="next">${S.skills[next.id] && S.skills[next.id].score !== null ? 'Continue' : 'Start'} lesson</button>` : ''}${S.goal === 'exam' || running ? `<a class="btn" href="#exam">${running ? 'Return to your exam' : 'Exam mode'}</a>` : ''}${!S.quiz && S.goal !== 'refresh' && !isQM() ? '<a class="btn" href="#quiz">Find my level</a>' : ''}</div>${S.examDate && S.examDate >= today() ? `<p>Your exam is on ${niceDay(S.examDate)}.</p>` : ''}</div><div data-fold></div></div></section>
       <div class="wrap section"><h2>${isQM() ? 'QM topics' : 'Topics'}</h2><ol class="path">${L.track(S.method).map(s => { const [t, v] = skillState(s.id), k = S.skills[s.id]; return `<li class="${t === 'New' ? 'new' : ''} ${k && k.done ? 'done' : ''} ${next && next.id === s.id ? 'next' : ''}"><button type="button" data-topic="${s.id}"><b>${s.name}</b><span><span class="mute small">${t}</span><span class="meter" style="display:block;margin-top:6px"><i style="width:${v}%"></i></span></span></button></li>`; }).join('')}</ol><p class="mute small about" style="margin-top:12px">Every topic is open. Each one builds on those before it.</p></div>
-      <div class="wrap section" style="padding-top:0"><h2>More ways to learn</h2><div class="goals more"><button type="button" data-href="practice"><b>Practice</b><span>${isQM() ? 'New QM problems, with or without Xs, or for POS.' : 'New maps built around the mistake you make most.'}</span></button><button type="button" data-href="folding"><b>Folding map</b><span>See why the edges and corners touch.</span></button><button type="button" data-href="memory"><b>What we remember</b><span>See or delete everything saved on this device.</span></button></div></div></div>`;
+      <div class="wrap section" style="padding-top:0"><h2>More ways to learn</h2><div class="goals more"><button type="button" data-href="practice"><b>Practice</b><span>${isQM() ? 'New QM problems, with or without Xs, or for POS.' : 'New maps built around the mistake you make most.'}</span></button><button type="button" data-href="folding"><b>Folding map</b><span>See why the edges and corners touch.</span></button><button type="button" data-href="slides"><b>Course slides</b><span>Digital electronics in 3D, from number systems to counters.</span></button></div></div></div>`;
     if (phone.matches) $('[data-fold]', el).remove(); else mountFold($('[data-fold]', el), { t: 3, cap: .35 });
     el.onclick = e => { const b = e.target.closest('[data-l],[data-topic],[data-href]'); if (!b) return; if (b.dataset.href) return go(b.dataset.href); if (b.dataset.topic) return openTopic(b.dataset.topic); b.dataset.l === 'next' ? openTopic(next.id, true) : startReviews(); };
   };
@@ -387,6 +388,20 @@
     openDialog(g === 'exam' ? 'When is your exam?' : 'Find your starting point', `${g === 'exam' ? `<label class="f">Exam date<input type="date" id="exd" min="${today()}" value="${S.examDate || ''}"></label><p class="mute">Reviews that would fall after the exam move to the day before it.</p>` : ''}<p>A short quiz finds the first thing you do not know yet. It has 12 questions at most, and "I don't know" is always fine.</p><div class="row"><button class="btn main" type="button" data-do="quiz">Take the quiz</button><button class="btn" type="button" data-do="skip">Start at binary digits</button></div>`, { on: a => { const d = $('#exd'); if (d) { L.setExam(S, d.value, today()); } save(); dlg.close(); if (a === 'quiz') go('quiz'); else { S.start = 'binary'; save(); go('learn'); } }, done: () => { if (location.hash === '#learn') route(); } });
   }
   views.folding = el => { el.innerHTML = `<section class="hero"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div class="row" style="justify-content:space-between"><h1 style="font-size:clamp(23px,3vw,34px)">Why the edges touch</h1><div class="row"><div data-n></div><a class="btn" href="#learn">Back to topics</a></div></div><p style="max-width:none">Tap cells to colour a group, then unroll the map. One piece on the tube splits across two edges on the flat map.</p><div data-fold></div></div></section>`; let f, n = 4; const draw = () => { f && f.destroy(); $('[data-n]', el).innerHTML = seg('fn', [[3, '3 variables'], [4, '4 variables']], n, 'Variables'); f = mountFold($('[data-fold]', el), { n, t: 1, cap: phone.matches ? .4 : .42 }); }; $('[data-n]', el).onclick = e => { const b = e.target.closest('[data-v]'); if (b) { n = +b.dataset.v; draw(); } }; draw(); };
+
+  /* ---------- Course slides ---------- */
+  let mod = 1, C = null;
+  const isSeen = d => d.topic ? !!(S.skills[d.topic] && S.skills[d.topic].score !== null) : !!S.decks[d.id];
+  views.slides = el => {
+    const list = KS.DECKS.filter(d => d.m === mod);
+    el.innerHTML = `<div class="wrap section slidespg"><div class="lhead"><div><a class="small" href="#learn">Topics</a><h1>Course slides</h1></div><div>${seg('mod', KS.MODULES.map((_, i) => [i + 1, phone.matches ? i + 1 : `Module ${i + 1}`]), mod, 'Module')}</div></div><h2>${phone.matches ? `Module ${mod}: ` : ''}${KS.MODULES[mod - 1]}</h2><ol class="path">${list.map(d => `<li class="${isSeen(d) ? 'done' : ''}"><button type="button" data-deck="${d.id}"><b>${d.name}</b><span class="mute small">${isSeen(d) ? '✓ Seen' : d.topic ? 'Lesson with questions' : `${d.steps.length} slides`}</span></button></li>`).join('')}</ol></div>`;
+    el.onclick = e => { const m = e.target.closest('[data-act=mod]'); if (m) { mod = +m.dataset.v; route(); return; } const b = e.target.closest('[data-deck]'); if (b) openDeck(b.dataset.deck); };
+  };
+  function openDeck(id) { const d = KS.DECKS.find(q => q.id === id); mod = d.m; if (d.topic) { S.method = L.skill(d.topic).track === 'qm' ? 'qm' : 'kmap'; save(); return startLesson(d.topic); } C = d; C.step = 0; location.hash === '#deck' ? route() : go('deck'); }
+  views.deck = el => {
+    if (!C) return go('slides'); clearMaps(); scrollTo(0, 0); const i = KS.DECKS.indexOf(C), nx = KS.DECKS.slice(i + 1).find(d => !d.topic);
+    learnView(el, Object.assign(C, { end: nx ? (phone.matches ? 'Next topic' : `Next: ${nx.name}`) : 'All topics', done: () => { S.decks[C.id] = 1; save(); document.fullscreenElement && document.exitFullscreen(); nx ? openDeck(nx.id) : go('slides'); } }));
+  };
 
   /* ---------- Figures inside questions ---------- */
   function figure(f) {
@@ -422,49 +437,64 @@
     const back = $('[data-idea]', el); if (back) back.onclick = () => { R.phase = 'learn'; lessonStep(el); };
   }
   /* The teaching part: short steps, each with a picture to play with. Questions come only when asked for. */
-  function learnView(el) {
-    const steps = L.LESSONS[R.id].steps, last = steps.length - 1; let cur = null, key = '';
+  function learnView(el, C) {
+    const at = C || R, steps = C ? C.steps : L.LESSONS[R.id].steps, last = steps.length - 1; let cur = null, key = '';
     const tick = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
-    el.innerHTML = `<div class="wrap learnpg"><div class="lhead"><div><a class="small" href="#learn">Topics</a><h1>${L.skill(R.id).name}</h1></div><button class="btn" type="button" data-go>Go to questions</button></div><div class="tbody"><div class="viz" data-f></div><div class="words" aria-live="polite"></div></div><div class="tnav"><button class="btn" type="button" data-to="-1">Back</button><div class="tdots" role="group" aria-label="Steps">${steps.map((q, i) => `<button type="button" data-at="${i}" aria-label="Step ${i + 1}: ${esc(q[0])}"></button>`).join('')}</div><button class="btn main" type="button" data-to="1"></button></div></div>`;
+    el.innerHTML = `<div class="wrap learnpg"><div class="lhead"><div><a class="small" href="${C ? '#slides' : '#learn'}">${C ? 'Course slides' : 'Topics'}</a><h1>${C ? C.name : L.skill(R.id).name}</h1></div><div class="row">${document.fullscreenEnabled ? '<button class="btn" type="button" data-full>Full screen</button>' : ''}${C ? '' : '<button class="btn" type="button" data-go>Go to questions</button>'}</div></div><div class="tbody"><div class="viz" data-f></div><div class="words" aria-live="polite"></div></div><div class="tnav"><button class="btn" type="button" data-to="-1">Back</button><div class="tdots" role="group" aria-label="Steps">${steps.map((q, i) => `<button type="button" data-at="${i}" aria-label="Step ${i + 1}: ${esc(q[0])}"></button>`).join('')}</div><button class="btn main" type="button" data-to="1"></button></div></div>`;
     const V = $('.viz', el), page = $('.learnpg', el);
     function draw() {
-      const [head, text, v] = steps[R.step]; let more = '';
-      const k = v.k === 'map' ? 'map' + v.n : v.k + R.step;
+      const [head, text, v] = steps[at.step]; let more = '';
+      const sl = v.v ? v : KS.LESSON[v.k] ? KS.LESSON[v.k](v) : null, k = sl ? 'slide' : v.k === 'map' ? 'map' + v.n : v.k + at.step;
       if (k !== key) { if (cur) { cur.destroy(); cur = null; } V.className = 'viz'; V.innerHTML = ''; V.onclick = null; }
-      if (v.k === 'map') {
+      const put = (t, m) => { const h = `<h2>${tick(head)}</h2>${t ? `<p>${tick(t)}</p>` : ''}${m ? `<p>${esc(m)}</p>` : ''}${at.step === last && v.ones ? `<div><button class="btn bare" type="button" data-calc>Open this ${v.k === 'qm' ? 'question' : 'map'} in the calculator</button></div>` : ''}`; if (put.old !== h) { put.old = h; $('.words', el).innerHTML = h; } };
+      if (sl) {
+        if (v.k === 'qm' && !text) more = Q.caption(K.qm(K.listTable(v.ones, v.xs || '', v.n, 1), v.n, v.form || 'sop'), v.step);
+        const say = s => put(KS.words(text, s), more); V.classList.add('fit', 'tall', 'sl'); key = k;
+        if (cur) { cur.say = say; cur.update(sl); } else { const box = { say }; cur = mountSlide(V, sl, s => (cur || box).say(s)); cur.say = say; }
+      } else if (v.k === 'map') {
         const table = K.listTable(v.ones, v.xs, v.n, 1), cubes = (v.show || []).map(t => K.cellsToCube(L.groupOf(t, v.n), v.n)); if (v.hl !== undefined) more = L.explain(cubes[v.hl], v.n);
         const lit = c => { const f = K.range(v.n).map(q => c ^ K.bitOf(v.n, q)); return { at: c, own: f.filter(x => (x ^ c) < 16), other: f.filter(x => (x ^ c) >= 16) }; };
-        const o = { n: v.n, table, groups: cubes.map((c, i) => ({ cells: K.cubeCells(c, v.n), color: i })), hl: null, hint: v.dots ? L.groupOf(v.dots, v.n) : null, hintRun: R.step, lit: v.near !== undefined ? lit(v.near) : null, tap: v.near !== undefined ? c => cur.update({ lit: lit(c) }) : null };
+        const o = { n: v.n, table, groups: cubes.map((c, i) => ({ cells: K.cubeCells(c, v.n), color: i })), hl: null, hint: v.dots ? L.groupOf(v.dots, v.n) : null, hintRun: at.step, lit: v.near !== undefined ? lit(v.near) : null, tap: v.near !== undefined ? c => cur.update({ lit: lit(c) }) : null };
         if (cur && k === key) cur.update(o); else cur = mountMap(V, o);
-      } else if (v.k === 'qm') {
-        const table = K.listTable(v.ones, v.xs || '', v.n, 1), form = v.form || 'sop'; V.classList.add('qv'); const h = document.createElement('div'); V.replaceChildren(h); cur = Q.walk(h, { n: v.n, table, form, step: v.step, bare: true, plain: true, names: K.LETTERS.slice(0, v.n) }); if (!text) more = Q.caption(K.qm(table, v.n, form), v.step);
       } else if (v.k === 'fold') cur = mountFold(V, { n: v.n, t: v.t, cap: phone.matches ? .3 : .42 });
-      else widget(V, v);
-      key = k; $('.words', el).innerHTML = `<h2>${tick(head)}</h2>${text ? `<p>${tick(text)}</p>` : ''}${more ? `<p>${esc(more)}</p>` : ''}${R.step === last && v.ones ? `<div><button class="btn bare" type="button" data-calc>Open this ${v.k === 'qm' ? 'question' : 'map'} in the calculator</button></div>` : ''}`;
-      $('[data-to="-1"]', el).disabled = !R.step; $('[data-to="1"]', el).textContent = R.step === last ? (phone.matches ? 'Questions' : 'Start the questions') : 'Next'; $$('[data-at]', el).forEach((b, i) => b.setAttribute('aria-pressed', i === R.step));
+      if (!sl) { key = k; put(text, more); }
+      $('[data-to="-1"]', el).disabled = !at.step; $('[data-to="1"]', el).textContent = at.step === last ? (C ? C.end : phone.matches ? 'Questions' : 'Start the questions') : 'Next'; $$('[data-at]', el).forEach((b, i) => b.setAttribute('aria-pressed', i === at.step));
     }
-    const ask = () => { document.removeEventListener('keydown', keys); R.phase = 'ask'; lessonStep(el); }, to = i => { if (i > last) return ask(); if (i < 0) return; R.step = i; draw(); };
-    const keys = e => { if (dlg.open || e.target.closest('input,select,[data-pos]')) return; if (e.key === 'ArrowRight' && R.step < last) to(R.step + 1); if (e.key === 'ArrowLeft') to(R.step - 1); };
+    const ask = () => { document.removeEventListener('keydown', keys); if (C) return C.done(); R.phase = 'ask'; lessonStep(el); }, to = i => { if (i > last) return ask(); if (i < 0) return; at.step = i; draw(); };
+    const keys = e => { if (dlg.open || e.target.closest('input,select,[data-pos]')) return; if (e.key === 'ArrowRight' && at.step < last) to(at.step + 1); if (e.key === 'ArrowLeft') to(at.step - 1); };
     document.addEventListener('keydown', keys); onLeave(() => document.removeEventListener('keydown', keys));
-    page.addEventListener('click', e => { const b = e.target.closest('[data-go],[data-to],[data-at],[data-calc]'); if (!b) return; if (b.dataset.go !== undefined) return ask(); if (b.dataset.to) return to(R.step + +b.dataset.to); if (b.dataset.at) return to(+b.dataset.at); const v = steps[R.step][2]; toCalc(v.n, K.listTable(v.ones, v.xs || '', v.n, 1), v.k === 'qm' ? v.form || 'sop' : null); });
+    page.addEventListener('click', e => { const b = e.target.closest('[data-go],[data-to],[data-at],[data-calc],[data-full]'); if (!b) return; if (b.dataset.full !== undefined) return document.fullscreenElement ? document.exitFullscreen() : page.requestFullscreen().catch(() => toast('Full screen is not available here')); if (b.dataset.go !== undefined) return ask(); if (b.dataset.to) return to(at.step + +b.dataset.to); if (b.dataset.at) return to(+b.dataset.at); const v = steps[at.step][2]; toCalc(v.n, K.listTable(v.ones, v.xs || '', v.n, 1), v.k === 'qm' ? v.form || 'sop' : null); });
     draw();
   }
-  /* Small things to play with: bits, switches, cell numbers and codes. */
-  function widget(host, v) {
-    let bits = (v.bits || (v.op === 'NOT' ? '0' : '01')).split('').map(c => c === '-' ? 2 : +c);
-    const box = (b, i, top, name) => `<button type="button" class="bit ${b ? 'on' : ''}" data-i="${i}" aria-pressed="${!!b}" aria-label="${name}, ${b}" ${v.k === 'bits' && !v.flip ? 'disabled' : ''}><small>${top}</small><b>${b}</b></button>`;
-    function paint() {
-      const val = bits.reduce((t, b) => t * 2 + b, 0), n = bits.length;
-      if (v.k === 'bits') { const on = bits.map((b, i) => b ? 1 << (n - 1 - i) : 0).filter(Boolean); host.innerHTML = `<div class="play"><div class="bitrow">${bits.map((b, i) => box(b, i, v.sum || !v.flip ? 1 << (n - 1 - i) : '', `Bit ${i + 1}`)).join('')}</div>${v.sum ? `<p class="big">${on.length > 1 ? on.join(' + ') + ' = ' : ''}<b>${val}</b></p>` : `<p class="big"><b>${bits.join('')}</b></p>`}</div>`; }
-      if (v.k === 'gate') { const A = bits[0], B = bits[1], out = v.op === 'NOT' ? 1 - A : v.op === 'AND' ? A & B : A | B, name = v.op === 'NOT' ? "A'" : v.op === 'AND' ? 'AB' : 'A + B', rows = v.op === 'NOT' ? ['0', '1'] : ['00', '01', '10', '11']; host.innerHTML = `<div class="play"><div class="bitrow">${bits.map((b, i) => box(b, i, K.LETTERS[i], K.LETTERS[i])).join('')}<span class="arrow" aria-hidden="true">→</span><div class="lamp ${out ? 'on' : ''}"><small>${name}</small><b>${out}</b></div></div><table class="ttab"><tr>${bits.map((_, i) => `<th>${K.LETTERS[i]}</th>`).join('')}<th>${name}</th></tr>${rows.map(q => { const x = q.split('').map(Number), z = v.op === 'NOT' ? 1 - x[0] : v.op === 'AND' ? x[0] & x[1] : x[0] | x[1]; return `<tr class="${q === bits.join('') ? 'hl' : ''}">${x.map(d => `<td>${d}</td>`).join('')}<td>${z}</td></tr>`; }).join('')}</table></div>`; }
-      if (v.k === 'cell') { const g = { care: (1 << n) - 1, val }, t = v.max ? K.termText(g, n, null, 'pos').slice(1, -1) : K.termText(g, n); host.innerHTML = `<div class="play"><div class="bitrow">${bits.map((b, i) => box(b, i, K.LETTERS[i], K.LETTERS[i])).join('')}</div><p class="big">Cell <b>${val}</b></p>${v.min || v.max ? `<p class="big">${v.max ? 'Maxterm' : 'Minterm'} <b>${t}</b></p>` : ''}</div>`; }
-      if (v.k === 'dash') { const g = bits.reduce((t, b, i) => { const w = 1 << (n - 1 - i); return b === 2 ? t : { care: t.care | w, val: t.val | (b ? w : 0) }; }, { care: 0, val: 0 }), cs = K.cubeCells(g, n); host.innerHTML = `<div class="play"><div class="bitrow">${bits.map((b, i) => `<button type="button" class="bit ${b === 1 ? 'on' : b === 2 ? 'gap' : ''}" data-i="${i}" aria-label="${K.LETTERS[i]}, ${b === 2 ? 'dash' : b}"><small>${K.LETTERS[i]}</small><b>${b === 2 ? '–' : b}</b></button>`).join('')}</div><p class="big">${cs.length > 8 ? `All ${cs.length} cells` : `Cell${cs.length > 1 ? 's' : ''} <b>${cs.join(', ')}</b>`}</p><p class="big">${v.pos ? 'Sum' : 'Term'} <b>${K.termText(g, n, null, v.pos ? 'pos' : 'sop').replace(/^\((.*)\)$/, '$1')}</b></p></div>`; }
-      if (v.k === 'truth') host.innerHTML = `<div class="play">${figure({ kind: 'truth', expr: v.expr, n: v.n }).replace(/<tr class="">/g, () => '<tr>')}</div>`;
-      if (v.k === 'truth' && v.mark !== undefined) $$('tr', host)[v.mark + 1].className = 'hl';
-      if (v.k === 'codes') host.innerHTML = `<div class="play codes">${v.list.map((c, i) => { const p = i ? v.list[i - 1] : v.loop ? v.list[v.list.length - 1] : null, d = p ? K.pop(parseInt(c, 2) ^ parseInt(p, 2)) : 0; return `${i ? `<span class="chg ${d > 1 ? 'two' : ''}">${d} bit${d > 1 ? 's' : ''} change${d > 1 ? '' : 's'}</span>` : ''}<span class="cd">${c.split('').map((q, j) => `<i class="${i && q !== v.list[i - 1][j] ? 'ch' : ''}">${q}</i>`).join('')}</span>`; }).join('')}${v.loop ? `<span class="chg">1 bit changes</span><span class="cd back">${v.list[0].split('').map((q, j) => `<i class="${q !== v.list[v.list.length - 1][j] ? 'ch' : ''}">${q}</i>`).join('')}</span>` : ''}</div>`;
+  /* A 3D slide: the stage, and under it the switches and the play controls. Without WebGL it is drawn flat. */
+  function mountSlide(host, sl, say) {
+    let s, st = null, dead = false, timer = 0, on = false, halt = false;
+    KS.tall = phone.matches; host.innerHTML = '<div class="slide"><p class="goal" aria-live="polite" hidden></p><div class="stage"></div><div class="slidebar"></div></div>';
+    const box = $('.stage', host), bar = $('.slidebar', host);
+    const keysOf = () => Object.keys(sl.in || {});
+    function controls() {
+      const ks = keysOf(), few = ks.length <= 5;
+      bar.innerHTML = ks.map((k, i) => `<button type="button" class="tog${few ? '' : ' vh'}" data-tog="${k}" aria-pressed="${!!+s[k]}"><i>${esc(sl.names ? sl.names[i] : ks.join('') === 'pqrs' ? `Bit ${8 >> i}` : k)}</i><b>${s[k] === '-' ? '–' : s[k]}</b></button>`).join('') + (few || !ks.length ? '' : '<span class="mute small">Tap the blocks</span>') + Object.keys(sl.act || {}).map(a => `<button type="button" class="btn main" data-doit="${a}">${a}</button>`).join('') + (sl.play ? `<button type="button" class="btn" data-play aria-label="${on ? 'Pause' : 'Play'}">${on ? 'Pause' : 'Play'}</button><input type="range" class="scrub" min="0" max="${sl.play.n - 1}" step="1" value="${s.k}" aria-label="Drag through the animation">` : '');
     }
-    host.onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i; bits[i] = v.k === 'dash' ? (bits[i] + 1) % 3 : 1 - bits[i]; paint(); $(`[data-i="${i}"]`, host).focus({ preventScroll: true }); };
-    paint();
+    let won = false; const G = $('.goal', host), goalLine = () => { G.hidden = !sl.goal; if (sl.goal) { G.className = won ? 'goal done' : 'goal'; G.textContent = won ? 'Done! Keep exploring' : 'Try: ' + sl.goal[0]; } };
+    function show(full) {
+      const l = KS.things(sl, s); box.setAttribute('role', 'group'); box.setAttribute('aria-label', KS.read(l)); if (st) st.set(l, full ? KS.space(sl) : null); else if (!hasGL() || sceneBad) box.innerHTML = KS.svg(sl, s); say(s);
+      const r = $('.scrub', bar); if (r) r.value = s.k; if (sl.goal && !won && sl.goal[1](s)) { won = true; goalLine(); if (st) st.cheer(); }
+    }
+    const tick = () => { clearTimeout(timer); if (on && !dead) timer = setTimeout(() => { if (document.hidden || dlg.open) return tick(); s.k = (s.k + 1) % sl.play.n; show(); tick(); }, sl.play.ms * (typeof sl.play.hold === 'number' && s.k === sl.play.n - 1 ? sl.play.hold : 1)); };
+    function start(next) { clearTimeout(timer); sl = next; s = KS.fresh(sl); won = false; goalLine(); on = !!sl.play && sl.play.at === undefined && !S.settings.calm && !halt; controls(); show(true); tick(); }
+    const stop = () => { on = false; halt = true; clearTimeout(timer); const p = $('[data-play]', bar); if (p) { p.textContent = 'Play'; p.setAttribute('aria-label', 'Play'); } };
+    function tap(k) { if (!KS.tap(sl, s, k)) return; if (k[0] === '@') stop(); $$('.tog', bar).forEach(b => { b.setAttribute('aria-pressed', !!+s[b.dataset.tog]); $('b', b).textContent = s[b.dataset.tog] === '-' ? '–' : s[b.dataset.tog]; }); show(); }
+    host.onclick = e => {
+      const t = e.target.closest('[data-tog],[data-tap],[data-doit],[data-play]'); if (!t) return;
+      if (t.dataset.tog || t.dataset.tap) return tap(t.dataset.tog || t.dataset.tap);
+      if (t.dataset.doit) { sl.act[t.dataset.doit](s); show(); if (sl.play) { on = !S.settings.calm; halt = false; const p = $('[data-play]', bar); p.textContent = on ? 'Pause' : 'Play'; tick(); } return; }
+      if (t.dataset.play !== undefined) { on = !on; halt = !on; t.textContent = on ? 'Pause' : 'Play'; t.setAttribute('aria-label', t.textContent); return tick(); }
+    };
+    bar.oninput = e => { if (e.target.matches('.scrub')) { stop(); s.k = +e.target.value; show(); } };
+    const open = () => stageMod().then(m => { if (dead || st) return; live.forEach(q => q !== api && q.pause()); box.innerHTML = ''; st = m.stage(box, { tap }); show(true); }).catch(() => { sceneBad = true; if (!dead) show(true); });
+    const api = { update: start, pause() { if (st) { st.destroy(); st = null; } }, redo() { if (!st && !dead && hasGL() && !sceneBad) open(); }, destroy() { dead = true; clearTimeout(timer); if (st) st.destroy(); live.delete(api); } };
+    live.add(api); start(sl); if (hasGL() && !sceneBad) open(); return api;
   }
   function toCalc(n, table, qform) { S.method = qform ? 'qm' : 'kmap'; undo.push({ n: S.solve.n, names: S.solve.names, table: S.solve.table }); Object.assign(S.solve, { n, names: K.LETTERS.slice(0, n), table: table.slice(), mode: 'solve', input: qform ? 'ask' : 'map', form: qform || 'sop', qstep: 'group' }); save(); go('solve'); }
   function afterAnswer(el, q, r) {
@@ -703,16 +733,17 @@
     el.innerHTML = `<div class="wrap section stackv"><h1>What we remember</h1><p>All of this is saved on this device only. Nothing is sent anywhere.</p><dl class="mem"><dt>Goal</dt><dd>${{ exam: 'Exam soon', scratch: 'Learn from scratch', refresh: 'Refresh for work' }[S.goal] || 'Not set'}${S.examDate ? `, exam on ${niceDay(S.examDate)}` : ''}</dd>
       <dt>Skills</dt><dd class="sk">${sk.length ? sk.map(s => { const k = S.skills[s.id]; return `<div class="row skl"><span>${s.name}: score ${Math.round(k.score)}, help level ${k.level}${k.secure ? ', secure' : k.due ? `, next review ${niceDay(k.due)}` : ''}</span><button class="btn" type="button" data-rs="${s.id}">Reset</button></div>`; }).join('') : 'None yet'}</dd>
       <dt>Last answers</dt><dd>${S.answers.length ? `<details><summary>${S.answers.length} answers</summary><div class="scroll"><table class="t">${S.answers.slice().reverse().map(a => `<tr><td>${L.skill(a.skill).name}</td><td>${a.right ? 'Right' : 'Wrong'}${a.secs ? `, ${a.secs} seconds` : ''}${a.hints ? `, ${a.hints} hint${a.hints > 1 ? 's' : ''}` : ''}${a.sure ? ', sure' : ''}</td></tr>`).join('')}</table></div></details>` : 'None yet'}</dd>
-      <dt>Mistake types</dt><dd>${mis.length ? mis.map(([t, n]) => `${L.MISTAKES[t][0]}: ${n} time${n > 1 ? 's' : ''}`).join('<br>') : 'None yet'}</dd><dt>Daily puzzles</dt><dd>${Object.values(S.daily).filter(d => d.done).length} solved, plus ${S.solved} random</dd><dt>Problems seen</dt><dd>${S.seen.length}, so they do not repeat</dd><dt>Calculator</dt><dd>The last map you entered, and your settings</dd></dl><div class="row"><button class="btn warn" type="button" data-all>Reset everything</button><a class="btn" href="#learn">Back to topics</a></div></div>`;
+      <dt>Mistake types</dt><dd>${mis.length ? mis.map(([t, n]) => `${L.MISTAKES[t][0]}: ${n} time${n > 1 ? 's' : ''}`).join('<br>') : 'None yet'}</dd><dt>Daily puzzles</dt><dd>${Object.values(S.daily).filter(d => d.done).length} solved, plus ${S.solved} random</dd><dt>Course slides</dt><dd>${Object.keys(S.decks).length} topics seen</dd><dt>Problems seen</dt><dd>${S.seen.length}, so they do not repeat</dd><dt>Calculator</dt><dd>The last map you entered, and your settings</dd></dl><div class="row"><button class="btn warn" type="button" data-all>Reset everything</button><a class="btn" href="#learn">Back to topics</a></div></div>`;
     el.onclick = e => { const b = e.target.closest('[data-rs]'); if (b) { delete S.skills[b.dataset.rs]; S.answers = S.answers.filter(a => a.skill !== b.dataset.rs); save(); route(); } if (e.target.closest('[data-all]')) openDialog('Reset everything?', '<p>This deletes your scores, reviews, puzzles and settings from this device. It cannot be undone.</p><div class="row"><button class="btn warn" type="button" data-do="yes">Reset everything</button><button class="btn" type="button" data-close>Keep it</button></div>', { on: () => { S = start(); undo.length = redo.length = 0; R = null; save(); calm(); theme(); dlg.close(); route(); } }); };
   };
 
   /* ================= Settings ================= */
   $('#gear').onclick = () => {
     const s = S.settings, box = (id, t, on) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}>${t}</label>`;
-    openDialog('Settings', `<div class="row" style="justify-content:space-between"><h3>Appearance</h3><div data-theme-seg>${seg('theme', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], s.theme, 'Appearance')}</div></div><div><h3>Map labels</h3><div class="setrow">${box('sw1', 'Swap rows and columns', s.swap)}${box('sw2', 'Reverse the letter order', s.reverse)}</div></div><div><h3>Motion</h3>${box('sw3', 'Reduce motion', s.calm)}</div><div class="setrow"><label class="f">Goal<select id="sg"><option value="">Not set</option>${[['scratch', 'Learn from scratch'], ['exam', 'Exam soon'], ['refresh', 'Refresh for work']].map(([v, t]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Exam date<input type="date" id="sd" value="${S.examDate || ''}"></label></div><div class="setrow"><button class="btn" type="button" data-do="quiz">Take the placement quiz</button><button class="btn" type="button" data-do="memory">What we remember</button></div><p class="mute small"><b>Offline:</b> <span id="offl">${offlineText()}</span></p>`,
+    openDialog('Settings', `<div class="row" style="justify-content:space-between"><h3>Appearance</h3><div class="row" data-themes><button type="button" class="sky" role="switch" data-sky aria-label="Dark mode"><span class="stars" aria-hidden="true"></span><span class="orb" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="rays"><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></g><mask id="mm"><rect width="24" height="24" fill="#fff"/><circle class="bite" cx="26" cy="4" r="7.2" fill="#000"/></mask><circle class="disc" cx="12" cy="12" r="5.2" mask="url(#mm)"/></svg></span></button><button type="button" class="autob" data-auto aria-label="Automatic: same as this device" title="Automatic: same as this device">A</button></div></div><div><h3>Map labels</h3><div class="setrow">${box('sw1', 'Swap rows and columns', s.swap)}${box('sw2', 'Reverse the letter order', s.reverse)}</div></div><div><h3>Motion</h3>${box('sw3', 'Reduce motion', s.calm)}</div><div class="setrow"><label class="f">Goal<select id="sg"><option value="">Not set</option>${[['scratch', 'Learn from scratch'], ['exam', 'Exam soon'], ['refresh', 'Refresh for work']].map(([v, t]) => `<option value="${v}" ${S.goal === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Exam date<input type="date" id="sd" value="${S.examDate || ''}"></label></div><div class="setrow"><button class="btn" type="button" data-do="quiz">Take the placement quiz</button><button class="btn" type="button" data-do="memory">What we remember</button></div><p class="mute small"><b>Offline:</b> <span id="offl">${offlineText()}</span></p>`,
       { on: a => { dlg.onclose = null; dlg.close(); go(a); }, change: () => { s.swap = $('#sw1').checked; s.reverse = $('#sw2').checked; s.calm = $('#sw3').checked; S.goal = $('#sg').value || null; L.setExam(S, $('#sd').value, today()); calm(); save(); live.forEach(m => m.redo()); } });
-    $('[data-theme-seg]').onclick = e => { const b = e.target.closest('[data-act=theme]'); if (!b) return; s.theme = b.dataset.v; $$('[data-act=theme]').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); theme(); };
+    const dark = () => s.theme === 'dark' || (s.theme !== 'light' && sysDark.matches), mark = () => { $('[data-sky]').setAttribute('aria-checked', dark()); $('[data-auto]').setAttribute('aria-pressed', s.theme === 'auto'); }; mark();
+    $('[data-themes]').onclick = e => { const b = e.target.closest('button'); if (!b) return; s.theme = b.dataset.auto !== undefined ? 'auto' : dark() ? 'light' : 'dark'; save(); theme(); mark(); };
   };
 
   /* ================= Install ================= */
@@ -741,13 +772,22 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* the app works without it */ }));
     // A new release is ready: load it now, unless that would interrupt a question.
     navigator.serviceWorker.ready.then(() => { offline = true; const m = $('#offl'); if (m) m.textContent = offlineText(); if (!had) toast('Ready to use offline'); });
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !['#lesson', '#quiz', '#exam', '#practice'].includes(location.hash) && !dlg.open) location.reload(); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !['#lesson', '#quiz', '#exam', '#practice'].includes(location.hash) && !dlg.open && !$('#splash')) { try { sessionStorage.setItem('kmap-skip', '1'); } catch (_) { /* the opening scene plays again */ } location.reload(); } });
   }
 
   function offlineText() { return offline ? 'Ready. The whole app is saved on this device and works without internet.' : 'Not saved yet. Open the app once with internet and wait a few seconds.'; }
   // Ask the browser not to clear the saved app and progress when storage runs low.
   const keepSafe = () => { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { /* the browser decides */ }); };
   if (installed()) keepSafe(); addEventListener('appinstalled', keepSafe);
+
+  /* ================= Opening scene ================= */
+  (() => {
+    const box = $('#splash'); if (!box) return; const slow = S.settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches; let stop = null, over = false;
+    const end = () => { if (over) return; over = true; box.classList.add('bye'); setTimeout(() => { stop && stop(); box.remove(); }, 420); removeEventListener('keydown', end); };
+    box.onclick = end; addEventListener('keydown', end); if (slow || !hasGL()) { box.classList.add('still', 'named'); setTimeout(end, 1100); return; }
+    setTimeout(end, 5200);   // never keep anyone waiting on a slow device
+    import('./splash.js').then(m => { if (!over) stop = m.play($('.sp3', box), end); }).catch(() => { box.classList.add('still', 'named'); setTimeout(end, 900); });
+  })();
 
   App.state = () => S; App.restore = o => { load(o); save(); calm(); theme(); route(); };
   route();
