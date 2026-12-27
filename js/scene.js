@@ -14,7 +14,7 @@ function renderer() {
   if (gl) return gl;
   gl = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
-  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 3));
   gl.domElement.className = 'gl';
   return gl;
 }
@@ -113,12 +113,13 @@ function inkTexture(key, w, h, paint) {
   if (inks.has(key)) return inks.get(key);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; paint(x, w, h);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.shared = true;
-  if (inks.size > 700) { inks.forEach(q => q.dispose()); inks.clear(); }
+  if (inks.size > 260) { inks.forEach(q => q.dispose()); inks.clear(); }
   inks.set(key, t); return t;
 }
 const MONO = '"IBM Plex Mono", Consolas, monospace';
 const label = (text, color, size, weight = 600, w = 256, h = 128) => inkTexture(['L', text, color, size, weight].join('|'), w, h, x => { x.fillStyle = color; x.font = `${weight} ${size}px ${MONO}`; x.fillText(text, w / 2, h / 2); });
-const face = (v, cell, ink, mute) => inkTexture(['F', v, cell, ink, mute].join('|'), 160, 160, x => {
+const face = (v, cell, ink, mute) => inkTexture(['F', v, cell, ink, mute].join('|'), 320, 320, x => {
+  x.scale(2, 2);
   if (v !== null && v !== undefined) { x.fillStyle = v === 0 ? mute : ink; x.font = `${v === 0 ? 400 : 600} 78px ${MONO}`; x.fillText(v === 2 ? 'X' : v, 80, 62); }
   x.fillStyle = v === 1 ? ink : mute; x.globalAlpha = v === 1 ? .75 : 1; x.font = `400 30px ${MONO}`; x.fillText(cell, 80, 122);
 });
@@ -170,15 +171,17 @@ export function board(host, o) {
       if (m.fixed.length) put(label(D.mapTitle(m, names), ink, 64, 600, 512, 128), 2.6, .65, 0, R / 2 + .46);
       m.cells.forEach((row, r) => row.forEach((c, k) => {
         const t = new T.Mesh(tile(), mats[0]); t.position.set(k - Q / 2 + .5, 0, r - R / 2 + .5); t.scale.y = .16; t.castShadow = t.receiveShadow = true;
-        const f = new T.Mesh(plane(), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); f.scale.set(.86, 1, .86); f.renderOrder = 3; g.add(t, f);
+        const f = new T.Mesh(plane(), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); f.scale.set(.86, 1, .86); f.renderOrder = 60; g.add(t, f);
         f.position.set(t.position.x, .17, t.position.z); tiles[c] = { t, f, tall: .16, mi }; t.userData.cell = c;
       }));
     });
     return true;
   }
+  // The number always sits just above the top of its tile, however the tile moves.
+  const seat = q => { q.f.position.y = q.t.position.y + q.t.scale.y + .012; };
   function height(q, h, delay) {
     if (q.tall === h) return; const a = q.t.scale.y; q.tall = h; if (q.tw) V.tweens.delete(q.tw);
-    q.tw = V.tween(260, t => { q.t.scale.y = mix(a, h, t); q.f.position.y = q.t.scale.y + .008; }, null, delay || 0);
+    q.tw = V.tween(260, t => { q.t.scale.y = mix(a, h, t); seat(q); }, null, delay || 0);
   }
   function paint() {
     const fresh = build(), ink = css('--ink'), mute = css('--mute');
@@ -247,7 +250,7 @@ export function board(host, o) {
   V.tap = e => { const c = cellAt(e); if (c >= 0 && o.tap) o.tap(c); };
   V.hover = e => { const c = o.tap ? cellAt(e) : -1; V.canvas.style.cursor = c >= 0 ? 'pointer' : 'grab'; if (c === hot) return; if (tiles[hot]) lift(hot, 0); hot = c; if (c >= 0) lift(c, .07); };
   V.leave = () => { if (tiles[hot]) lift(hot, 0); hot = -1; };
-  const lift = (c, y) => { const q = tiles[c], a = q.t.position.y; V.tween(130, t => { q.t.position.y = mix(a, y, t); q.f.position.y = q.t.scale.y + .008 + q.t.position.y; }); };
+  const lift = (c, y) => { const q = tiles[c], a = q.t.position.y; if (q.up) V.tweens.delete(q.up); q.up = V.tween(130, t => { q.t.position.y = mix(a, y, t); seat(q); }); };
   const mq = matchMedia('(prefers-color-scheme: dark)'), re = () => { paintGroups.key = ''; paint(); }; mq.addEventListener('change', re);
   const mo = new MutationObserver(re); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
