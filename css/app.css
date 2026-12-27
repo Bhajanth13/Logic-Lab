@@ -4,7 +4,7 @@
 @font-face{font-family:"IBM Plex Mono";src:url(../fonts/mono-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(../fonts/mono-600.woff2) format("woff2");font-weight:600;font-display:swap}
 
-:root{color-scheme:light;
+:root{--top:60px;--nav:0px;--sb:0px;color-scheme:light;
   --bg:#fff;--card:#fff;--seg:#fff;--soft:#f1f4f9;--ink:#13203c;--mute:#5b667d;--line:#d5dce8;--navy:#13203c;--navy2:#1c2d52;--blue:#1f62c8;--onblue:#fff;--bad:#b3261e;--badbg:#fdeeec;--good:#0f6b4c;--goodbg:#e8f5ef;
   --deck:#22345c;--tile0:#d3dbe8;--tile1:#fff;--tilex:#efdfb6;--on1:#13203c;--litown:#bfd6fb;--litother:#ffd3b8;--foldcard:#fff;--foldink:#13203c;--foldline:#8c9bb8;
   --g0:#1f62c8;--g1:#c2480f;--g2:#12805c;--g3:#7440b8;--g4:#0f7f93;--g5:#a16a00;--g6:#a32626;--g7:#475f8c;
@@ -44,14 +44,14 @@ input.code{font-family:var(--mono)}label.f{display:grid;gap:5px;font-weight:500;
 .err{background:var(--badbg);color:var(--bad);border-radius:var(--r);padding:10px 14px}.err mark{background:var(--bad);color:var(--badbg);border-radius:3px;padding:0 3px}.err .btn{margin-top:8px}
 
 /* Header */
-.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;background:var(--navy);color:#fff;height:calc(60px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;background:var(--navy);color:#fff;height:calc(var(--top) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
 .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:600;font-size:18px;white-space:nowrap}.top .brand svg{width:30px;height:30px;stroke-width:initial}
 .tabs{display:flex;gap:2px;margin-inline:auto}.tabs a{display:flex;align-items:center;gap:7px;color:#c3cee4;text-decoration:none;font-weight:500;padding:0 14px;height:60px;border-bottom:3px solid transparent;transition:color .15s,border-color .15s}
 .tabs a:hover{color:#fff}.tabs a[aria-current]{color:#fff;border-color:#7fb0ff}
 .tools{display:flex;gap:8px;align-items:center}.install{display:flex;align-items:center;gap:7px;min-height:44px;border:0;border-radius:var(--r);padding:0 14px;background:#fff;color:#13203c;font-weight:600;white-space:nowrap;transition:background .15s,transform .15s}.install:hover{background:#d9e6ff;transform:translateY(-1px)}.install[hidden]{display:none}
 .icon{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;border-radius:var(--r);transition:background .15s}.icon:hover{background:#ffffff22}
 @media(max-width:860px){
-  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}.top{gap:8px;padding-inline:max(14px,env(safe-area-inset-left))}.brand{margin-right:auto}
+  :root{--nav:64px;--sb:env(safe-area-inset-bottom,0px)}body{padding-bottom:calc(var(--nav) + var(--sb))}.top{gap:8px;padding-inline:max(14px,env(safe-area-inset-left))}.brand{margin-right:auto}
   .tabs{position:fixed;inset:auto 0 0;z-index:30;margin:0;background:var(--navy);padding-bottom:env(safe-area-inset-bottom);justify-content:space-around;border-top:1px solid #ffffff22}
   .tabs a{flex:1;flex-direction:column;justify-content:center;gap:3px;height:62px;padding:0;font-size:13px;border-bottom:0;border-top:3px solid transparent}
 }
@@ -70,7 +70,7 @@ input.code{font-family:var(--mono)}label.f{display:grid;gap:5px;font-weight:500;
 
 /* Solve */
 /* One screen: the page itself does not scroll, only a long panel does. */
-.work{display:flex;flex-direction:column;height:calc(100dvh - 60px - env(safe-area-inset-top));min-height:540px}.work .readout{position:static;flex:none}
+.work{display:flex;flex-direction:column;height:calc(100dvh - var(--top) - var(--nav) - env(safe-area-inset-top) - var(--sb));min-height:540px}.work .readout{position:static;flex:none}
 .bench{flex:1;min-height:0;width:100%;display:grid;gap:0 28px;padding-block:16px;grid-template:minmax(0,1fr)/330px minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"in map out"}
 .b-map{grid-area:map}.b-in{grid-area:in}.b-out{grid-area:out}.b-tabs{grid-area:tabs;display:none}
 .b-in,.b-out{overflow:auto;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;padding:3px}.b-in>*,.b-out>*{flex:none}
@@ -86,7 +86,6 @@ input.code{font-family:var(--mono)}label.f{display:grid;gap:5px;font-weight:500;
   .b-tabs{display:block;margin-bottom:8px}.b-out [data-r=tabs]{display:none}.b-in,.b-out{grid-row:2;grid-column:1}.b-map{grid-row:1/3}
   .bench:not([data-pane=out]) .b-out,.bench[data-pane=out] .b-in,.bench[data-pane=ask] [data-r=why],.bench[data-pane=why] .b-in>:not([data-r=why]){display:none}
 }
-@media(max-width:860px){.work{height:calc(100dvh - 124px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
 @media(max-width:759px){
   .work{min-height:480px}.bench{grid-template:minmax(0,1.3fr) auto minmax(0,1fr)/minmax(0,1fr);grid-template-areas:none;padding-block:4px 6px}
   .b-map{grid-row:1;grid-column:1}.b-tabs{grid-row:2;grid-column:1;margin:6px 0}.b-in,.b-out{grid-row:3;grid-column:1;gap:8px}.b-in [data-r=input]{order:-1}
@@ -153,3 +152,43 @@ dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 28px))
 .work .wrap{max-width:1760px}
 @keyframes fade{from{opacity:0}}[data-view]:has(.work){animation-name:fade}
 @media(min-width:1500px){.bench{grid-template-columns:380px minmax(0,1.25fr) minmax(0,1fr);gap:0 44px}}
+
+/* ---------- Phones: fit each task on one screen ---------- */
+.sm{display:none}body{overscroll-behavior-y:contain}
+@media(max-width:759px){
+  .sm{display:initial}.lg{display:none}
+  :root{--top:50px;--nav:56px}.top .brand svg{width:26px;height:26px}.brand{font-size:16px}.install{min-height:38px;padding:0 11px;font-size:15px}.tabs a{height:54px;font-size:12.5px;gap:1px}
+  .wrap{padding-inline:14px}
+  .readout .wrap{display:flex;gap:10px;padding-block:6px;align-items:center}.readout .meta{display:none}.readout .seg{flex:none}.readout .seg button{min-height:36px;padding:4px 9px;font-size:14px}
+  .readout .answer{order:0;flex:1;font-size:19px;line-height:1.3;max-height:2.7em}.readout .answer.long{font-size:15.5px;max-height:3.9em}.term{min-height:30px;padding:0 4px;margin:0 -3px}
+  .work{min-height:430px}.bench,.work:has(.pad) .bench{grid-template-rows:minmax(150px,1fr) auto fit-content(58%);padding-block:2px 4px}
+  .b-tabs{margin:4px 0}.b-tabs .seg button{min-height:36px}.b-in,.b-out{gap:6px;padding:2px}
+  .fit .mapbox:not(.big){flex-direction:row;gap:4px}.mapbox:not(.big) .mapbar{flex-direction:column;justify-content:center;margin:0;width:52px}.mapbox:not(.big) .mapbar .seg{flex-direction:column;display:flex;width:52px}.mapbox:not(.big) .mapbar .btn{font-size:13px;padding:2px;width:52px;line-height:1.15}
+  .fit .mapbar{margin-top:2px}.pad{gap:5px!important}.padbar{gap:6px}
+  .ask-eq{padding:8px 10px;gap:5px}.eq{gap:5px;font-size:18px}.eq input{min-height:40px;padding:6px 9px;font-size:16px}.eq #qf{flex-basis:46px}.eq.cells{flex-wrap:nowrap}.eq #qc{flex:1;order:0;padding-inline:8px}.eq .seg button{min-height:34px;padding:3px 7px;font-size:15px}.ask-eq+p{display:none}
+  .b-in .controls>.seg{display:none}.two{grid-template-columns:1fr 1.25fr 1fr;gap:6px}.two select{min-height:40px;padding:4px 6px;font-size:15px}
+  .b-in [data-r=acts]{flex-wrap:nowrap;gap:4px}.b-in [data-r=acts] .btn{min-height:38px;padding:2px 3px;font-size:13px}
+  .b-out .stackv{gap:7px}.b-out .seg button{min-height:34px;padding:3px 9px;font-size:14px}.b-out .hdl>.row{order:0}.b-out .hdl>.row .btn{min-height:36px;padding:3px 12px;font-size:14px;flex:1}.code pre{font-size:12.5px;line-height:1.45;padding:10px 12px}
+  .cir.small{text-align:center}.cir.small .circuit{width:auto!important;max-width:100%;max-height:26dvh;margin:auto}.bars{gap:3px}.bars div{grid-template-columns:104px 1fr 66px;font-size:14px}.bars i{height:11px}.b-out .stackv>p.small{font-size:13px}
+  .why{padding:9px 12px}.t{font-size:14px}.t td,.t th{padding-block:4px}
+
+  /* Lessons, practice, daily puzzle and exam: the map takes whatever height is left. */
+  .wrap:has(.tall){min-height:calc(100dvh - var(--top) - var(--nav) - env(safe-area-inset-top) - var(--sb));display:flex;flex-direction:column}
+  .wrap:has(.tall)>[data-q],.wrap:has(.tall)>[data-b]{flex:1;display:flex;flex-direction:column}
+  .lesson:has(.tall){flex:1;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding-block:4px 6px}.lesson .tall{flex:1 1 0;height:auto;min-height:215px}
+  .lesson>.stackv>[data-hint]:empty,.lesson>.stackv>[data-say]:empty,.lesson>.stackv>[data-in]:empty,.lesson>.stackv>[data-btns]:empty{display:none}
+  .lhead{padding-top:6px;gap:4px 10px;flex-wrap:nowrap}.lhead h1{font-size:20px!important}.lhead .row{gap:6px;flex-wrap:nowrap}.lhead.prac h1{position:absolute;left:-999px}.lhead.prac .row{width:100%;justify-content:space-between}.lhead .seg button{min-height:36px;padding:4px 7px;font-size:14px}
+  .ask{font-size:17px}[data-btns] .btn,.say .btn{min-height:42px;padding:5px 11px;font-size:15px}[data-btns]{gap:6px;flex-wrap:nowrap}.lesson:has(.tall) .opts{grid-template-columns:1fr 1fr;gap:6px}.opts button{min-height:44px;padding:6px 12px}.lesson:has(.tall) .opts button{font-size:15px;line-height:1.25}
+  .tops{grid-template-columns:1fr 1fr}.section.stackv{gap:9px}.say .opts button{min-height:38px!important;padding:3px 10px;font-size:14px!important}.say .opts button:last-child:nth-child(odd){grid-column:1/-1}.say{padding:9px 12px;gap:6px;font-size:15px}.hint{padding:7px 11px;font-size:15px}
+  [data-b]>.stackv{gap:6px;padding-top:4px!important}[data-b] .seg button{padding:4px 8px}.qnav button{width:38px;height:38px}.lists{gap:8px;grid-template-columns:1fr 1fr}
+
+  /* Learn */
+  .hero .wrap{padding-block:12px;gap:6px}.hero h1{font-size:23px}.hero p{font-size:15px}.hero .stackv{gap:8px}.foldctl{gap:0}.foldctl input{height:26px}.stops button{min-height:36px;padding:4px 2px}.hero p.foldnote{min-height:0;font-size:13px}
+  .section{padding-block:10px}.section>h2{font-size:18px;margin-bottom:8px}.path{gap:6px}.path .new .small,.hero .long{display:none}.path button{min-height:46px;padding:6px 11px;align-content:center;gap:4px;border-radius:11px}.path b{font-size:14px;line-height:1.2}.path .small{font-size:12.5px;line-height:1.2;display:block}.path .meter{margin-top:3px!important;height:4px}
+  .goals{gap:7px}.goals button,.pick button{padding:7px 13px;gap:0}.goals b{font-size:16px}.goals span{font-size:14px;line-height:1.35}.goals.more{grid-template-columns:repeat(3,1fr)}.goals.more span{display:none}.goals.more button{place-items:center;text-align:center;padding:10px 6px}.goals.more b{font-size:14px}
+
+  /* Keyboard open: keep only the answer, the map and the boxes being filled in. */
+  .kb{--top:0px;--nav:0px}.kb .top,.kb .b-tabs,.kb .mapbar,.kb .two,.kb [data-r=acts],.kb .b-out .code,.kb .lhead{display:none!important}.kb .work{min-height:0}.kb .bench{grid-template-rows:minmax(90px,1fr) 0 auto!important}.kb .lesson .tall{min-height:110px}
+}
+@media(max-width:374px){.brand span{display:none}.b-tabs .seg button{padding-inline:4px;font-size:13.5px}}
+@media(max-width:759px) and (max-height:700px){.hero p.foldnote{display:none}.hero .wrap{padding-block:8px}.section{padding-block:6px}.goals button{padding-block:5px}.goals.more button{padding:6px 4px}.goals.more b{font-size:13px;line-height:1.2}}

@@ -20,6 +20,10 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* private mode: the app still works */ } }
   const calm = () => document.documentElement.classList.toggle('calm', S.settings.calm); calm();
 
+  /* Phones: one flag for the narrow layout, and one for when the on-screen keyboard is open. */
+  const phone = matchMedia('(max-width:759px)');
+  { let w = 0, tall = 0; const size = () => { if (innerWidth !== w) { w = innerWidth; tall = 0; } tall = Math.max(tall, innerHeight); const a = document.activeElement; document.documentElement.classList.toggle('kb', phone.matches && tall - innerHeight > 130 && !!a && /INPUT|TEXTAREA/.test(a.tagName)); }; size(); addEventListener('resize', size); }
+
   /* ---------- Small tools ---------- */
   let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
   function copy(text, what) {
@@ -54,7 +58,7 @@
   /* A map in the page. Shows 3D or flat, with a switch. */
   function mountMap(host, opts) {
     let o = opts, b = null, dead = false, asked = 0;
-    host.innerHTML = `<div class="mapbox"><div class="stage"></div><div class="mapbar"></div></div>`;
+    host.innerHTML = `<div class="mapbox${o.n > 4 ? ' big' : ''}"><div class="stage"></div><div class="mapbar"></div></div>`;
     const frame = host.closest('[data-fig],[data-m],[data-pad],[data-f]'); if (frame) frame.classList.add('fit', 'tall');
     const stage = $('.stage', host), bar = $('.mapbar', host), full = () => Object.assign({ layout: layoutOpts() }, o);
     const flat = () => { const f = document.activeElement && stage.contains(document.activeElement) ? document.activeElement.dataset.pos : null; stage.innerHTML = D.flatMap(full()); if (f) { $$('[data-pos]', stage).forEach(c => { c.tabIndex = c.dataset.pos === f ? 0 : -1; }); const c = $(`[data-pos="${f}"]`, stage); c && c.focus(); } };
@@ -79,7 +83,7 @@
       $$('[data-pos]', stage).forEach(q => { q.tabIndex = -1; }); const t = $(`[data-pos="${mod.join()}"]`, stage); t.tabIndex = 0; t.focus();
     };
     const api = {
-      update(p) { const n = o.n; o = Object.assign({}, o, p); if (b) b.update(full()); else flat(); if (n !== o.n) tools(); }, redo: show,
+      update(p) { const n = o.n; o = Object.assign({}, o, p); if (b) b.update(full()); else flat(); if (n !== o.n) { $('.mapbox', host).classList.toggle('big', o.n > 4); tools(); } }, redo: show,
       pause() { asked++; if (b) { drop(); flat(); tools(); } }, destroy() { dead = true; drop(); live.delete(api); }
     };
     live.add(api); show(); return api;
@@ -164,16 +168,17 @@
     function all(input) { save(); res = solved(P.form); if (input !== false) { controls(); inputs(); } board(); live2(); acts(); }
     function live2() { readout(); why(); tabs(); output(); }
 
-    function controls() { part('ctl').innerHTML = seg('mode', [['solve', 'Solve it for me'], ['try', 'Let me group']], P.mode, 'Who draws the groups') + `<div class="two"><select id="how" aria-label="How to enter the problem">${[['ask', 'Question'], ['map', 'Tap the map'], ['table', 'Truth table'], ['min', 'Minterms'], ['max', 'Maxterms'], ['expr', 'Expression']].map(([v, t]) => `<option value="${v}" ${P.input === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select id="nv" aria-label="Number of variables">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${P.n === n ? 'selected' : ''}>${n} variables</option>`).join('')}</select></div>`; }
+    function controls() { part('ctl').innerHTML = seg('mode', [['solve', 'Solve it for me'], ['try', 'Let me group']], P.mode, 'Who draws the groups') + `<div class="two"><select id="md" class="sm" aria-label="Who draws the groups"><option value="solve">Solve it</option><option value="try" ${mine() ? 'selected' : ''}>I group</option></select><select id="how" aria-label="How to enter the problem">${[['ask', 'Question'], ['map', 'Tap the map'], ['table', 'Truth table'], ['min', 'Minterms'], ['max', 'Maxterms'], ['expr', 'Expression']].map(([v, t]) => `<option value="${v}" ${P.input === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select id="nv" aria-label="Number of variables">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${P.n === n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div>`; }
     /* Small screens show one panel at a time under the map. */
     const show = p => { pane = p; $('.bench', el).dataset.pane = p; ptabs(); };
     function ptabs() { part('ptabs').innerHTML = seg('pane', [['ask', 'Question'], ['why', mine() ? 'Check' : 'Why'], ['circuit', 'Circuit'], ['verilog', 'Verilog'], ['vhdl', 'VHDL'], ['steps', 'Steps']], pane === 'out' ? P.tab : pane, 'Panel'); }
+    const tight = s => phone.matches ? s.replace(/, /g, ',') : s;
     const listText = v => K.pick(P.table, v).join(', ');
     function inputs() {
       const I = P.input; let h = '';
       if (I === 'map') h += `<p class="mute small" style="margin-top:8px">${mine() ? 'Tap the cells of one group, then add it. Switch back to change the map.' : 'Tap a cell to change it from 0 to 1 to X.'}</p>`;
       if (I === 'ask') {
-        if (!texts) texts = [listText(P.kind === 'M' ? 0 : 1), listText(2), P.names.join(', '), outName()];
+        if (!texts) texts = [tight(listText(P.kind === 'M' ? 0 : 1)), tight(listText(2)), P.names.join(', '), outName()];
         const f = (id, i, label, more) => `<input class="code" id="${id}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${label}" value="${esc(texts[i])}" ${more}>`;
         h += `<div class="ask-eq"><div class="eq">${f('qf', 3, 'Function name', 'maxlength="12"')}<b>(</b>${f('qv', 2, 'Variables', 'placeholder="A, B, C, D"')}<b>)&nbsp;=</b></div><div class="eq cells">${seg('kind', [['m', 'Σm'], ['M', 'ΠM']], P.kind, 'List of minterms or maxterms')}<b>(</b>${f('qc', 0, P.kind === 'M' ? 'Cells that are 0' : 'Cells that are 1', 'inputmode="decimal" placeholder="0, 2, 5"')}<b>)</b></div><div class="eq"><b class="dc">${P.kind === 'M' ? '· d' : '+ d'}</b><b>(</b>${f('qx', 1, "Don't cares", 'inputmode="decimal" placeholder="none"')}<b>)</b></div></div><p class="mute small">${P.kind === 'M' ? 'ΠM lists the 0s' : 'Σm lists the 1s'}, and d lists the don't cares.</p>`;
       }
@@ -214,7 +219,7 @@
         map = mountMap(h, { n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit, tap });
       } else if (map) map.update({ n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit });
     }
-    function acts() { part('acts').innerHTML = `<button class="btn" type="button" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button class="btn" type="button" data-act="redo" ${redo.length ? '' : 'disabled'}>Redo</button><button class="btn" type="button" data-act="clear">Clear</button><button class="btn" type="button" data-act="random">Random</button><button class="btn" type="button" data-act="presets">Examples</button><button class="btn" type="button" data-act="png">Save image</button>`; }
+    function acts() { part('acts').innerHTML = `<button class="btn" type="button" data-act="undo" ${undo.length ? '' : 'disabled'}>Undo</button><button class="btn" type="button" data-act="redo" ${redo.length ? '' : 'disabled'}>Redo</button><button class="btn" type="button" data-act="clear">Clear</button><button class="btn" type="button" data-act="random">Random</button><button class="btn" type="button" data-act="presets">Examples</button><button class="btn" type="button" data-act="png" aria-label="Save image"><span class="lg">Save image</span><span class="sm">Image</span></button>`; }
     function readout() {
       const s = shown(), form = mine() ? 'sop' : P.form; part('form').innerHTML = mine() ? '<span class="mute" style="color:#c3cee4;font-weight:500">Your answer</span>' : seg('form', [['sop', 'SOP'], ['pos', 'POS']], P.form, 'Answer form');
       const F = `<span class="op">${esc(outName())} =</span> `; let h;
@@ -252,7 +257,7 @@
       if (P.tab === 'circuit') {
         const cs = s.cubes.filter(Boolean), c = D.circuit(cs, P.n, P.names, form, outName(), s.constant); const g = s.constant === null ? K.gates(cs, P.n, form) : { not: 0, and: 0, or: 0, total: 0 };
         const cells = K.pick(P.table, form === 'pos' ? 0 : 1), b = K.plainGates(cells, P.n, form), top = Math.max(1, b.total, g.total);
-        o.innerHTML = c ? `<div class="stackv"><div class="scroll">${D.circuitSVG(c)}</div>${s.constant === null ? `<div class="bars"><div><span>No grouping</span><i style="width:${b.total / top * 100}%"></i><b>${b.total} gate${b.total === 1 ? '' : 's'}</b></div><div class="after"><span>After grouping</span><i style="width:${g.total / top * 100}%"></i><b>${g.total} gate${g.total === 1 ? '' : 's'}</b></div></div><p class="mute small">${g.not} NOT, ${g.and} AND and ${g.or} OR. A NOT gate is shared, so each letter needs only one.</p>` : ''}</div>` : '<p class="mute">Draw a group to build the circuit.</p>'; light();
+        o.innerHTML = c ? `<div class="stackv"><div class="scroll cir${c.h < 330 ? ' small' : ''}">${D.circuitSVG(c)}</div>${s.constant === null ? `<div class="bars"><div><span>No grouping</span><i style="width:${b.total / top * 100}%"></i><b>${b.total} gate${b.total === 1 ? '' : 's'}</b></div><div class="after"><span>After grouping</span><i style="width:${g.total / top * 100}%"></i><b>${g.total} gate${g.total === 1 ? '' : 's'}</b></div></div><p class="mute small">${g.not} NOT, ${g.and} AND and ${g.or} OR. A NOT gate is shared, so each letter needs only one.</p>` : ''}</div>` : '<p class="mute">Draw a group to build the circuit.</p>'; light();
       } else if (P.tab === 'steps') o.innerHTML = steps();
       else {
         const lang = P.tab, bad = K.nameProblem(P.module), code = hdlFor(lang);
@@ -275,16 +280,18 @@
         <p class="mute small">In a textbook: these are the prime implicants, and the ones marked Keep are essential.</p><div>${teach('minterms')}${teach('gray')}</div></div>`;
     }
     function light() { $$('.ct', el).forEach(c => { const i = +c.dataset.g; c.classList.toggle('on', hl === i); c.classList.toggle('off', hl !== null && hl !== i); }); $$('.term', el).forEach((t, i) => t.setAttribute('aria-pressed', hl === i)); }
+    function setMode(v) { P.mode = v; hl = null; lit = null; verdict = null; if (v === 'try') P.form = 'sop'; all(true); show(v === 'try' ? 'why' : 'ask'); }
     function setHl(i) { hl = i; if (map) map.update({ hl }); else if (pad) pad.map.update({ hl }); light(); why(); if (i !== null) show('why'); }
     el.addEventListener('change', e => {
       const v = e.target.value;
       if (e.target.id === 'nv') { const n = +v, t = Array(1 << n).fill(0).map((_, i) => P.table[i] || 0); if (n !== P.n) { lit = null; change({ n, table: t }); } }
+      if (e.target.id === 'md') setMode(v);
       if (e.target.id === 'how') { P.input = v; texts = null; error = null; if (v === 'expr') P.expr = K.answerText(solved(P.form), P.n, P.names, P.form); save(); inputs(); }
     });
     el.addEventListener('click', async e => {
       const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, v = b.dataset.v;
       if (a === 'form') { P.form = v; pick = 0; hl = null; all(false); }
-      if (a === 'mode') { P.mode = v; hl = null; lit = null; verdict = null; if (v === 'try') P.form = 'sop'; all(true); show(v === 'try' ? 'why' : 'ask'); }
+      if (a === 'mode') setMode(v);
       if (a === 'pane') { if (v === 'ask' || v === 'why') show(v); else { P.tab = v; save(); show('out'); tabs(); output(); } }
       if (a === 'kind') { P.kind = v; inputs(); typed(); }
       if (a === 'row') { const t = P.table.slice(); t[+v] = (t[+v] + 1) % 3; const y = $('.tt', el).scrollTop; change({ table: t }); const q = $('.tt', el); q.scrollTop = y; $(`[data-act=row][data-v="${v}"]`, q).focus({ preventScroll: true }); }
@@ -317,15 +324,15 @@
   const skillState = id => { const k = S.skills[id]; if (!k || k.score === null) return ['New', 0]; if (k.secure) return ['Secure', 100]; const s = Math.round(k.score); if (k.due) return [k.due <= today() ? 'Review is due' : `Review on ${niceDay(k.due)}`, s]; return [`Score ${s}`, s]; };
   views.learn = el => {
     if (!S.goal) {
-      el.innerHTML = `<section class="hero"><div class="wrap"><div class="stackv"><h1>Learn K-maps by folding one</h1><p>Drag the slider. A truth table becomes a map, and the map becomes a ring where the edges really touch.</p></div><div data-fold></div></div></section><div class="wrap section"><h2>What is your goal?</h2><div class="goals"><button type="button" data-goal="scratch"><b>Learn from scratch</b><span>Full lessons in order, from binary digits to 6 variables.</span></button><button type="button" data-goal="exam"><b>Exam soon</b><span>Set the date, find your first gap, and practise with timed papers.</span></button><button type="button" data-goal="refresh"><b>Refresh for work</b><span>No quiz. Pick any topic, or go straight to the calculator.</span></button></div></div>`;
-      mountFold($('[data-fold]', el), { play: true, cap: .36 });
+      el.innerHTML = `<section class="hero"><div class="wrap"><div class="stackv"><h1>Learn K-maps by folding one</h1><p class="long">Drag the slider. A truth table becomes a map, and the map becomes a ring where the edges really touch.</p></div><div data-fold></div></div></section><div class="wrap section"><h2>What is your goal?</h2><div class="goals"><button type="button" data-goal="scratch"><b>Learn from scratch</b><span>Lessons in order, from binary digits up.</span></button><button type="button" data-goal="exam"><b>Exam soon</b><span>Set the date and practise timed papers.</span></button><button type="button" data-goal="refresh"><b>Refresh for work</b><span>No quiz. Pick any topic you like.</span></button></div></div>`;
+      mountFold($('[data-fold]', el), { play: true, cap: phone.matches ? .24 : .36 });
       $('.goals', el).onclick = e => { const b = e.target.closest('[data-goal]'); if (b) setGoal(b.dataset.goal); }; return;
     }
     const due = L.dueNow(S, today()), next = L.nextSkill(S), running = S.exam && !S.exam.result;
     el.innerHTML = `<section class="hero"><div class="wrap"><div class="stackv"><h1>${next ? next.name : 'Every skill is finished'}</h1><p>${next ? L.LESSONS[next.id][0] : 'Keep them fresh with reviews and mixed practice.'}</p><div class="row">${due.length ? `<button class="btn main" type="button" data-l="review">Review ${due.length} skill${due.length > 1 ? 's' : ''}</button>` : ''}${next ? `<button class="btn ${due.length ? '' : 'main'}" type="button" data-l="next">${S.skills[next.id] && S.skills[next.id].score !== null ? 'Continue' : 'Start'} lesson</button>` : ''}${S.goal === 'exam' || running ? `<a class="btn" href="#exam">${running ? 'Return to your exam' : 'Exam mode'}</a>` : ''}${!S.quiz && S.goal !== 'refresh' ? '<a class="btn" href="#quiz">Find my level</a>' : ''}</div>${S.examDate && S.examDate >= today() ? `<p>Your exam is on ${niceDay(S.examDate)}.</p>` : ''}</div><div data-fold></div></div></section>
-      <div class="wrap section"><h2>Topics</h2><ol class="path">${L.SKILLS.map(s => { const [t, v] = skillState(s.id), k = S.skills[s.id]; return `<li class="${k && k.done ? 'done' : ''} ${next && next.id === s.id ? 'next' : ''}"><button type="button" data-topic="${s.id}"><b>${s.name}</b><span><span class="mute small">${t}</span><span class="meter" style="display:block;margin-top:6px"><i style="width:${v}%"></i></span></span></button></li>`; }).join('')}</ol><p class="mute small" style="margin-top:12px">Every topic is open. Each one builds on those before it.</p></div>
-      <div class="wrap section" style="padding-top:0"><h2>More ways to learn</h2><div class="goals"><button type="button" data-href="practice"><b>Practice</b><span>New maps built around the mistake you make most.</span></button><button type="button" data-href="folding"><b>Folding map</b><span>See why the edges and corners touch.</span></button><button type="button" data-href="memory"><b>What we remember</b><span>See or delete everything saved on this device.</span></button></div></div>`;
-    mountFold($('[data-fold]', el), { t: 3, cap: .3 });
+      <div class="wrap section"><h2>Topics</h2><ol class="path">${L.SKILLS.map(s => { const [t, v] = skillState(s.id), k = S.skills[s.id]; return `<li class="${t === 'New' ? 'new' : ''} ${k && k.done ? 'done' : ''} ${next && next.id === s.id ? 'next' : ''}"><button type="button" data-topic="${s.id}"><b>${s.name}</b><span><span class="mute small">${t}</span><span class="meter" style="display:block;margin-top:6px"><i style="width:${v}%"></i></span></span></button></li>`; }).join('')}</ol><p class="mute small about" style="margin-top:12px">Every topic is open. Each one builds on those before it.</p></div>
+      <div class="wrap section" style="padding-top:0"><h2>More ways to learn</h2><div class="goals more"><button type="button" data-href="practice"><b>Practice</b><span>New maps built around the mistake you make most.</span></button><button type="button" data-href="folding"><b>Folding map</b><span>See why the edges and corners touch.</span></button><button type="button" data-href="memory"><b>What we remember</b><span>See or delete everything saved on this device.</span></button></div></div>`;
+    if (phone.matches) $('[data-fold]', el).remove(); else mountFold($('[data-fold]', el), { t: 3, cap: .3 });
     el.onclick = e => { const b = e.target.closest('[data-l],[data-topic],[data-href]'); if (!b) return; if (b.dataset.href) return go(b.dataset.href); if (b.dataset.topic) return openTopic(b.dataset.topic); b.dataset.l === 'next' ? openTopic(next.id, true) : startReviews(); };
   };
   function setGoal(g) {
@@ -369,7 +376,7 @@
     const [head, pts, f] = L.LESSONS[R.id];
     el.innerHTML = `<div class="wrap">${lessonHead()}<div class="lesson"><div data-f></div><div class="stackv"><h2>${head}</h2><ul class="points">${pts.map(p => `<li>${p}</li>`).join('')}</ul><div class="row"><button class="btn main" type="button" data-go>Try a question</button>${L.skill(R.id).n ? '<button class="btn" type="button" data-calc>Open in the calculator</button>' : ''}</div></div></div></div>`;
     const h = $('[data-f]', el);
-    if (f.kind === 'fold') mountFold(h, { n: f.n, t: 0, play: true });
+    if (f.kind === 'fold') mountFold(h, { n: f.n, t: 0, play: true, cap: phone.matches ? .32 : .5 });
     else if (f.kind === 'map') { const t = K.listTable(f.ones.join(), (f.xs || []).join(), f.n, 1); mountMap(h, { n: f.n, table: t, groups: L.asGroups(K.solveTable(t, f.n, 'sop').best, f.n) }); $('[data-calc]', el) && ($('[data-calc]', el).onclick = () => toCalc(f.n, t)); }
     else h.innerHTML = figure(f);
     if (f.kind === 'fold' && $('[data-calc]', el)) $('[data-calc]', el).onclick = () => toCalc(3, K.listTable('0,2,4,6', '', 3, 1));
@@ -478,8 +485,8 @@
   let prac = { mode: 'draw', n: 4 };
   views.practice = el => {
     R = null; const top = L.topMistake(S);
-    el.innerHTML = `<div class="wrap"><div class="lhead"><h1>Practice</h1><div class="row"><div data-mode></div><div data-size></div></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
-    const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', 'Draw groups'], ['find', 'Find the mistake']], prac.mode, 'Practice mode'); $('[data-size]', el).innerHTML = seg('z', [3, 4, 5, 6].map(n => [n, n + (n === 3 ? ' variables' : '')]), prac.n, 'Variables'); };
+    el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><div data-size></div></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
+    const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', 'Draw groups'], ['find', 'Find the mistake']], prac.mode, 'Practice mode'); $('[data-size]', el).innerHTML = seg('z', [3, 4, 5, 6].map(n => [n, n + (n === 3 && !phone.matches ? ' variables' : '')]), prac.n, 'Variables'); };
     const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.practice(S, prac.n), { after: deal }); };
     function find(h) {
       const b = L.broken(prac.n), t0 = performance.now(); let done = false;
@@ -515,7 +522,7 @@
     const E = S.exam;
     if (!E) {
       const tops = L.SKILLS.filter(s => s.n);
-      el.innerHTML = `<div class="wrap section stackv" style="max-width:760px;margin-left:auto;margin-right:auto"><h1>Exam mode</h1><p>A timed paper with no hints. Each question is out of 10: fill the map (3), draw the groups (4), read the terms (2) and write the final answer (1). One early slip is counted once.</p><fieldset style="border:0;padding:0;margin:0"><legend><h3>Topics</h3></legend><div class="tops">${tops.map(s => `<label class="check"><input type="checkbox" value="${s.id}" ${['map3', 'map4', 'dontcare'].includes(s.id) ? 'checked' : ''}>${s.name}</label>`).join('')}</div></fieldset><div class="lists"><label class="f">Questions<select id="eq">${[1, 2, 3, 5, 8].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f">Time<select id="et">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div><div><button class="btn main" type="button" data-start>Start the paper</button></div></div>`;
+      el.innerHTML = `<div class="wrap section stackv" style="max-width:760px;margin-left:auto;margin-right:auto"><h1>Exam mode</h1><p>Timed, with no hints. Marks out of 10: map 3, groups 4, terms 2, final answer 1. One early slip is counted once.</p><fieldset style="border:0;padding:0;margin:0"><legend><h3>Topics</h3></legend><div class="tops">${tops.map(s => `<label class="check"><input type="checkbox" value="${s.id}" ${['map3', 'map4', 'dontcare'].includes(s.id) ? 'checked' : ''}>${s.name}</label>`).join('')}</div></fieldset><div class="lists"><label class="f">Questions<select id="eq">${[1, 2, 3, 5, 8].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f">Time<select id="et">${[10, 15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div><div><button class="btn main" type="button" data-start>Start the paper</button></div></div>`;
       $('[data-start]', el).onclick = () => { const ids = $$('fieldset input:checked', el).map(i => i.value); if (!ids.length) return toast('Choose at least one topic'); S.exam = { qs: L.paper(ids, +$('#eq').value), end: Date.now() + $('#et').value * 60000, at: 0, step: 0, result: null }; save(); route(); }; return;
     }
     if (E.result) return results(el, E);

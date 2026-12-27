@@ -51,7 +51,7 @@ class View {
   size() {
     const w = this.host.clientWidth; if (!w) return;
     // In a one-screen layout the page sets the height. Elsewhere it follows the width.
-    const h = this.fit() ? this.host.clientHeight : Math.round(Math.min(w * this.ratio(w), Math.max(230, innerHeight * this.cap))); if (!h) return;
+    const h = this.fit() ? this.host.clientHeight : Math.round(Math.min(w * this.ratio(w), Math.max(150, innerHeight * this.cap))); if (!h) return;
     if (w === this.w && h === this.h) return this.draw();
     this.w = w; this.h = h; this.gl.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.resized && this.resized(w); this.draw();
   }
