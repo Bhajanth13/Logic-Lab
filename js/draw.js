@@ -63,6 +63,7 @@
           return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="13"/>`;
         }).join('') + '</g>';
       });
+      if (o.hint) { const ps = pieces(o.hint, m, o.n); if (ps) g += `<g class="hintline g${(o.groups || []).length % COLORS}">` + ps.map(({ r, q }) => { const x0 = PAD + q.a * C + (q.lo ? -30 : 5), x1 = PAD + (q.b + 1) * C + (q.hi ? 30 : -5), y0 = PAD + r.a * C + (r.lo ? -30 : 5), y1 = PAD + (r.b + 1) * C + (r.hi ? 30 : -5); return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="13"/>`; }).join('') + '</g>'; }
       const lab = (v, x, y, a) => `<text class="ax" x="${x}" y="${y}" text-anchor="${a}">${v}</text>`;
       const clip = `cp${flatMap.id = (flatMap.id || 0) + 1}`;
       return `<figure>${L.maps.length > 1 ? `<figcaption>${mapTitle(m, names)}</figcaption>` : ''}<svg class="kmap" viewBox="0 0 ${W} ${H}" ${o.tap ? 'role="group"' : 'role="img"'} aria-label="K-map${m.fixed.length ? ' for ' + mapTitle(m, names) : ''}">

@@ -7,7 +7,7 @@ for (const s of L.SKILLS) for (const lv of [1, 2, 3]) for (let i = 0; i < 150; i
   const q = L.question(s.id, lv, r);
   if (q.kind === 'choice') { assert.equal(q.options.filter(o => o.ok).length, 1, s.id + lv + q.ask); assert.equal(new Set(q.options.map(o => o.t)).size, q.options.length); assert.ok(q.options.length >= 2); assert.ok(q.options.filter(o => !o.ok).every(o => o.why), q.ask); }
   if (q.kind === 'text') { assert.ok(L.markText(q, q.answer).ok, q.ask + q.answer); assert.ok(!L.markText(q, q.num ? '99' : 'AB+').ok); }
-  if (q.kind === 'draw') { const g = q.res.best.map(b => K.cubeCells(b, q.n)); assert.ok(K.check(g, q.table, q.n).ok); q.given.forEach(x => assert.ok(g.some(y => y.join() === x.join()))); assert.ok(L.mapHints(q, []).text.every(Boolean)); }
+  if (q.kind === 'draw') { const g = q.res.best.map(b => K.cubeCells(b, q.n)); assert.ok(K.check(g, q.table, q.n).ok); q.given.forEach(x => assert.ok(g.some(y => y.join() === x.join()))); let have = q.given.slice(), h, k = 0; while ((h = L.nextHint(q.res, q.n, have))) { have.push(h); assert.ok(++k < 40); } assert.ok(K.check(have, q.table, q.n).ok); }
 }
 log('questions for ten skills at three levels');
 
@@ -33,7 +33,7 @@ log('5 quick or 8 slower right answers finish a skill; median questions at 95/85
 log('reviews, exam date and placement quiz');
 
 // Daily puzzle: same date, same map. Exam: a perfect paper gets 10, one wrong cell loses one mark.
-for (let i = 0; i < 60; i++) { const d = L.plus('2026-12-27', i), a = L.daily(d), b = L.daily(d); assert.deepEqual(a.table, b.table); assert.equal(a.res.constant, null); }
+for (let i = 0; i < 60; i++) { const d = L.plus('2026-12-27', i), a = L.daily(d), b = L.daily(d); assert.deepEqual(a.table, b.table); assert.equal(a.res.constant, null); for (const n of [2, 3, 4, 5, 6]) { const p = L.daily(d, n); assert.equal(p.n, n, d + n); assert.deepEqual(p.table, L.daily(d, n).table); assert.equal(p.res.constant, null); } assert.deepEqual(L.daily(d, L.dailySize(d)).table, a.table); }
 for (const id of ['map3', 'map4', 'dontcare', 'map5']) { const Q = L.paper([id], 1, r)[0], fill = t => { Q.map = t; const s = K.solveTable(t, Q.n, 'sop'); Q.groups = s.best.map(g => K.cubeCells(g, Q.n)); Q.terms = s.best.map(g => K.termText(g, Q.n)); Q.final = K.answerText(s, Q.n); };
   fill(Q.table.slice()); assert.equal(L.markPaper(Q).total, 10); const w = Q.table.slice(); const z = w.indexOf(0); w[z] = 1; fill(w); assert.equal(L.markPaper(Q).total, 9); }
 log('daily puzzle and exam marking');

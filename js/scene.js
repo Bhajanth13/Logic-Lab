@@ -231,7 +231,22 @@ export function board(host, o) {
       });
       paintGroups.key = key; paintGroups.sigs = sigs; posts();
     }
-    shade();
+    shade(); paintHint();
+  }
+  /* The hint: a dotted outline that draws itself around the group, in the colour the group will get. */
+  let beads = [];
+  function paintHint() {
+    const key = o.hint ? o.hint.join() + '|' + (o.groups || []).length + built + (o.hintRun || 0) : ''; if (key === paintHint.key) return; paintHint.key = key;
+    beads.forEach(b => { b.parent && b.parent.remove(b); b.geometry.dispose(); b.material.dispose(); b.dispose(); }); beads = []; if (!o.hint) return;
+    const R = L.rows.length, Q = L.cols.length, col = new T.Color(css(`--g${(o.groups || []).length % D.COLORS}`)), at = new T.Matrix4();
+    L.maps.forEach((m, mi) => (D.pieces(o.hint, m, o.n) || []).forEach(({ r, q }) => {
+      const out = .15, ins = .05, x0 = q.a - Q / 2 + (q.lo ? -out : ins), x1 = q.b + 1 - Q / 2 + (q.hi ? out : -ins), z0 = r.a - R / 2 + (r.lo ? -out : ins), z1 = r.b + 1 - R / 2 + (r.hi ? out : -ins);
+      const sh = roundRect(x0, -z1, x1, -z0, .2), n = Math.round(sh.getLength() / .19);
+      const pts = sh.getSpacedPoints(n).slice(0, -1).filter(p => !((q.lo && p.x < x0 + .19) || (q.hi && p.x > x1 - .19) || (r.lo && -p.y < z0 + .19) || (r.hi && -p.y > z1 - .19)));
+      const b = new T.InstancedMesh(new T.SphereGeometry(.062, 12, 10), new T.MeshStandardMaterial({ color: col, roughness: .35 }), pts.length); b.castShadow = true; b.frustumCulled = false;
+      pts.forEach((p, i) => b.setMatrixAt(i, at.makeTranslation(p.x, .56, -p.y))); b.count = 0; spots[mi].add(b); beads.push(b);
+      V.tween(750, t => { b.count = Math.round(pts.length * t); });
+    }));
   }
   function shade() {
     const h = o.hl === undefined || o.hl === null ? -1 : o.hl;
@@ -253,10 +268,10 @@ export function board(host, o) {
   V.hover = e => { const c = o.tap ? cellAt(e) : -1; V.canvas.style.cursor = c >= 0 ? 'pointer' : 'grab'; if (c === hot) return; if (tiles[hot]) lift(hot, 0); hot = c; if (c >= 0) lift(c, .07); };
   V.leave = () => { if (tiles[hot]) lift(hot, 0); hot = -1; };
   const lift = (c, y) => { const q = tiles[c], a = q.t.position.y; if (q.up) V.tweens.delete(q.up); q.up = V.tween(130, t => { q.t.position.y = mix(a, y, t); seat(q); }); };
-  const mq = matchMedia('(prefers-color-scheme: dark)'), re = () => { paintGroups.key = ''; paint(); }; mq.addEventListener('change', re);
+  const mq = matchMedia('(prefers-color-scheme: dark)'), re = () => { paintGroups.key = ''; paintHint.key = null; paint(); }; mq.addEventListener('change', re);
   const mo = new MutationObserver(re); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-  paintGroups.key = ''; paintGroups.sigs = []; V.box = extent(); paint(); V.w = 0; V.size();
+  paintHint.key = ''; paintGroups.key = ''; paintGroups.sigs = []; V.box = extent(); paint(); V.w = 0; V.size();
   return {
     update(next) { const n = o.n; o = next; if (n !== o.n) { stacked = false; V.theta = 0; V.phi = V.home.phi; paintGroups.sigs = []; L = null; } paint(); if (n !== o.n) { V.w = 0; V.size(); } },
     reset() { V.reset(stacked ? 1 : undefined); }, top() { V.reset(.02); }, get stacked() { return stacked; },

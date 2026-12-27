@@ -84,6 +84,7 @@
     };
     const api = {
       update(p) { const n = o.n; o = Object.assign({}, o, p); if (b) b.update(full()); else flat(); if (n !== o.n) { $('.mapbox', host).classList.toggle('big', o.n > 4); tools(); } }, redo: show,
+      say(t) { let l = $('.sr', host); if (!l) { l = document.createElement('p'); l.className = 'sr'; l.setAttribute('aria-live', 'polite'); host.append(l); } l.textContent = t; },
       pause() { asked++; if (b) { drop(); flat(); tools(); } }, destroy() { dead = true; drop(); live.delete(api); }
     };
     live.add(api); show(); return api;
@@ -104,13 +105,15 @@
 
   /* ---------- Drawing groups by hand ---------- */
   function mountPad(host, o) {
-    const n = o.n, names = o.names || K.LETTERS.slice(0, n); let groups = (o.groups || []).map(g => g.slice()), sel = [], bad = null, hl = null;
+    const n = o.n, names = o.names || K.LETTERS.slice(0, n); let groups = (o.groups || []).map(g => g.slice()), sel = [], bad = null, hl = null, tip = null, run = 0;
     host.innerHTML = `<div class="pad"><div data-map></div><div class="row padbar"><button class="btn main" type="button" data-p="add">Add group</button><button class="btn" type="button" data-p="undo">Undo</button><button class="btn" type="button" data-p="clear">Clear</button><span class="mute small" data-count></span></div><div class="chips" data-list></div></div>`;
     const lock = o.groups ? o.groups.length : 0;
-    const view = () => ({ groups: groups.map((c, i) => ({ cells: c, color: i })), sel, hl, bad: bad || [] });
+    const view = () => ({ groups: groups.map((c, i) => ({ cells: c, color: i })), sel, hl, bad: bad || [], hint: tip, hintRun: run });
     const map = mountMap($('[data-map]', host), Object.assign({ n, names, table: o.table, tap: c => { if (o.locked && o.locked()) return; bad = null; hl = null; sel = sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c]; draw(); } }, view()));
     const name = g => { const c = K.cellsToCube(g, n); return c ? K.termText(c, n, names) : 'not a block'; };
+    const same = (a, b) => a.length === b.length && a.every(c => b.includes(c));
     function draw() {
+      if (tip && groups.some(g => same(g, tip))) tip = null;      // that group is drawn now
       map.update(view()); const add = $('[data-p=add]', host); add.disabled = !sel.length; add.textContent = sel.length ? `Add group of ${sel.length}` : 'Add group';
       $('[data-count]', host).textContent = sel.length ? '' : groups.length ? '' : 'Tap the cells of one group, then add it.'; $('[data-p=undo]', host).disabled = !sel.length && groups.length <= lock; $('[data-p=clear]', host).disabled = !sel.length && groups.length <= lock;
       $('[data-list]', host).innerHTML = groups.map((g, i) => `<span class="chip g${i % 8}">${o.hideTerms ? `Cells ${g.slice(0, 4).join(', ')}${g.length > 4 ? '...' : ''}` : name(g)}${i < lock ? '&nbsp;' : `<button type="button" data-x="${i}" aria-label="Remove group ${i + 1}">×</button>`}</span>`).join('');
@@ -125,7 +128,9 @@
       draw();
     });
     draw();
-    return { get groups() { return groups; }, get pending() { return sel.length; }, add(c) { groups.push(c.slice()); sel = []; draw(); }, set(g) { groups = g.map(q => q.slice()); sel = []; bad = null; hl = null; draw(); }, flag(r) { hl = r && r.group >= 0 ? r.group : null; bad = r && r.cell !== undefined ? [r.cell] : null; draw(); }, table(t) { o.table = t; map.update({ table: t }); }, map };
+    return { get groups() { return groups; }, get pending() { return sel.length; }, add(c) { groups.push(c.slice()); sel = []; draw(); }, set(g) { groups = g.map(q => q.slice()); sel = []; bad = null; hl = null; tip = null; draw(); },
+      /* Shows the next group as a dotted outline on the map. False when nothing is missing. */
+      hint(res) { const c = L.nextHint(res, n, groups); if (!c) return false; tip = c; run++; bad = null; hl = null; draw(); $('[data-count]', host).textContent = sel.length ? '' : 'Tap the cells inside the dotted line, then add the group.'; map.say(`Hint: cells ${c.join(', ')}`); return true; }, flag(r) { hl = r && r.group >= 0 ? r.group : null; bad = r && r.cell !== undefined ? [r.cell] : null; draw(); }, table(t) { o.table = t; map.update({ table: t }); }, map };
   }
 
   /* ---------- Router ---------- */
@@ -245,7 +250,7 @@
     const teach = (id, t) => `<button class="btn bare" type="button" data-act="teach" data-v="${id}">Teach me: ${t || L.skill(id).name}</button>`;
     function why() {
       const s = shown(), form = mine() ? 'sop' : P.form; let h = '';
-      if (mine()) { h = `<div class="row"><button class="btn main" type="button" data-act="check">Check my grouping</button></div>`; if (verdict) h += `<div class="say ${verdict.ok ? 'good' : ''}" style="margin-top:12px"><b>${verdict.ok ? 'Correct' : 'Not yet'}</b><span>${verdict.ok ? 'This is one of the shortest answers.' + (verdict.others ? ' There is another answer just as short.' : '') : verdict.msg}</span></div>`; }
+      if (mine()) { h = `<div class="row"><button class="btn main" type="button" data-act="check">Check my grouping</button><button class="btn" type="button" data-act="tip">Hint</button></div>`; if (verdict) h += `<div class="say ${verdict.ok ? 'good' : ''}" style="margin-top:12px"><b>${verdict.ok ? 'Correct' : 'Not yet'}</b><span>${verdict.ok ? 'This is one of the shortest answers.' + (verdict.others ? ' There is another answer just as short.' : '') : verdict.msg}</span></div>`; }
       const c = hl !== null ? s.cubes[hl] : null;
       if (c) {
         const cells = K.cubeCells(c, P.n);
@@ -319,6 +324,7 @@
       if (a === 'teach') openTopic(v);
       if (a === 'copycode') { copy(hdlFor(P.tab), P.tab === 'verilog' ? 'Verilog' : 'VHDL'); const t = $('span', b); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1600); }
       if (a === 'dlcode') saveFile(fileName(P.tab), hdlFor(P.tab));
+      if (a === 'tip' && !pad.hint(K.solveTable(P.table, P.n, 'sop'))) toast(pad.groups.length ? 'Every group you need is drawn. Remove any extra one.' : 'This map needs no groups');
       if (a === 'check') { if (pad.pending) toast('Add the selected cells as a group first'); else { verdict = K.check(pad.groups, P.table, P.n); pad.flag(verdict.ok ? null : verdict); verdict = K.check(pad.groups, P.table, P.n); why(); } }
       if (a === 'png') { const s = shown(), form = mine() ? 'sop' : P.form, cs = s.cubes.filter(Boolean), gs = mine() ? pad.groups.map((c, i) => ({ cells: c, color: i })) : groupsFor(), txt = s.constant === null ? cs.map(c => K.termText(c, P.n, P.names, form)).join(form === 'pos' ? '' : ' + ') : String(form === 'pos' ? 1 - s.constant : s.constant); try { saveFile('kmap.png', await D.toPNG(D.exportSVG({ n: P.n, names: P.names, table: P.table, groups: gs, layout: layoutOpts() }, `${outName()} = ${txt}`, D.circuit(cs, P.n, P.names, form, outName(), s.constant)))); } catch (_) { toast('The picture could not be made in this browser'); } }
     });
@@ -434,15 +440,20 @@
     else if (F) F.innerHTML = figure(q.fig);
     if (q.kind === 'choice') { I.innerHTML = `<div class="opts">${q.options.map((c, i) => `<button type="button" data-o="${i}" aria-pressed="false">${c.t.length < 14 && /[A-F'01]/.test(c.t) && !/\s\w{3}/.test(c.t) ? `<code>${esc(c.t)}</code>` : esc(c.t)}</button>`).join('')}</div>`; I.onclick = e => { const b = e.target.closest('[data-o]'); if (!b || over) return; chosen = +b.dataset.o; $$('[data-o]', I).forEach(x => x.setAttribute('aria-pressed', x === b)); btns(); }; }
     if (q.kind === 'text') { I.innerHTML = `<input class="code" type="text" id="ans" aria-label="Your answer" autocomplete="off" spellcheck="false" ${q.num ? 'inputmode="numeric"' : 'autocapitalize="characters"'}>`; const f = $('#ans', I); f.oninput = btns; if (matchMedia('(pointer:fine)').matches) f.focus({ preventScroll: true }); f.onkeydown = e => { if (e.key === 'Enter' && !over && f.value.trim()) submit(true); }; }
+    const onMap = q.kind === 'draw' || (q.kind === 'text' && q.res && fig);
     const ready = () => q.kind === 'choice' ? chosen !== null : q.kind === 'text' ? !!$('#ans', I).value.trim() : true;
     function btns() {
       if (over) return; const d = ready() ? '' : 'disabled';
       B.innerHTML = o.quiz ? `<button class="btn main" type="button" data-b="sure" ${d}>${o.quiz === 2 ? 'Check' : "I'm sure"}</button>${o.quiz === 2 ? '' : `<button class="btn" type="button" data-b="unsure" ${d}>Not sure</button>`}<button class="btn" type="button" data-b="none">I don't know</button>`
-        : `<button class="btn main" type="button" data-b="sure" ${d}>Check, I'm sure</button><button class="btn" type="button" data-b="unsure" ${d}>Check, not sure</button>${hints < 3 && !o.trial ? `<button class="btn bare" type="button" data-b="hint">Hint</button>` : ''}`;
+        : `<button class="btn main" type="button" data-b="sure" ${d}>Check, I'm sure</button><button class="btn" type="button" data-b="unsure" ${d}>Check, not sure</button>${(hints < 3 || onMap) && !o.trial ? `<button class="btn bare" type="button" data-b="hint">Hint</button>` : ''}`;
     }
     btns();
     B.onclick = e => { const b = e.target.closest('[data-b]'); if (!b || over) return; const a = b.dataset.b; if (a === 'hint') return hint(); if (a === 'none') { over = true; return o.after({ none: true }); } submit(a === 'sure'); };
-    function hint() { let t; if (q.kind === 'draw') { const h = L.mapHints(q, pad.groups); t = h.text[hints]; if (hints === 2) pad.add(h.cells); } else t = q.hints[hints]; hints++; $('[data-hint]', host).insertAdjacentHTML('beforeend', `<p class="hint">${esc(t)}</p>`); btns(); }
+    let told = [];
+    function hint() {
+      if (q.kind === 'draw') { if (!pad.hint(q.res)) return toast('Every group you need is drawn. Remove any extra one.'); hints++; return; }
+      if (onMap) { const c = L.nextHint(q.res, q.n, told); if (!c) return toast('All the groups are shown'); fig.update({ groups: told.map((g, i) => ({ cells: g, color: i })), hint: c }); fig.say(`Hint: cells ${c.join(', ')}`); told.push(c); hints++; return; }
+      const t = q.hints[hints]; hints++; $('[data-hint]', host).insertAdjacentHTML('beforeend', `<p class="hint">${esc(t)}</p>`); btns(); }
     function judge() {
       if (q.kind === 'choice') return { ok: !!q.options[chosen].ok, note: q.options[chosen].why };
       if (q.kind === 'text') return L.markText(q, $('#ans', I).value);
@@ -516,15 +527,16 @@
   /* ================= Daily puzzle ================= */
   let dday = null;
   views.daily = el => {
-    const t = today(), d = dday && dday <= t ? dday : t, p = L.daily(d), rec = S.daily[d] || { checks: 0, done: false, groups: [] };
+    const t = today(), d = dday && dday <= t ? dday : t, own = L.dailySize(d), size = S.dailyN || own, id = x => (S.dailyN && S.dailyN !== L.dailySize(x)) ? `${x}-${S.dailyN}` : x, p = L.daily(d, size), rec = S.daily[id(d)] || { checks: 0, done: false, groups: [] };
     const past = K.range(7).map(i => L.plus(t, -i));
-    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${niceDay(d)}. ${p.name}, ${p.n} variables.</p></div><select id="dd" aria-label="Choose a day" style="width:auto">${past.map(x => `<option value="${x}" ${x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[x] && S.daily[x].done ? ', solved' : ''}</option>`).join('')}</select></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute about">Everyone gets the same map today. Check as often as you like.</p><div class="row"><button class="btn main" type="button" data-c>Check my grouping</button><button class="btn bare" type="button" data-h>Hint</button></div><div data-say aria-live="polite"></div></div></div></div>`;
+    el.innerHTML = `<div class="wrap"><div class="lhead"><div><h1>Daily puzzle</h1><p class="mute">${niceDay(d)}. ${p.name}.</p></div><div class="row"><select id="dn" aria-label="Number of variables" style="width:auto">${[2, 3, 4, 5, 6].map(q => `<option value="${q}" ${q === p.n ? 'selected' : ''}>${q} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select><select id="dd" aria-label="Choose a day" style="width:auto">${past.map(x => `<option value="${x}" ${x === d ? 'selected' : ''}>${x === t ? 'Today' : niceDay(x)}${S.daily[id(x)] && S.daily[id(x)].done ? ', solved' : ''}</option>`).join('')}</select></div></div><div class="lesson"><div data-pad></div><div class="stackv"><p class="ask">${p.ask}</p><p class="mute about">Everyone gets the same map for each size. Check as often as you like.</p><div class="row"><button class="btn main" type="button" data-c>Check my grouping</button><button class="btn bare" type="button" data-h>Hint</button></div><div data-say aria-live="polite"></div></div></div></div>`;
+    $('#dn', el).onchange = e => { S.dailyN = +e.target.value; dday = d; save(); route(); };
     $('#dd', el).onchange = e => { dday = e.target.value; route(); };
-    const drawn = rec.groups, say = $('[data-say]', el), pad = mountPad($('[data-pad]', el), { n: p.n, table: p.table, locked: () => rec.done, change: g => { rec.groups = g; } }); if (drawn.length) pad.set(drawn); let hints = 0;
-    const won = () => { const s = `K-map puzzle, ${niceDay(d)}: solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}`; say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${rec.groups.map(g => K.termText(K.cellsToCube(g, p.n), p.n)).join(' + ')}</code></span><div class="row"><button class="btn main" type="button" data-share>Copy result to share</button></div></div>`; $('[data-share]', say).onclick = () => copy(s, 'Result'); };
-    const keep = () => { S.daily[d] = rec; const old = Object.keys(S.daily).sort(); while (old.length > 60) delete S.daily[old.shift()]; save(); };
+    const drawn = rec.groups, say = $('[data-say]', el), pad = mountPad($('[data-pad]', el), { n: p.n, table: p.table, locked: () => rec.done, change: g => { rec.groups = g; } }); if (drawn.length) pad.set(drawn);
+    const won = () => { const s = `K-map puzzle, ${niceDay(d)}, ${p.n} variables: solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}`; say.innerHTML = `<div class="say good"><b>Solved in ${rec.checks} check${rec.checks === 1 ? '' : 's'}</b><span>F = <code>${rec.groups.map(g => K.termText(K.cellsToCube(g, p.n), p.n)).join(' + ')}</code></span><div class="row"><button class="btn main" type="button" data-share>Copy result to share</button></div></div>`; $('[data-share]', say).onclick = () => copy(s, 'Result'); };
+    const keep = () => { S.daily[id(d)] = rec; const old = Object.keys(S.daily).sort(); while (old.length > 200) delete S.daily[old.shift()]; save(); };
     if (rec.done) won();
-    $('[data-h]', el).onclick = () => { if (rec.done) return; const h = L.mapHints(p, pad.groups); if (hints >= 2) pad.add(h.cells); say.innerHTML = `<p class="hint">${h.text[Math.min(hints, 2)]}</p>`; hints++; };
+    $('[data-h]', el).onclick = () => { if (rec.done) return; if (pad.hint(p.res)) say.innerHTML = ''; else toast('Every group you need is drawn. Remove any extra one.'); };
     $('[data-c]', el).onclick = () => { if (rec.done) return; if (pad.pending) return toast('Add the selected cells as a group first'); rec.checks++; const c = K.check(pad.groups, p.table, p.n, p.res); if (c.ok) { rec.done = true; pad.flag(null); won(); } else { pad.flag(c); say.innerHTML = `<div class="say"><b>${esc(c.msg)}</b></div>`; } keep(); };
   };
 

@@ -80,14 +80,12 @@
   const cellsOf = (g, n) => K.cubeCells(g, n);
   const asGroups = (list, n) => list.map(g => ({ cells: cellsOf(g, n) }));
 
-  /* ---------- Hints for a map: where, which rule, one step ---------- */
-  function mapHints(p, have) {
-    const done = new Set((have || []).map(c => c.slice().sort((a, b) => a - b).join()));
-    const g = p.res.best.find(q => !done.has(cellsOf(q, p.n).join())) || p.res.best[0], cells = cellsOf(g, p.n);
-    const sp = spans(g, p.n), wr = wraps(g, p.n), corners = p.n === 4 && cells.join() === '0,2,8,10', size = cells.length;
-    const where = corners ? 'Look at the four corners.' : sp ? 'Look at the same place on another map.' : wr ? 'Look at the edges.' : `Look around cell ${cells.find(c => p.table[c] === 1)}.`;
-    const rule = corners || wr ? 'Edges touch, so a group can wrap around.' : sp ? 'The same cell on the next map is a neighbour.' : cells.some(c => p.table[c] === 2) ? 'An X can count as a 1 when it makes a group bigger.' : size === 1 ? 'A 1 with no neighbours gets a group of its own.' : `There is a group of ${size} here. Groups double in size: 1, 2, 4, 8.`;
-    return { text: [where, rule, 'This group is now drawn for you. Do the next one.'], cells };
+  /* ---------- Hint for a map ----------
+     The next group to draw. It follows the shortest answer that is closest to what is already there. */
+  function nextHint(res, n, have) {
+    const key = c => c.slice().sort((a, b) => a - b).join(), done = new Set((have || []).map(key));
+    const lists = res.answers.map(a => a.map(g => cellsOf(g, n))), hits = a => a.filter(c => done.has(key(c))).length;
+    const best = lists.reduce((x, y) => hits(y) > hits(x) ? y : x); return best.find(c => !done.has(key(c))) || null;
   }
 
   /* ---------- Questions ----------
@@ -274,9 +272,13 @@
 
   /* ---------- Daily puzzle: the date is the seed ---------- */
   const DAYS = [[5, 'Hardest'], [3, 'Easy'], [3, 'Easy, with Xs'], [4, 'Medium'], [4, 'Medium, with Xs'], [4, 'Hard'], [4, 'Harder, with Xs']];
-  function daily(date) {
-    const [y, m, d] = date.split('-').map(Number), wd = new Date(y, m - 1, d).getDay(), [n, name] = DAYS[wd], r = K.rng(y * 10000 + m * 100 + d), xs = wd === 2 || wd === 4 || wd === 6;
-    const need = { 0: q => q.best.length >= 3 && q.best.some(g => spans(g, 5)), 1: q => q.best.length === 2, 2: () => true, 3: q => q.best.length === 3, 4: q => q.best.length === 3, 5: q => q.best.length >= 3 && q.best.some(g => wraps(g, 4)) && q.primes.length > q.best.length, 6: q => q.best.length >= 3 && q.primes.length >= q.best.length + 2 }[wd];
+  const LEVEL = { 2: 'Quick', 3: 'Easy', 4: 'Medium', 5: 'Hard', 6: 'Hardest' };
+  /* The weekday picks the size. Another size gives another puzzle, also the same for everyone. */
+  const dailySize = date => { const [y, m, d] = date.split('-').map(Number); return DAYS[new Date(y, m - 1, d).getDay()][0]; };
+  function daily(date, size) {
+    const [y, m, d] = date.split('-').map(Number), wd = new Date(y, m - 1, d).getDay(), own = !size || size === DAYS[wd][0], n = own ? DAYS[wd][0] : size, name = own ? DAYS[wd][1] : LEVEL[n] + (n > 2 && [2, 4, 6].includes(wd) ? ', with Xs' : ''), r = K.rng((y * 10000 + m * 100 + d) * (own ? 1 : 10) + (own ? 0 : n)), xs = (own || n > 2) && (wd === 2 || wd === 4 || wd === 6);
+    const other = { 2: () => true, 3: () => true, 4: q => q.best.length >= 3, 5: q => q.best.length >= 3 && q.best.some(g => spans(g, 5)), 6: q => q.best.length >= 3 && q.best.some(g => spans(g, 6)) }[n];
+    const need = !own ? other : { 0: q => q.best.length >= 3 && q.best.some(g => spans(g, 5)), 1: q => q.best.length === 2, 2: () => true, 3: q => q.best.length === 3, 4: q => q.best.length === 3, 5: q => q.best.length >= 3 && q.best.some(g => wraps(g, 4)) && q.primes.length > q.best.length, 6: q => q.best.length >= 3 && q.primes.length >= q.best.length + 2 }[wd];
     const p = findMap(r, n, false, q => need(q));
     if (xs) for (let i = 0; i < 300; i++) { const t = p.table.map(v => r() < .14 ? 2 : v), q = K.solveTable(t, p.n, 'sop'); if (t.includes(2) && q.constant === null && q.best.length >= 2 && need(q)) { p.table = t; p.res = q; break; } }
     return Object.assign(p, { date, name, kind: 'draw', given: [], ask: 'Draw the groups for the shortest answer.' });
@@ -299,6 +301,6 @@
     return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(K.solveTable(table, n, 'sop'), n) };
   }
 
-  const API = { SKILLS, skill, allBelow, LESSONS, question, markText, mapHints, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, paper, markPaper, wraps, spans };
+  const API = { SKILLS, skill, allBelow, LESSONS, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, paper, markPaper, wraps, spans };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KL = API;
 })(typeof self !== 'undefined' ? self : this);
