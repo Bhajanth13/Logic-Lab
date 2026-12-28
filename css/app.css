@@ -6,16 +6,16 @@
 
 :root{--top:60px;--nav:0px;--sb:0px;color-scheme:light;
   --bg:#fff;--card:#fff;--seg:#fff;--soft:#f1f4f9;--ink:#13203c;--mute:#5b667d;--line:#d5dce8;--navy:#13203c;--navy2:#1c2d52;--blue:#1f62c8;--onblue:#fff;--bad:#b3261e;--badbg:#fdeeec;--good:#0f6b4c;--goodbg:#e8f5ef;
-  --deck:#22345c;--tile0:#d3dbe8;--tile1:#fff;--tilex:#efdfb6;--on1:#13203c;--litown:#bfd6fb;--litother:#ffd3b8;--foldcard:#fff;--foldink:#13203c;--foldline:#8c9bb8;
+  --deck:#22345c;--tile0:#d3dbe8;--soft0:#46536e;--tile1:#fff;--tilex:#efdfb6;--on1:#13203c;--litown:#bfd6fb;--litother:#ffd3b8;--foldcard:#fff;--foldink:#13203c;--foldline:#8c9bb8;
   --g0:#1f62c8;--g1:#c2480f;--g2:#12805c;--g3:#7440b8;--g4:#0f7f93;--g5:#a16a00;--g6:#a32626;--g7:#475f8c;
   --mono:"IBM Plex Mono",Consolas,Menlo,monospace;--r:10px}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
   --bg:#0e1628;--card:#152038;--seg:#34487a;--soft:#17233d;--ink:#e9eef8;--mute:#a3b0c8;--line:#2e3d5f;--navy:#0a1120;--navy2:#2c4a86;--blue:#7fb0ff;--onblue:#0b1530;--bad:#ff9c92;--badbg:#3a1d20;--good:#74d3ab;--goodbg:#12332b;
-  --deck:#0a1120;--tile0:#2a3856;--tile1:#e6ecf8;--tilex:#7a6a3c;--on1:#13203c;--litown:#3b5f9e;--litother:#8a4d2a;--foldcard:#22304f;--foldink:#eef3fc;--foldline:#5d7099;
+  --deck:#0a1120;--tile0:#2a3856;--soft0:#c3cee4;--tile1:#e6ecf8;--tilex:#7a6a3c;--on1:#13203c;--litown:#3b5f9e;--litother:#8a4d2a;--foldcard:#22304f;--foldink:#eef3fc;--foldline:#5d7099;
   --g0:#7fb0ff;--g1:#ff9a62;--g2:#57cc9f;--g3:#c19bf5;--g4:#5fcfe3;--g5:#e8b64c;--g6:#ff8f86;--g7:#a9bde2}}
 :root[data-theme=dark]{color-scheme:dark;
   --bg:#0e1628;--card:#152038;--seg:#34487a;--soft:#17233d;--ink:#e9eef8;--mute:#a3b0c8;--line:#2e3d5f;--navy:#0a1120;--navy2:#2c4a86;--blue:#7fb0ff;--onblue:#0b1530;--bad:#ff9c92;--badbg:#3a1d20;--good:#74d3ab;--goodbg:#12332b;
-  --deck:#0a1120;--tile0:#2a3856;--tile1:#e6ecf8;--tilex:#7a6a3c;--on1:#13203c;--litown:#3b5f9e;--litother:#8a4d2a;--foldcard:#22304f;--foldink:#eef3fc;--foldline:#5d7099;
+  --deck:#0a1120;--tile0:#2a3856;--soft0:#c3cee4;--tile1:#e6ecf8;--tilex:#7a6a3c;--on1:#13203c;--litown:#3b5f9e;--litother:#8a4d2a;--foldcard:#22304f;--foldink:#eef3fc;--foldline:#5d7099;
   --g0:#7fb0ff;--g1:#ff9a62;--g2:#57cc9f;--g3:#c19bf5;--g4:#5fcfe3;--g5:#e8b64c;--g6:#ff8f86;--g7:#a9bde2}
 
 *,*::before,*::after{box-sizing:border-box;min-width:0}

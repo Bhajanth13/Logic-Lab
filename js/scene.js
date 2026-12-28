@@ -1,6 +1,7 @@
 /* The 3D parts, drawn with Three.js: the map board and the folding map.
    One renderer is shared, and a frame is drawn only when something moves. */
 import * as T from './vendor/three.module.min.js';
+import { sketch, ink } from './vector.js';
 const K = self.KM, D = self.KD;
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -14,7 +15,7 @@ function renderer() {
   if (gl) return gl;
   gl = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
-  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 3));
+  gl.setPixelRatio(Math.min(Math.max(devicePixelRatio || 1, 2), 3));   // at least double, so thin lines stay solid
   gl.domElement.className = 'gl';
   return gl;
 }
@@ -28,7 +29,7 @@ class View {
     this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', label);
     this.scene.add(new T.HemisphereLight(0xffffff, 0xb9c4d8, 1.55));
     const sun = this.sun = new T.DirectionalLight(0xffffff, 1.75); sun.position.set(-5, 13, 6); sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; this.scene.add(sun, sun.target);
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; this.scene.add(sun, sun.target);
     this.off = []; const on = (t, e, f, o) => { t.addEventListener(e, f, o); this.off.push(() => t.removeEventListener(e, f, o)); };
     let down = null;
     on(this.canvas, 'pointerdown', e => { down = { x: e.clientX, y: e.clientY, th: this.theta, ph: this.phi, id: e.pointerId, moved: false }; });
@@ -118,16 +119,15 @@ const inks = new Map();
 function inkTexture(key, w, h, paint) {
   if (inks.has(key)) return inks.get(key);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; paint(x, w, h);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.shared = true;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16; t.shared = true;
   if (inks.size > 260) { inks.forEach(q => q.dispose()); inks.clear(); }
   inks.set(key, t); return t;
 }
 const MONO = '"IBM Plex Mono", Consolas, monospace';
-const label = (text, color, size, weight = 600, w = 256, h = 128) => inkTexture(['L', text, color, size, weight].join('|'), w, h, x => { x.fillStyle = color; x.font = `${weight} ${size}px ${MONO}`; x.fillText(text, w / 2, h / 2); });
-const face = (v, cell, ink, mute) => inkTexture(['F', v, cell, ink, mute].join('|'), 320, 320, x => {
-  x.scale(2, 2);
-  if (v !== null && v !== undefined) { x.fillStyle = v === 0 ? mute : ink; x.font = `${v === 0 ? 400 : 600} 78px ${MONO}`; x.fillText(v === 2 ? 'X' : v, 80, 62); }
-  x.fillStyle = v === 1 ? ink : mute; x.globalAlpha = v === 1 ? .75 : 1; x.font = `400 34px ${MONO}`; x.fillText(cell, 80, 122);
+const label = (text, color, size, w = 256, h = 128) => sketch(['L', text, color, size, w].join('|'), w, h, x => { x.fillStyle = color; x.font = `600 ${size}px ${MONO}`; x.fillText(text, w / 2, h / 2); });
+const face = (v, cell, dark, soft) => sketch(['F', v, cell, dark, soft].join('|'), 160, 160, x => {
+  if (v !== null && v !== undefined) { x.fillStyle = v === 0 ? soft : dark; x.font = `600 78px ${MONO}`; x.fillText(v === 2 ? 'X' : v, 80, 62); }
+  x.fillStyle = v === 0 ? soft : dark; x.font = `600 32px ${MONO}`; x.fillText(cell, 80, 124);
 });
 
 /* ---------- The board ---------- */
@@ -169,19 +169,19 @@ export function board(host, o) {
     const names = o.names || K.LETTERS; L = D.layoutFor(o); materials();
     const key = [o.n, names.join(), JSON.stringify(o.layout), o.badCols, theme].join('|'); if (key === built) return false;
     built = key; V.scene.children.filter(c => c.isGroup).forEach(c => V.scene.remove(c)); tiles = []; groups = []; spots = [];
-    const R = L.rows.length, Q = L.cols.length, ink = css('--ink'), mute = css('--mute');
+    const R = L.rows.length, Q = L.cols.length, dark = css('--ink');
     L.maps.forEach((m, mi) => {
       const g = new T.Group(); g.position.set(...slot(mi)); g.userData.map = mi; V.scene.add(g); spots.push(g);
       const deck = new T.Mesh(slab(roundRect(-Q / 2 - .12, -R / 2 - .12, Q / 2 + .12, R / 2 + .12, .2), .22, .05), mats.deck); deck.position.y = -.22; deck.receiveShadow = deck.castShadow = true; g.add(deck);
-      const put = (tex, w, h, x, z) => { const p = new T.Mesh(plane(), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); p.scale.set(w, 1, h); p.position.set(x, -.2, z); g.add(p); return p; };
-      L.cols.forEach((c, k) => put(label(c.label, mute, 62, 400), 1.1, .55, k - Q / 2 + .5, -R / 2 - .68));
-      L.rows.forEach((c, r) => put(label(c.label, mute, 62, 400), 1.1, .55, -Q / 2 - .62, r - R / 2 + .5));
-      put(label(L.colV.map(v => names[v]).join(''), ink, 58), .92, .46, -Q / 2 - .38, -R / 2 - .66);
-      put(label(L.rowV.map(v => names[v]).join(''), ink, 58), .92, .46, -Q / 2 - .82, -R / 2 - .28);
-      if (m.fixed.length) put(label(D.mapTitle(m, names), ink, 64, 600, 512, 128), 2.6, .65, 0, R / 2 + .46);
+      const put = (tex, w, h, x, z) => { const p = new T.Mesh(tex, ink()); p.scale.set(w, 1, h); p.position.set(x, -.2, z); g.add(p); return p; };
+      L.cols.forEach((c, k) => put(label(c.label, dark, 62), 1.1, .55, k - Q / 2 + .5, -R / 2 - .68));
+      L.rows.forEach((c, r) => put(label(c.label, dark, 62), 1.1, .55, -Q / 2 - .62, r - R / 2 + .5));
+      put(label(L.colV.map(v => names[v]).join(''), dark, 58), .92, .46, -Q / 2 - .38, -R / 2 - .66);
+      put(label(L.rowV.map(v => names[v]).join(''), dark, 58), .92, .46, -Q / 2 - .82, -R / 2 - .28);
+      if (m.fixed.length) put(label(D.mapTitle(m, names), dark, 64, 512), 2.6, .65, 0, R / 2 + .46);
       m.cells.forEach((row, r) => row.forEach((c, k) => {
         const t = new T.Mesh(tile(), mats[0]); t.position.set(k - Q / 2 + .5, 0, r - R / 2 + .5); t.scale.y = .16; t.castShadow = t.receiveShadow = true;
-        const f = new T.Mesh(plane(), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); f.scale.set(.86, 1, .86); f.renderOrder = 60; g.add(t, f);
+        const f = new T.Mesh(plane(), ink()); f.scale.set(.86, 1, .86); f.renderOrder = 60; g.add(t, f);
         f.position.set(t.position.x, .17, t.position.z); tiles[c] = { t, f, tall: .16, mi }; t.userData.cell = c;
       }));
     });
@@ -194,13 +194,13 @@ export function board(host, o) {
     q.tw = V.tween(260, t => { q.t.scale.y = mix(a, h, t); seat(q); }, null, delay || 0);
   }
   function paint() {
-    const fresh = build(), ink = css('--ink'), mute = css('--mute');
+    const fresh = build(), text = css('--ink'), soft = css('--soft0');
     const sel = new Set(o.sel || []), lit = o.lit || {}, own = new Set(lit.own || []), other = new Set(lit.other || []), bad = new Set(o.bad || []);
     tiles.forEach((q, c) => {
       const v = o.table ? o.table[c] : null;
       const m = bad.has(c) ? 'bad' : sel.has(c) ? 'sel' : lit.at === c ? 'at' : own.has(c) ? 'own' : other.has(c) ? 'other' : v; q.t.material = mats[m];
       const dark = m === 'sel' || m === 'at' || m === 'bad';
-      q.f.material.map = dark ? face(v, c, '#ffffff', '#dfe7f5') : face(v, c, v === 1 ? css('--on1') : ink, v === 2 ? ink : mute); q.f.material.needsUpdate = true;
+      q.f.geometry = dark ? face(v, c, '#ffffff', '#ffffff') : face(v, c, v === 1 ? css('--on1') : text, soft);
       height(q, TALL[v === undefined ? null : v] + (sel.has(c) ? .1 : 0), fresh ? c * 9 : 0);
     });
     paintGroups(); fit();
@@ -219,7 +219,7 @@ export function board(host, o) {
           ps.forEach(({ r, q }) => {
             const out = .15, x0 = q.a - Q / 2 + (q.lo ? -out : ins), x1 = q.b + 1 - Q / 2 + (q.hi ? out : -ins), z0 = r.a - R / 2 + (r.lo ? -out : ins), z1 = r.b + 1 - R / 2 + (r.hi ? out : -ins);
             const sh = roundRect(x0, -z1, x1, -z0, .2);
-            const glass = new T.Mesh(slab(sh, top, 0), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .13, depthWrite: false, side: T.DoubleSide })); glass.renderOrder = 4 + i;
+            const glass = new T.Mesh(slab(sh, top, 0), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .2, depthWrite: false, side: T.DoubleSide })); glass.renderOrder = 4 + i;
             const pts = sh.getSpacedPoints(90).slice(0, -1).map(p => new T.Vector3(p.x, 0, -p.y));
             // Leave the wrapped side open, so the eye carries on over the edge.
             const cut = p => (q.lo && p.x < x0 + .19) || (q.hi && p.x > x1 - .19) || (r.lo && p.z < z0 + .19) || (r.hi && p.z > z1 - .19);
@@ -258,7 +258,7 @@ export function board(host, o) {
   }
   function shade() {
     const h = o.hl === undefined || o.hl === null ? -1 : o.hl;
-    groups.forEach((ps, i) => ps.forEach(({ m, solid }) => { const f = m.userData.fade === undefined ? 1 : m.userData.fade; m.material.opacity = f * (h < 0 ? (solid ? 1 : .13) : h === i ? (solid ? 1 : .3) : (solid ? .18 : .03)); m.castShadow = solid && (h < 0 || h === i); }));
+    groups.forEach((ps, i) => ps.forEach(({ m, solid }) => { const f = m.userData.fade === undefined ? 1 : m.userData.fade; m.material.opacity = f * (h < 0 ? (solid ? 1 : .2) : h === i ? (solid ? 1 : .3) : (solid ? .18 : .03)); m.castShadow = solid && (h < 0 || h === i); }));
   }
   function posts() {
     dress.forEach(m => { if (!m.userData.post) return; const ys = m.userData.post.map(i => spots[i].position.y), lo = Math.min(...ys), hi = Math.max(...ys); m.visible = stacked && hi - lo > .3; m.scale.y = Math.max(.01, hi - lo); m.position.y = (lo + hi) / 2 - spots[m.userData.post[0]].position.y + .3; });
@@ -294,8 +294,8 @@ export function fold(host, opts) {
   const n = opts.n || 4, L = K.layout(n), R = L.rows.length, Q = L.cols.length, m = L.maps[0];
   const V = new View(host, { phi: 1.32, cap: opts.cap || .5, ratio: w => w > 560 ? .62 : .95, label: 'Truth table rows fly to a flat map, which rolls into a tube and then a ring.' });
   V.home.phi = 1.32; let t = opts.t || 0, sel = new Set(opts.sel || []), play = null;
-  const S = 256, cv = document.createElement('canvas'); cv.width = Q * S; cv.height = R * S; const cx = cv.getContext('2d');
-  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const S = 512, cv = document.createElement('canvas'); cv.width = Q * S; cv.height = R * S; const cx = cv.getContext('2d');
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 16;
   const U = 96, W = 64, geo = new T.PlaneGeometry(1, 1, U, W), pos = geo.attributes.position;
   const surf = new T.Mesh(geo, new T.MeshStandardMaterial({ map: tex, side: T.DoubleSide, roughness: .55 })); surf.castShadow = true; surf.frustumCulled = false; V.scene.add(surf);
   V.sun.position.set(-4, 7, 12);
@@ -309,13 +309,13 @@ export function fold(host, opts) {
     const c = colors(); cx.textAlign = 'center'; cx.textBaseline = 'middle';
     m.cells.forEach((row, r) => row.forEach((cell, k) => {
       const on = sel.has(cell), hint = hints.includes(cell); cx.fillStyle = on ? c.on : hint ? c.hint : c.card; cx.fillRect(k * S, r * S, S, S);
-      cx.strokeStyle = c.line; cx.lineWidth = 6; cx.strokeRect(k * S, r * S, S, S);
-      cx.fillStyle = on ? '#fff' : c.ink; cx.font = `600 112px ${MONO}`; cx.fillText(cell, k * S + S / 2, r * S + S / 2 - 14); cx.font = `400 44px ${MONO}`; cx.globalAlpha = .8; cx.fillText(K.bin(cell, n), k * S + S / 2, r * S + S / 2 + 70); cx.globalAlpha = 1;
+      cx.strokeStyle = c.line; cx.lineWidth = 12; cx.strokeRect(k * S, r * S, S, S);
+      cx.fillStyle = on ? '#fff' : c.ink; cx.font = `600 224px ${MONO}`; cx.fillText(cell, k * S + S / 2, r * S + S / 2 - 28); cx.font = `600 88px ${MONO}`; cx.fillText(K.bin(cell, n), k * S + S / 2, r * S + S / 2 + 140);
     }));
     tex.needsUpdate = true;
     cards.forEach(q => {
       const { c: cell } = q.userData, on = sel.has(cell), hint = hints.includes(cell);
-      const make = wide => inkTexture(['K', cell, wide, on, hint, n, c.card, c.on].join('|'), wide ? 512 : 256, wide ? 64 : 256, (x, w, h) => { x.fillStyle = on ? c.on : hint ? c.hint : c.card; x.fillRect(0, 0, w, h); x.strokeStyle = c.line; x.lineWidth = wide ? 3 : 6; x.strokeRect(0, 0, w, h); x.fillStyle = on ? '#fff' : c.ink; if (wide) { x.font = `400 40px ${MONO}`; x.fillText(K.bin(cell, n), w * .6, h / 2 + 2); x.font = `600 40px ${MONO}`; x.fillText(cell, w * .22, h / 2 + 2); } else { x.font = `600 112px ${MONO}`; x.fillText(cell, 128, 114); x.font = `400 44px ${MONO}`; x.fillText(K.bin(cell, n), 128, 198); } });
+      const make = wide => inkTexture(['K', cell, wide, on, hint, n, c.card, c.on].join('|'), wide ? 1536 : 512, wide ? 192 : 512, (x, W, H) => { const z = wide ? 3 : 2, w = W / z, h = H / z; x.scale(z, z); x.fillStyle = on ? c.on : hint ? c.hint : c.card; x.fillRect(0, 0, w, h); x.strokeStyle = c.line; x.lineWidth = wide ? 3 : 6; x.strokeRect(0, 0, w, h); x.fillStyle = on ? '#fff' : c.ink; if (wide) { x.font = `600 40px ${MONO}`; x.fillText(K.bin(cell, n), w * .6, h / 2 + 2); x.font = `600 40px ${MONO}`; x.fillText(cell, w * .22, h / 2 + 2); } else { x.font = `600 112px ${MONO}`; x.fillText(cell, 128, 114); x.font = `600 44px ${MONO}`; x.fillText(K.bin(cell, n), 128, 198); } });
       q.userData.wide = make(true); q.userData.square = make(false); q.userData.now = null;
     });
     shape();
@@ -360,4 +360,4 @@ export function fold(host, opts) {
   paint(); document.fonts && document.fonts.ready.then(() => V.dead || paint()); return api;
 }
 
-export { T, View, css, calm, mix, clamp, roundRect, slab, label, inkTexture, MONO, plane };
+export { T, View, css, calm, mix, clamp, roundRect, slab, label, inkTexture, MONO, plane, sketch, ink };

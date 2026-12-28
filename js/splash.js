@@ -14,7 +14,7 @@ function studio(gl) {
 }
 
 export function play(host, done) {
-  const gl = new T.WebGLRenderer({ antialias: true, alpha: true }); gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = .95; host.appendChild(gl.domElement);
+  const gl = new T.WebGLRenderer({ antialias: true, alpha: true }); gl.setPixelRatio(2); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = .95; host.appendChild(gl.domElement);
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, .1, 100); const env = scene.environment = studio(gl); scene.environmentIntensity = .75;
   const sun = new T.DirectionalLight('#fff4e4', 2.1); sun.position.set(-4.5, 8, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 7; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const s = sun.shadow.camera; s.left = s.bottom = -4; s.right = s.top = 4; scene.add(sun);
   const add = (g, m) => { const q = new T.Mesh(g, m); q.castShadow = q.receiveShadow = true; scene.add(q); return q; };

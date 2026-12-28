@@ -1,6 +1,7 @@
 /* The 3D stage for slides, drawn with Three.js. It takes the lists that decks.js makes.
    Something that keeps its id moves, turns and changes colour. New things rise, old ones sink. */
-import { T, View, css, calm, mix, roundRect, slab, inkTexture, MONO, plane } from './scene.js';
+import { T, View, css, calm, mix, roundRect, slab, MONO, plane, sketch, ink } from './scene.js';
+import { widthOf } from './vector.js';
 
 const VARS = { 0: '--tile0', 1: '--g0', soft: '--tile1', x: '--tilex', a: '--g1', b: '--g2', c: '--g2', bad: '--bad', mute: '--mute' };
 const color = c => c === 'y' ? '#ffd257' : css(VARS[c] || `--${c}`);
@@ -21,17 +22,13 @@ function gateShape(op) {
 }
 const arcShape = () => shape('arc', () => { const s = new T.Shape(); s.moveTo(-.8, -.52); s.quadraticCurveTo(-.48, 0, -.8, .52); s.lineTo(-.68, .52); s.quadraticCurveTo(-.36, 0, -.68, -.52); s.closePath(); return slab(s, .46, .02); });
 
-/* A line of text as a picture, cut to its own width. */
-const probe = document.createElement('canvas').getContext('2d');
-function text(t, ink) {
-  probe.font = `600 96px ${MONO}`; const w = Math.min(3000, Math.ceil(probe.measureText(t).width) + 16);
-  return { map: inkTexture(['S', t, ink].join('|'), w, 128, x => { x.fillStyle = ink; x.font = `600 96px ${MONO}`; x.fillText(t, w / 2, 68); }), ratio: w / 128 };
-}
-const paper = () => { const m = new T.Mesh(plane(), new T.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.renderOrder = 30; return m; };
+/* A line of text as shapes, cut to its own width. */
+function text(t, col) { const font = `600 96px ${MONO}`, w = Math.ceil(widthOf(t, font)) + 16; return { geo: sketch(['S', t, col].join('|'), w, 128, x => { x.fillStyle = col; x.font = font; x.fillText(t, w / 2, 68); }), ratio: w / 128 }; }
+const paper = () => { const m = new T.Mesh(plane(), ink()); m.renderOrder = 30; return m; };
 /* Writes on a paper: s is the height of the letters and room the widest it may be. */
-function write(m, t, s, room, ink) {
-  m.visible = !!t; if (!t) return; const q = text(t, ink); let h = s * 1.32, w = h * q.ratio; if (room && w > room) { h *= room / w; w = room; }
-  m.material.map = q.map; m.material.needsUpdate = true; m.scale.set(w, 1, h);
+function write(m, t, s, room, col) {
+  m.visible = !!t; if (!t) return; const q = text(t, col); let h = s * 1.32, w = h * q.ratio; if (room && w > room) { h *= room / w; w = room; }
+  m.geometry = q.geo; m.scale.set(w, 1, h);
 }
 
 export function stage(host, o) {

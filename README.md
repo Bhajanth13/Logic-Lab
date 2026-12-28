@@ -79,6 +79,7 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/icons.js` | Icons and topic signs |
 | `js/lab.js`, `js/labwork.js` | What the ICs do, checking, and the lab programs |
 | `js/parts.js`, `js/kit.js`, `js/labui.js` | Solid models of the parts, the trainer kit in 3D, and the lab screens |
+| `js/vector.js`, `js/glyphs.js` | Sharp lettering and lines in 3D, made from letter outlines |
 | `js/fault.js`, `js/labfix.js` | Hidden faults, the search for a fault, and its screens |
 | `js/stage.js` | The Three.js stage for the slides |
 | `js/splash.js` | The opening scene |
