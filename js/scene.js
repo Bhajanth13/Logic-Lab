@@ -39,7 +39,7 @@ class View {
       if (!down.moved && Math.hypot(dx, dy) < 8) return;
       if (!down.moved) { down.moved = true; try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* already gone */ } }
       if (this.drag && this.drag(e, dx, dy, down)) return this.draw();
-      this.theta = down.th - dx * .008; if (e.pointerType === 'mouse') this.phi = clamp(down.ph - dy * .006, .02, 1.35);
+      this.theta = down.th - dx * .008; if (e.pointerType === 'mouse' || this.free) this.phi = clamp(down.ph - dy * .006, this.free ? 0 : .02, 1.35);
       this.spun = true; this.draw();
     });
     on(this.canvas, 'pointerup', e => { if (down && !down.moved && this.tap) this.tap(e); down = null; });
@@ -136,9 +136,12 @@ const GAP = 1.5;
 
 export function board(host, o) {
   let V, L, tiles = [], groups = [], dress = [], stacked = false, cur = null, mats = null, theme = '', built = '', hot = -1, spots = [];
-  V = new View(host, { phi: .4, label: 'K-map in 3D. Drag to turn it. Use the flat view for keyboard and screen readers.', ratio: w => ratio(w) });
+  V = new View(host, { phi: 0, label: 'K-map in 3D, seen from above. Drag to turn it. Use the flat view for keyboard and screen readers.', ratio: w => ratio(w) });
+  // It starts exactly from above, from so far away that no tile leans. Turning it brings the depth back.
+  V.free = true; V.canvas.style.touchAction = 'none'; V.cam.near = 1; V.cam.far = 1000; const place = V.place;
+  V.place = function () { this.cam.fov = mix(3, 26, clamp(this.phi / .4, 0, 1)); this.cam.updateProjectionMatrix(); place.call(this); };
 
-  function ratio(w) { if (stacked) return wide(w) ? .85 : 1.15; const e = extent(w); return clamp(((e[3] - e[2]) * .87 + .15) / (e[1] - e[0]), .5, 1.7); }
+  function ratio(w) { if (stacked) return wide(w) ? .85 : 1.15; const e = extent(w); return clamp((e[3] - e[2]) / (e[1] - e[0]), .5, 1.7); }
   function wide(w) { if (host.closest('.fit') && host.clientHeight) return host.clientWidth / host.clientHeight > 1.1; return (w || (V && V.w) || host.clientWidth) > 560; }
   function slot(i, w) {
     const many = L.maps.length, X = L.cols.length + GAP, Z = L.rows.length + GAP;

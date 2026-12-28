@@ -16,7 +16,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 - Get the shortest SOP and POS answers. Tap a term to see why each letter stays or drops out.
 - See the gate circuit, and how many gates grouping saves.
 - Copy or save **Verilog** and **VHDL** for your map: dataflow, gates, truth table and a self-checking testbench.
-- Turn the 3D map, or stack the layers of a 5 or 6-variable map to see which cells are neighbours.
+- See the 3D map from above, drag to turn it, or stack the layers of a 5 or 6-variable map to see which cells are neighbours.
 
 **Learn**
 - Ten topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
