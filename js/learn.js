@@ -1,5 +1,5 @@
 /* The teaching side without any screens: skills, questions, scores, reviews,
-   practice problems, exam marking and the daily puzzle. */
+   and practice problems. */
 (function (root) {
   'use strict';
   const K = root.KM || require('./core.js');
@@ -339,7 +339,7 @@
   /* ---------- Learning speed and scores ---------- */
   const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const fresh = () => ({ score: null, level: 1, last3: [], done: false, stage: 0, due: null, secure: false });
-  const blank = () => ({ v: 1, goal: null, examDate: null, skills: {}, answers: [], ratios: [], mistakes: {}, daily: {}, seen: [], play: {}, solved: 0, quiz: false });
+  const blank = () => ({ v: 1, goal: null, examDate: null, skills: {}, answers: [], ratios: [], mistakes: {}, seen: [], quiz: false });
   const of = (S, id) => S.skills[id] || (S.skills[id] = fresh());
   const pace = S => S.ratios.length ? Math.min(2, Math.max(.5, median(S.ratios))) : 1;
   const isQuick = (S, q, secs) => secs <= 1.3 * q.secs * pace(S);
@@ -445,20 +445,6 @@
     return broken(4, r, 'uncovered');
   }
 
-  /* ---------- Daily puzzle: the date is the seed ---------- */
-  const DAYS = [[5, 'Hardest'], [3, 'Easy'], [3, 'Easy, with Xs'], [4, 'Medium'], [4, 'Medium, with Xs'], [4, 'Hard'], [4, 'Harder, with Xs']];
-  const LEVEL = { 2: 'Quick', 3: 'Easy', 4: 'Medium', 5: 'Hard', 6: 'Hardest' };
-  /* The weekday picks the size. Another size gives another puzzle, also the same for everyone. */
-  const dailySize = date => { const [y, m, d] = date.split('-').map(Number); return DAYS[new Date(y, m - 1, d).getDay()][0]; };
-  function daily(date, size) {
-    const [y, m, d] = date.split('-').map(Number), wd = new Date(y, m - 1, d).getDay(), own = !size || size === DAYS[wd][0], n = own ? DAYS[wd][0] : size, name = own ? DAYS[wd][1] : LEVEL[n] + (n > 2 && [2, 4, 6].includes(wd) ? ', with Xs' : ''), r = K.rng((y * 10000 + m * 100 + d) * (own ? 1 : 10) + (own ? 0 : n)), xs = (own || n > 2) && (wd === 2 || wd === 4 || wd === 6);
-    const other = { 2: () => true, 3: () => true, 4: q => q.best.length >= 3, 5: q => q.best.length >= 3 && q.best.some(g => spans(g, 5)), 6: q => q.best.length >= 3 && q.best.some(g => spans(g, 6)) }[n];
-    const need = !own ? other : { 0: q => q.best.length >= 3 && q.best.some(g => spans(g, 5)), 1: q => q.best.length === 2, 2: () => true, 3: q => q.best.length === 3, 4: q => q.best.length === 3, 5: q => q.best.length >= 3 && q.best.some(g => wraps(g, 4)) && q.primes.length > q.best.length, 6: q => q.best.length >= 3 && q.primes.length >= q.best.length + 2 }[wd];
-    const p = findMap(r, n, false, q => need(q));
-    if (xs) for (let i = 0; i < 300; i++) { const t = p.table.map(v => r() < .14 ? 2 : v), q = K.solveTable(t, p.n, 'sop'); if (t.includes(2) && q.constant === null && q.best.length >= 2 && need(q)) { p.table = t; p.res = q; break; } }
-    return Object.assign(p, { date, name, kind: 'draw', given: [], ask: 'Draw the groups for the shortest answer.' });
-  }
-
   /* ---------- No repeats ----------
      Every problem leaves a short fingerprint. New ones are drawn until one is unseen.
      When all of a small set are used up, the one seen longest ago comes back. */
@@ -474,42 +460,6 @@
     for (let i = 0; i < (tries || 60); i++) { const q = make(), k = S.seen.indexOf(print(q)); if (k < 0) return mark(S, q); if (k < at) { at = k; old = q; } }
     return mark(S, old);
   }
-  /* A random puzzle of any size, made on the device. */
-  function surprise(S, n, r) {
-    r = r || Math.random; const hard = { 4: q => q.best.length >= 3, 5: q => q.best.some(g => spans(g, 5)), 6: q => q.best.some(g => spans(g, 6)) }[n];
-    const p = unseen(S, () => { let q; do q = findMap(r, n, n > 2 && r() < .4, hard && r() < .7 ? hard : null); while (q.n !== n); return q; });
-    return { n, table: p.table, name: LEVEL[n] + (p.table.includes(2) ? ', with Xs' : '') };
-  }
-
-  /* ---------- Exam ---------- */
-  function paper(ids, count, r, S) { r = r || Math.random; return range(count).map(i => { const p = S ? unseen(S, () => mapFor(r, ids[i % ids.length])) : mapFor(r, ids[i % ids.length]); return { skill: ids[i % ids.length], n: p.n, table: p.table, map: Array(1 << p.n).fill(0), groups: [], terms: [], final: '' }; }); }
-  function qmPaper(kinds, count, S) { return range(count).map(i => { const p = unseen(S, () => qmProblem(kinds[i % kinds.length], Math.random() < .4 ? 3 : 4)); return { qm: true, skill: p.skill, n: p.n, table: p.table, form: p.form, state: {}, final: '' }; }); }
-  /* QM: joining 4, picking rows 3, final answer 3. Picking is marked on the right chart, so an early slip counts once. */
-  function markQm(Q) {
-    const { n, table, form } = Q, q = K.qm(table, n, form), all = q.cols.slice(1).flat(), found = (Q.state.found || []).length, names = N.slice(0, n), steps = [], w = form === 'pos' ? '0' : '1';
-    steps.push({ name: 'Join rows', got: Math.floor(4 * found / all.length), of: 4, note: `${found} of ${all.length} joined rows found.`, mistake: found < all.length ? 'qjoin' : null });
-    const pick = (Q.state.pick || []).map(k => q.pis.find(p => K.cubeKey(p) === k)).filter(Boolean), got = new Set(pick.flatMap(p => p.marks)), miss = q.ones.filter(c => !got.has(c)), a = K.costOf(pick), b = K.costOf(q.res.best), best = !miss.length && a.groups === b.groups && a.letters === b.letters;
-    steps.push({ name: 'Pick rows', got: best ? 3 : !pick.length ? 0 : !miss.length ? 2 : 1, of: 3, note: best ? 'Every column is covered with the fewest rows.' : !pick.length ? 'No rows picked.' : miss.length ? `Not covered: ${miss.join(', ')}.` : 'Everything is covered, but fewer rows or letters are enough.', mistake: best ? null : miss.length ? 'uncovered' : 'extra' });
-    const m = markText({ like: true, short: true, n, table, res: q.res, form }, Q.final || ''), wrote = (Q.final || '').trim(); let right = false; try { const f = K.tableOf(K.parseExpr(wrote).tree, names); right = table.every((v, c) => v === 2 || v === f[c]); } catch (_) { /* not readable */ }
-    steps.push({ name: 'Final answer', got: m.ok ? 3 : right ? 2 : 0, of: 3, note: m.ok ? 'Correct, and as short as possible.' : !wrote ? 'No answer written.' : right ? 'Correct, but a shorter answer exists.' : `It does not match the ${w}s in the question.`, mistake: m.ok ? null : 'letter' });
-    return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(q.res, n, null, form) };
-  }
-  function markPaper(Q) {
-    if (Q.qm) return markQm(Q);
-    const { n, table, map } = Q, wrong = range(1 << n).filter(c => map[c] !== table[c]), res = K.solveTable(map, n, 'sop'), names = N.slice(0, n), steps = [];
-    steps.push({ name: 'Fill the map', got: Math.max(0, 3 - wrong.length), of: 3, note: wrong.length ? `Wrong cell${wrong.length > 1 ? 's' : ''}: ${wrong.slice(0, 8).join(', ')}${wrong.length > 8 ? '...' : ''}.` : 'Every cell is right.' });
-    const c = K.check(Q.groups, map, n, res), part = { longer: 3, extra: 3, uncovered: 2, small: 2, block: 1, size: 1, zero: 1 }; const nothing = !Q.groups.length;
-    steps.push({ name: 'Draw the groups', got: c.ok ? (nothing && res.constant !== 0 ? 0 : 4) : nothing ? 0 : part[c.type], of: 4, note: c.ok ? 'These are the best groups for your map.' : c.msg, mistake: c.ok ? null : c.type });
-    const cubes = Q.groups.map(g => K.cellsToCube(g, n)); let hit = 0;
-    const same = (a, b) => { try { const e = K.parseExpr(a); return e.vars.every(v => names.includes(v)) && K.tableOf(e.tree, names).join() === b; } catch (_) { return false; } };
-    Q.groups.forEach((g, i) => { if (cubes[i] && same(Q.terms[i] || '', range(1 << n).map(x => +g.includes(x)).join()) && (K.sopCost(Q.terms[i]) || {}).letters === K.letters(cubes[i])) hit++; });
-    const all = Q.groups.length; steps.push({ name: 'Read the terms', got: all ? Math.floor(2 * hit / all) : 0, of: 2, note: all ? `${hit} of ${all} terms match your groups.` : 'No groups to read.', mistake: hit < all ? 'letter' : null });
-    let fin = false; const cover = range(1 << n).map(x => +Q.groups.some(g => g.includes(x))).join();
-    if (all && same(Q.final || '', cover)) { const k = K.sopCost(Q.final), b = K.costOf(res.best); fin = !!k && k.groups <= b.groups && k.letters <= b.letters; }
-    steps.push({ name: 'Final answer', got: fin ? 1 : 0, of: 1, note: fin ? 'Joined correctly, and as short as possible.' : (Q.final || '').trim() ? 'It does not match your groups, or it can be shorter.' : 'No answer written.' });
-    return { steps, total: steps.reduce((t, s) => t + s.got, 0), answer: K.answerText(K.solveTable(table, n, 'sop'), n) };
-  }
-
-  const API = { SKILLS, skill, allBelow, LESSONS, track, nextQm, qmProblem, qmBroken, QM_FIND, givenList, qmMap, groupOf, question, markText, nextHint, dailySize, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, daily, mark, unseen, surprise, paper, qmPaper, markPaper, wraps, spans };
+  const API = { SKILLS, skill, allBelow, LESSONS, track, nextQm, qmProblem, qmBroken, QM_FIND, givenList, qmMap, groupOf, question, markText, nextHint, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, mark, unseen, wraps, spans };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KL = API;
 })(typeof self !== 'undefined' ? self : this);

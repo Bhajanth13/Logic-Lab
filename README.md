@@ -4,7 +4,7 @@ Solve and learn Karnaugh maps in 3D and the Quine-McCluskey (QM) method, for 2 t
 
 ## What it does
 
-The **K-map / QM** switch at the top changes every section: Solve, Learn, Practice, Exam and Daily.
+The **K-map / QM** switch at the top changes every section: Solve, Learn and Practice.
 
 **QM method**
 - Works through SOP without don't cares, SOP with don't cares, and POS.
@@ -12,7 +12,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn, Practi
 - In practice, join the rows and pick from the chart yourself. Hints outline the next rows with a dotted line.
 
 **Solve**
-- Fill in a question like `F(A, B, C, D) = Σm(...) + d(...)`: only the variables and cell numbers. Or tap the map, or use a truth table, minterms, maxterms or an expression.
+- Fill in a question like `Σm(...) + d(...)`: only the cell numbers. Or tap the map, or use a truth table, minterms, maxterms or an expression.
 - Get the shortest SOP and POS answers. Tap a term to see why each letter stays or drops out.
 - See the gate circuit, and how many gates grouping saves.
 - Copy or save **Verilog** and **VHDL** for your map: dataflow, gates, truth table and a self-checking testbench.
@@ -25,7 +25,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn, Practi
 - A full course in 3D: 40 topics in five modules, from number systems to counters, with 10 to 15 slides each. Tap the blocks, drag through the animations and try the small challenges.
 - Topics open in order. Four right answers out of five in a topic's quiz open the next one. To jump ahead, tap a locked topic and pass five questions on everything before it.
 - Light, dark and automatic mode, in Settings.
-- Targeted practice, "Find the mistake", reviews on day 1, 3 and 7, timed exams and a daily puzzle.
+- Targeted practice, "Find the mistake" and reviews on day 1, 3 and 7.
 - A truth table that folds into a map, a tube and a ring.
 
 **Lab**
@@ -83,7 +83,7 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/stage.js` | The Three.js stage for the slides |
 | `js/splash.js` | The opening scene |
 | `js/qm.js` | QM tables, chart and work pad |
-| `js/learn.js` | Skills, questions, scoring, reviews, exam marking, daily puzzle |
+| `js/learn.js` | Skills, questions, scoring, reviews |
 | `js/draw.js` | Flat map, circuit and picture export |
 | `js/scene.js` | 3D board and folding map (Three.js) |
 | `js/app.js` | Screens, saved data and install button |

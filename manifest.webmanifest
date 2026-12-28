@@ -17,7 +17,7 @@
   ],
   "shortcuts": [
     { "name": "Solve a map", "url": "./#solve", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Daily puzzle", "url": "./#daily", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Lab", "url": "./#lab", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ],
   "screenshots": [
     { "src": "icons/screen-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Solving a 4-variable map" },
