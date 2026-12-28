@@ -20,7 +20,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 
 **Learn**
 - Ten topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
-- A placement quiz that finds the first gap, and practice that adapts to speed and accuracy.
+- Practice that adapts to speed and accuracy.
 - A check of your own groups, which names the first thing to fix.
 - A full course in 3D: 40 topics in five modules, from number systems to counters, with 10 to 15 slides each. Tap the blocks, drag through the animations and try the small challenges.
 - Topics open in order. Four right answers out of five in a topic's quiz open the next one. To jump ahead, tap a locked topic and pass five questions on everything before it.
