@@ -458,3 +458,5 @@ tr.tipped{outline:3.5px dotted var(--g1);outline-offset:-2px}
   .fixpg.rows .lside .obs{display:block!important}.fixpg.rows .lbody{grid-template-rows:minmax(110px,1fr) auto}.fixpg.rows .ot{font-size:13.5px}.fixpg.rows .ot td,.fixpg.rows .ot th{padding:3px 4px!important}}
 @media(max-width:759px){.pf .i{display:none}.fixpg .say .btn{flex:none}.fixpg .say>div:first-child{min-width:0}.fixpg .acts{gap:6px}}
 .fixpg.over .acts,.fixpg.over .ask{display:none}
+/* Nine topics: three rows of three, or the last one across the whole phone. */
+@media(min-width:760px){.path.tiles:has(>li:nth-child(9):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:759px){.path.tiles:not(.progs):has(>li:nth-child(9):last-child)>li:last-child{grid-column:1/-1}}

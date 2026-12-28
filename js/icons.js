@@ -14,7 +14,7 @@
   };
   const ic = (n, c) => `<svg class="i ${c || ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
   /* A sign is an icon name, or a few letters when no icon says it better. */
-  const SIGN = { binary: '01', logic: 'gate', minterms: 'm₇', gray: 'swap', map2: 'map2', map3: 'map3', map4: 'map4', dontcare: 'X', map5: '5', map6: '6', qdash: '1–0', qcomb: 'steps', qsop: 'sum', qdc: 'd', qpos: 'prod',
+  const SIGN = { binary: '01', logic: 'gate', minterms: 'm₇', gray: 'swap', map2: 'map2', map3: 'map3', map4: 'map4', dontcare: 'X', map5: '5', qdash: '1–0', qcomb: 'steps', qsop: 'sum', qdc: 'd', qpos: 'prod',
     signals: 'wave', computer: 'chip', numbers: '2F', convert: 'swap', complement: '±', codes: 'BCD', gates: 'gate', xor: 'xor', universal: 'nand', boolean: "A'", forms: 'sum', algebra: '=', primes: 'star', qm1: 'steps', qm2: '+d', qm3: 'prod', design: 'pen', adders: '+', subtract: '−', parallel: '+ +', bcdadder: '+6', mux: 'mux', decoder: 'dec', compare: '>', memory: 'loop', latches: 'SR', flipflops: 'JK', master: 'layers', conversion: 'D→T', shift: 'shift', universal2: 'both', ripple: 'square', sync: 'clock', modn: '÷N', ring: 'ring' };
   const sign = (id, big) => { const s = SIGN[id] || 'cube'; return `<span class="sign${big ? ' big' : ''}" aria-hidden="true"><i>${P[s] ? ic(s) : `<b class="l${s.length}">${s}</b>`}</i></span>`; };
   /* The same tile with any icon or letters on it. */

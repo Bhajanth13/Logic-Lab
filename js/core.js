@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
 
-  const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const LETTERS = ['A', 'B', 'C', 'D', 'E'], MAX = LETTERS.length;
   const GRAY = [0, 1, 3, 2];
   const bin = (v, w) => v.toString(2).padStart(w, '0');
   const range = n => Array.from({ length: n }, (_, i) => i);
@@ -246,8 +246,8 @@
       if (b < a) throw new InputError(`"${tok}" counts backwards. Try ${b}-${a}.`);
       const top = Math.max(a, b);
       if (top >= 1 << n) {
-        const need = range(7).find(k => top < 1 << k);
-        throw new InputError(`${n} variables only go up to cell ${(1 << n) - 1}.` + (need ? '' : ' This app solves up to cell 63.'), null, need && need > n ? { n: need } : null);
+        const need = range(MAX + 1).find(k => top < 1 << k);
+        throw new InputError((n === MAX ? '' : `${n} variables only go up to cell ${(1 << n) - 1}.`) + (need ? '' : `${n === MAX ? '' : ' '}This app solves up to cell ${(1 << MAX) - 1}.`), null, need && need > n ? { n: need } : null);
       }
       for (let c = a; c <= b; c++) out.push(c);
     }
@@ -260,7 +260,7 @@
     const v = text.match(/[A-Za-z]/g) || []; const twice = v.find((x, i) => v.findIndex(y => y.toLowerCase() === x.toLowerCase()) !== i);
     if (twice) throw new InputError(`${twice} is there twice. Each variable needs its own letter.`);
     if (v.length < 2) throw new InputError('Enter at least 2 variables, such as A, B.');
-    if (v.length > 6) throw new InputError('This app solves up to 6 variables.');
+    if (v.length > MAX) throw new InputError(`This app solves up to ${MAX} variables.`);
     return v;
   }
   /* Adds the next free letters, for "Switch to 5 variables". */
@@ -346,7 +346,7 @@
   }
   function exprTable(text, minVars, keep) {
     const { tree, vars } = parseExpr(text);
-    if (vars.length > 6) throw new InputError('This app solves up to 6 variables.');
+    if (vars.length > MAX) throw new InputError(`This app solves up to ${MAX} variables.`);
     // Letters that are already on the map keep their order and case.
     if (keep && vars.every(v => keep.some(k => k.toUpperCase() === v))) return { names: keep, n: keep.length, table: tableOf(tree, keep.map(k => k.toUpperCase())) };
     let names = vars.slice();

@@ -9,7 +9,7 @@ for (const s of L.SKILLS) for (const lv of [1, 2, 3]) for (let i = 0; i < 150; i
   if (q.kind === 'text') { assert.ok(L.markText(q, q.answer).ok, q.ask + q.answer); assert.ok(!L.markText(q, q.num ? '99' : 'AB+').ok); }
   if (q.kind === 'draw') { const g = q.res.best.map(b => K.cubeCells(b, q.n)); assert.ok(K.check(g, q.table, q.n).ok); q.given.forEach(x => assert.ok(g.some(y => y.join() === x.join()))); let have = q.given.slice(), h, k = 0; while ((h = L.nextHint(q.res, q.n, have))) { have.push(h); assert.ok(++k < 40); } assert.ok(K.check(have, q.table, q.n).ok); }
 }
-log('questions for ten skills at three levels');
+log('questions for every skill at three levels');
 
 // Lessons: every group drawn fits its map, and a finished example is a shortest answer.
 for (const s of L.SKILLS) { const st = L.LESSONS[s.id].steps; assert.ok(st.length >= 4); for (const [h, p, v] of st) { assert.ok(h && v.k); if (v.k !== 'map') continue; const t = K.listTable(v.ones, v.xs, v.n, 1); for (const g of [...(v.show || []), ...(v.dots ? [v.dots] : [])]) { const c = L.groupOf(g, v.n); assert.ok(K.cellsToCube(c, v.n), g); assert.ok(c.every(x => t[x] !== 0), s.id + ' ' + g); } if (v.show && v.show.length > 1) assert.ok(K.check(v.show.map(g => L.groupOf(g, v.n)), t, v.n).ok, s.id + h); assert.ok(p || v.hl !== undefined); } }

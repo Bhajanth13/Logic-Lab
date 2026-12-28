@@ -45,11 +45,11 @@ const log = m => console.log('ok  ' + m);
   log('all 65,535 four-variable maps are as short as possible');
 }
 
-// Every answer matches its table, on 2 to 6 variables, with Xs, both forms.
+// Every answer matches its table, on 2 to 5 variables, with Xs, both forms.
 {
   const rand = K.rng(7); let worst = 0, inexact = 0;
   for (let i = 0; i < 3000; i++) {
-    const n = 2 + i % 5, t = K.randomTable(n, rand, 0.2 + rand() * 0.6, rand() * 0.3);
+    const n = 2 + i % 4, t = K.randomTable(n, rand, 0.2 + rand() * 0.6, rand() * 0.3);
     for (const form of ['sop', 'pos']) {
       const t0 = Date.now(), r = K.solveTable(t, n, form); worst = Math.max(worst, Date.now() - t0); if (!r.exact) inexact++;
       const f = K.tableOf(K.parseExpr(K.answerText(r, n, null, form)).tree, K.LETTERS.slice(0, n));
@@ -88,7 +88,7 @@ const log = m => console.log('ok  ' + m);
 {
   const rand = K.rng(21);
   for (let i = 0; i < 1500; i++) {
-    const n = 2 + i % 5, t = K.randomTable(n, rand, 0.2 + rand() * 0.5, i % 2 ? 0.2 : 0);
+    const n = 2 + i % 4, t = K.randomTable(n, rand, 0.2 + rand() * 0.5, i % 2 ? 0.2 : 0);
     for (const form of ['sop', 'pos']) {
       const q = K.qm(t, n, form), r = K.solveTable(t, n, form); if (!q.ones.length) { assert.equal(r.constant, 0); continue; }
       assert.deepEqual(q.pis.map(K.cubeKey).sort(), r.primes.map(K.cubeKey).sort());
@@ -102,7 +102,7 @@ const log = m => console.log('ok  ' + m);
 }
 
 // Layout never changes the answer and always holds every cell once.
-for (let n = 2; n <= 6; n++) for (const swap of [false, true]) for (const reverse of [false, true]) {
+for (let n = 2; n <= 5; n++) for (const swap of [false, true]) for (const reverse of [false, true]) {
   const L = K.layout(n, { swap, reverse }), all = L.maps.flatMap(m => m.cells.flat());
   assert.equal(new Set(all).size, 1 << n); assert.equal(all.length, 1 << n);
   L.maps.forEach(m => m.cells.forEach((row, r) => row.forEach((c, i) => { assert.equal(K.pop(c ^ row[(i + 1) % row.length]), 1); assert.equal(K.pop(c ^ m.cells[(r + 1) % m.cells.length][i]), 1); })));
@@ -116,7 +116,7 @@ log('map layouts');
   assert.equal(msg(() => K.parseList('20', 4)).fix.n, 5);
   assert.match(msg(() => K.listTable('5', '5', 4, 1)).message, /both 1 and X/);
   const e = msg(() => K.parseExpr('A + * B')); assert.equal(e.message, 'Something is missing between + and *.'); assert.equal(e.at, 4);
-  assert.match(msg(() => K.exprTable('ABCDEFG')).message, /up to 6/);
+  assert.match(msg(() => K.exprTable('ABCDEFG')).message, /up to 5/); assert.match(msg(() => K.parseList('40', 5)).message, /^This app solves up to cell 31/); assert.equal(K.exprTable('A + F').n, 2);
   for (const bad of ['(A+B', 'A+B)', 'A+', '', "'A", 'A ? B', '()']) assert.ok(msg(() => K.parseExpr(bad)) instanceof K.InputError, bad);
   assert.equal(K.exprTable("A'B + C(D + A)").n, 4); assert.deepEqual(K.exprTable('X+Y').names, ['X', 'Y']);
   assert.deepEqual(K.exprTable("F = !(A^B)").table, [1, 0, 0, 1]);
@@ -134,7 +134,7 @@ log('map layouts');
   const have = c => spawnSync(c, ['--version']).status === 0 || spawnSync(c, ['-V']).status === 0;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kmap-')); const rand = K.rng(3); let runs = 0;
   const jobs = [];
-  for (let i = 0; i < 30; i++) { const n = 2 + i % 5; jobs.push([n, K.randomTable(n, rand, 0.2 + rand() * 0.6, i % 3 ? 0.15 : 0)]); }
+  for (let i = 0; i < 30; i++) { const n = 2 + i % 4; jobs.push([n, K.randomTable(n, rand, 0.2 + rand() * 0.6, i % 3 ? 0.15 : 0)]); }
   jobs.push([3, Array(8).fill(1)], [3, Array(8).fill(0)], [2, [0, 0, 1, 1]], [2, [1, 1, 0, 0]], [3, [1, 1, 1, 1, 0, 0, 0, 1]]);
   const iv = have('iverilog'), gh = have('ghdl');
   for (const [n, table] of jobs) for (const form of ['sop', 'pos']) for (const style of ['flow', 'gates', 'table']) {

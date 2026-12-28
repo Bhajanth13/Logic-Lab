@@ -1,6 +1,6 @@
 # K-map Studio
 
-Solve and learn Karnaugh maps in 3D and the Quine-McCluskey (QM) method, for 2 to 6 variables. It runs in the browser, installs like an app and works offline.
+Solve and learn Karnaugh maps in 3D and the Quine-McCluskey (QM) method, for 2 to 5 variables. It runs in the browser, installs like an app and works offline.
 
 ## What it does
 
@@ -16,10 +16,10 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 - Get the shortest SOP and POS answers. Tap a term to see why each letter stays or drops out.
 - See the gate circuit, and how many gates grouping saves.
 - Copy or save **Verilog** and **VHDL** for your map: dataflow, gates, truth table and a self-checking testbench.
-- See the 3D map from above, drag to turn it, or stack the layers of a 5 or 6-variable map to see which cells are neighbours.
+- See the 3D map from above, drag to turn it, or stack the layers of a 5-variable map to see which cells are neighbours.
 
 **Learn**
-- Ten topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
+- Nine topics taught in short visual steps: bits to flip, switches, and maps where groups draw themselves. Questions come after, when you ask for them.
 - Practice that adapts to speed and accuracy.
 - A check of your own groups, which names the first thing to fix.
 - A full course in 3D: 40 topics in five modules, from number systems to counters, with 10 to 15 slides each. Tap the blocks, drag through the animations and try the small challenges.

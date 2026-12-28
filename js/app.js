@@ -16,7 +16,7 @@
     solve: { n: 4, names: ['A', 'B', 'C', 'D'], table: K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1), form: 'sop', input: 'ask', kind: 'm', tab: 'circuit', style: { verilog: 'flow', vhdl: 'flow' }, module: 'kmap', out: '', mode: 'solve', expr: '' }
   });
   let S = start();
-  function load(o) { const b = start(); if (o && o.v === 1) { S = Object.assign(b, o); S.settings = Object.assign(start().settings, o.settings); S.solve = Object.assign(start().solve, o.solve); ['exam', 'daily', 'dailyN', 'dq', 'play', 'solved', 'goal', 'examDate'].forEach(k => delete S[k]); } else S = b; if (S.solve.table.length !== 1 << S.solve.n) S.solve = start().solve; }
+  function load(o) { const b = start(); if (o && o.v === 1) { S = Object.assign(b, o); S.settings = Object.assign(start().settings, o.settings); S.solve = Object.assign(start().solve, o.solve); ['exam', 'daily', 'dailyN', 'dq', 'play', 'solved', 'goal', 'examDate'].forEach(k => delete S[k]); } else S = b; if (S.solve.n > K.LETTERS.length || S.solve.table.length !== 1 << S.solve.n) S.solve = start().solve; delete S.skills.map6; if (S.start === 'map6') S.start = null; S.answers = S.answers.filter(a => a.skill !== 'map6'); }
   try { load(JSON.parse(localStorage.getItem(KEY))); } catch (_) { S = start(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* private mode: the app still works */ } }
   const calm = () => document.documentElement.classList.toggle('calm', S.settings.calm); calm();
@@ -167,7 +167,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
 
   /* ================= Solve ================= */
   const QPRESETS = [["QM, no don't cares", 4, '6,8,9,12,13,14', '', 'sop'], ["QM with don't cares", 4, '0,2,5,7,8,10,13,14', '3,11,15', 'sop'], ['QM for POS', 4, '0,2,5,7,8,10,13,14', '3,11,15', 'pos'], ['QM with no essential row', 3, '0,1,2,5,6,7', '', 'sop']];
-  const PRESETS = [['Worked example', 4, '0,2,5,7,8,10,13,14', '3,11,15'], ['Full adder, sum', 3, '1,2,4,7', ''], ['Full adder, carry', 3, '3,5,6,7', ''], ['Majority of 5', 5, '7,11,13,14,15,19,21,22,23,25-31', ''], ['7-segment display, segment a', 4, '0,2,3,5-9', '10-15'], ['Even parity checker', 4, '0,3,5,6,9,10,12,15', ''], ['Two equal answers', 3, '0,1,2,5,6,7', ''], ['Six variables', 6, '5,7,13,15,21,23,29,31,37,39,45,47,53,55,61,63,0,32', '16,48']];
+  const PRESETS = [['Worked example', 4, '0,2,5,7,8,10,13,14', '3,11,15'], ['Full adder, sum', 3, '1,2,4,7', ''], ['Full adder, carry', 3, '3,5,6,7', ''], ['Majority of 5', 5, '7,11,13,14,15,19,21,22,23,25-31', ''], ['7-segment display, segment a', 4, '0,2,3,5-9', '10-15'], ['Even parity checker', 4, '0,3,5,6,9,10,12,15', ''], ['Two equal answers', 3, '0,1,2,5,6,7', '']];
   const undo = [], redo = [];
   views.solve = el => {
     const P = S.solve; let pane = isQM() && phone.matches ? 'none' : S.solve.mode === 'try' ? 'why' : 'ask', res = {}, pick = 0, hl = null, lit = null, map = null, pad = null, verdict = null, texts = null, error = null;
@@ -196,7 +196,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     function live2() { readout(); why(); tabs(); output(); }
 
     function controls() {
-      part('ctl').innerHTML = (qmOn ? seg('case', [['without', 'No X'], ['with', 'With X'], ['pos', 'POS']], Q.caseOf(P.table, P.form), 'QM case') : seg('mode', [['solve', ic('wand') + 'Solve'], ['try', ic('hand') + 'I group']], P.mode, 'Who draws the groups')) + `<select id="nv" aria-label="Number of variables">${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${P.n === n ? 'selected' : ''}>${n} vars</option>`).join('')}</select>`;
+      part('ctl').innerHTML = (qmOn ? seg('case', [['without', 'No X'], ['with', 'With X'], ['pos', 'POS']], Q.caseOf(P.table, P.form), 'QM case') : seg('mode', [['solve', ic('wand') + 'Solve'], ['try', ic('hand') + 'I group']], P.mode, 'Who draws the groups')) + `<select id="nv" aria-label="Number of variables">${[2, 3, 4, 5].map(n => `<option value="${n}" ${P.n === n ? 'selected' : ''}>${n} vars</option>`).join('')}</select>`;
     }
     /* Everything that is not needed all the time. */
     const WAYS = [['ask', 'sum', 'Question'], ['map', 'flat', 'Tap the map'], ['table', 'table', 'Truth table'], ['min', 'list', 'Minterms'], ['max', 'prod', 'Maxterms'], ['expr', 'text', 'Expression']];
@@ -638,7 +638,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   views.practice = el => {
     if (isQM()) return qmPractice(el);
     R = null; const top = L.topMistake(S);
-    el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><select id="pz" aria-label="Variables">${[3, 4, 5, 6].map(n => `<option value="${n}" ${n === prac.n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
+    el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><select id="pz" aria-label="Variables">${[3, 4, 5].map(n => `<option value="${n}" ${n === prac.n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
     const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', ic('hand') + 'Group'], ['find', ic('search') + 'Mistakes']], prac.mode, 'Practice mode'); }; $('#pz', el).onchange = e => { prac.n = +e.target.value; deal(); };
     const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.unseen(S, () => L.practice(S, prac.n)), { simple: true, after: deal }); };
     function find(h) {

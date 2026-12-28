@@ -18,7 +18,6 @@
     { id: 'map4', name: '4-variable maps', on: ['map3'], secs: 60, n: 4 },
     { id: 'dontcare', name: "Don't cares", on: ['map4'], secs: 60, n: 4 },
     { id: 'map5', name: '5-variable maps', on: ['dontcare'], secs: 90, n: 5 },
-    { id: 'map6', name: '6-variable maps', on: ['map5'], secs: 120, n: 6 },
     { id: 'qdash', name: 'Rows and dashes', on: ['minterms'], secs: 30, track: 'qm' },
     { id: 'qcomb', name: 'Joining rows', on: ['qdash'], secs: 35, track: 'qm' },
     { id: 'qsop', name: "QM without don't cares", on: ['qcomb'], secs: 150, track: 'qm' },
@@ -33,7 +32,7 @@
      Each topic is a few short steps: one idea, with something to look at or play with.
      v is the picture. For maps, `show` lists the groups drawn, `dots` one dotted group,
      `hl` the group to explain, and `near` a cell whose neighbours light up. */
-  const EX = { n: 4, ones: '0,2,5,7,8,10,13,14', xs: '3,11,15' }, FIVE = { n: 5, ones: '5,7,13,15,21,23,29,31' }, SIX = { n: 6, ones: '5,7,21,23,37,39,53,55' };
+  const EX = { n: 4, ones: '0,2,5,7,8,10,13,14', xs: '3,11,15' }, FIVE = { n: 5, ones: '5,7,13,15,21,23,29,31' };
   const map = (m, o) => Object.assign({ k: 'map', xs: '' }, m, o);
   const LESSONS = {
     binary: { tag: 'Each digit is worth double the one to its right.', steps: [
@@ -85,12 +84,7 @@
       ['Five letters need two maps', 'One map is for A = 0 and the other for A = 1. The rest of the labels are the same.', map(FIVE)],
       ['The same place is a neighbour', 'Tap a cell. Its fifth neighbour lights up in the same place on the other map.', map(FIVE, { near: 5 })],
       ['A group can cover both maps', 'The same four cells are 1 on both maps. Press Stack layers to see one sit above the other.', map(FIVE, { show: ['CE'] })],
-      ['Then A drops out', '', map(FIVE, { show: ['CE'], hl: 0 })]] },
-    map6: { tag: 'Four maps, joined like a small K-map of their own.', steps: [
-      ['Six letters need four maps', 'There is one map for each value of A and B.', map(SIX)],
-      ['Six neighbours for every cell', 'Tap a cell. It has four neighbours on its own map and two on other maps.', map(SIX, { near: 5 })],
-      ['Diagonal maps never join', 'Between diagonal maps both A and B change. Groups cover 1, 2 or 4 maps, with the same cells in each.', map({ n: 6, ones: '5,7,21,23' }, { show: ["A'C'DF"] })],
-      ['Four maps, two letters gone', '', map(SIX, { show: ["C'DF"], hl: 0 })]] }
+      ['Then A drops out', '', map(FIVE, { show: ['CE'], hl: 0 })]] }
   };
   Object.assign(LESSONS, {
     qdash: { tag: 'QM does the K-map\'s job with lists instead of a picture.', steps: [
@@ -164,7 +158,7 @@
   };
   function mapFor(r, id) {
     const s = skill(id), n = s.n;
-    const want = { map3: q => r() < .5 || q.best.some(g => wraps(g, 3)), map4: q => q.best.some(g => K.letters(g) <= 2), dontcare: usesX, map5: q => q.best.some(g => spans(g, 5)), map6: q => q.best.some(g => spans(g, 6)) }[id];
+    const want = { map3: q => r() < .5 || q.best.some(g => wraps(g, 3)), map4: q => q.best.some(g => K.letters(g) <= 2), dontcare: usesX, map5: q => q.best.some(g => spans(g, 5)) }[id];
     return findMap(r, n, id === 'dontcare', want);
   }
   const cellsOf = (g, n) => K.cubeCells(g, n);
@@ -222,7 +216,7 @@
       return Object.assign(base, { ask: 'Which term is the highlighted group?', fig, hideTerms: true, options: choice(r, { t: txt }, mix(r, wrong)), tell: explain(g, n) });
     }
     if (lv === 2) { const keep = res.best.length > 1 ? int(r, 1, res.best.length - 1) : 0; return Object.assign(base, { kind: 'draw', ask: keep ? `${keep === 1 ? 'One group is' : keep + ' groups are'} drawn. Draw the missing one${res.best.length - keep > 1 ? 's' : ''}.` : 'Draw the one group that covers every 1.', given: asGroups(res.best.slice(0, keep), n).map(g => g.cells) }); }
-    if (r() < .3 && n < 6) return Object.assign(base, { kind: 'text', like: true, short: true, ask: 'Type the shortest sum of products for this map.', fig: { kind: 'solved', n, table, groups: [] }, answer: K.answerText(res, n), tell: `F = ${code(K.answerText(res, n))}` });
+    if (r() < .3) return Object.assign(base, { kind: 'text', like: true, short: true, ask: 'Type the shortest sum of products for this map.', fig: { kind: 'solved', n, table, groups: [] }, answer: K.answerText(res, n), tell: `F = ${code(K.answerText(res, n))}` });
     return Object.assign(base, { kind: 'draw', ask: 'Draw the groups for the shortest answer.', given: [] });
   }
   /* "A is always 1 and C is always 1. B and D change, so they drop out." */
@@ -418,7 +412,7 @@
     small: ['Group too small', 'Always make groups as big as possible.'], zero: ['Covers a 0', 'Check every cell in the group.'], uncovered: ['A 1 is left out', 'Check that every 1 is covered.'],
     extra: ['A group is not needed', 'Stop when all the 1s are covered.'], label: ['Wrong label order', 'Gray code goes 00, 01, 11, 10.'], letter: ['A letter was not removed', 'Read a term from the letters that stay the same.'],
     qjoin: ['QM rows not joined', 'Compare every row with the next group.'],
-    size: ['Wrong group size', 'Sizes must be 1, 2, 4, 8, 16, 32 or 64.'], block: ['Not one full block', 'Every cell needs its neighbours in the group.'], longer: ['Too many groups', 'Fewer groups means fewer gates.']
+    size: ['Wrong group size', 'Sizes must be 1, 2, 4, 8, 16 or 32.'], block: ['Not one full block', 'Every cell needs its neighbours in the group.'], longer: ['Too many groups', 'Fewer groups means fewer gates.']
   };
   const topMistake = S => { const c = {}; S.answers.forEach(a => { if (a.mistake) c[a.mistake] = (c[a.mistake] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || null; };
   function practice(S, n, r) {
