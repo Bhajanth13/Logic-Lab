@@ -35,12 +35,11 @@ assert.equal(learner(1, true), 5); { const S = L.blank(), T = L.sitting(1); let 
 log('5 quick or 8 slower right answers finish a skill; median questions at 95/85/75/50%: ' + [.95, .85, .75, .5].map(p => { const a = Array.from({ length: 2000 }, () => learner(p, true)).sort((x, y) => x - y); return a[1000]; }).join(' / '));
 { const S = L.blank(); S.skills.gray = Object.assign(L.of(S, 'gray'), { score: 60 }); L.record(S, { skill: 'gray', level: 2, secs: 20 }, { right: true, secs: 100, sure: true }); assert.equal(Math.round(S.skills.gray.score), 68); }
 
-// Reviews on day 1, 3 and 7, and the exam date rule.
-{ const S = L.blank(), d = '2026-12-30'; L.of(S, 'gray').score = 85; L.finish(S, 'gray', d); assert.equal(S.skills.gray.due, '2026-12-31'); L.reviewed(S, 'gray', true, '2026-12-31'); assert.equal(S.skills.gray.due, '2027-01-02'); L.reviewed(S, 'gray', true, '2027-01-02'); assert.equal(S.skills.gray.due, '2027-01-06'); L.reviewed(S, 'gray', true, '2027-01-06'); assert.ok(S.skills.gray.secure);
-  L.finish(S, 'gray', d); L.setExam(S, '2026-12-31', d); assert.equal(S.skills.gray.due, d); }
+// Reviews on day 1, 3 and 7.
+{ const S = L.blank(), d = '2026-12-30'; L.of(S, 'gray').score = 85; L.finish(S, 'gray', d); assert.equal(S.skills.gray.due, '2026-12-31'); L.reviewed(S, 'gray', true, '2026-12-31'); assert.equal(S.skills.gray.due, '2027-01-02'); L.reviewed(S, 'gray', true, '2027-01-02'); assert.equal(S.skills.gray.due, '2027-01-06'); L.reviewed(S, 'gray', true, '2027-01-06'); assert.ok(S.skills.gray.secure); }
 // Quiz placement.
 { const S = L.blank(), Z = { i: 0, known: [] }; assert.equal(L.quizMove(Z, 'sure'), null); L.quizMove(Z, 'unsure'); L.quizMove(Z, 'right'); assert.equal(L.quizMove(Z, 'none'), 'minterms'); L.quizDone(S, Z, '2026-12-27'); assert.equal(S.skills.binary.due, '2026-12-30'); assert.equal(S.skills.logic.due, '2026-12-28'); assert.equal(L.nextSkill(S).id, 'minterms'); for (let i = 0; i < 6; i++) for (const s of [false, true]) { const q = L.quizItem(i, s, r); assert.ok(q.kind === 'text' ? L.markText(q, q.answer).ok : q.options.filter(o => o.ok).length === 1); } }
-log('reviews, exam date and placement quiz');
+log('reviews and placement quiz');
 
 // Questions do not repeat until nothing new is left.
 { const S = L.blank(), P = new Set(); for (let i = 0; i < 200; i++) P.add(L.unseen(S, () => L.practice(S, 4, r)).table.join('')); assert.equal(P.size, 200); }

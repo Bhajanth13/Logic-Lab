@@ -339,7 +339,7 @@
   /* ---------- Learning speed and scores ---------- */
   const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const fresh = () => ({ score: null, level: 1, last3: [], done: false, stage: 0, due: null, secure: false });
-  const blank = () => ({ v: 1, goal: null, examDate: null, skills: {}, answers: [], ratios: [], mistakes: {}, seen: [], quiz: false });
+  const blank = () => ({ v: 1, skills: {}, answers: [], ratios: [], mistakes: {}, seen: [], quiz: false });
   const of = (S, id) => S.skills[id] || (S.skills[id] = fresh());
   const pace = S => S.ratios.length ? Math.min(2, Math.max(.5, median(S.ratios))) : 1;
   const isQuick = (S, q, secs) => secs <= 1.3 * q.secs * pace(S);
@@ -374,14 +374,12 @@
   const plus = (s, k) => { const [y, m, d] = s.split('-').map(Number); return day(new Date(y, m - 1, d + k)); };
   const GAPS = [1, 2, 4];
   function plan(S, id, stage, today) {
-    const k = of(S, id); k.stage = stage; k.secure = false; let due = plus(today, stage === 1 && k.jump ? 3 : GAPS[stage]); delete k.jump;
-    if (S.examDate && S.examDate > today && due >= S.examDate) { const before = plus(S.examDate, -1); due = before > today ? before : today; }
+    const k = of(S, id); k.stage = stage; k.secure = false; const due = plus(today, stage === 1 && k.jump ? 3 : GAPS[stage]); delete k.jump;
     k.due = due;
   }
   function finish(S, id, today) { const k = of(S, id); k.done = true; plan(S, id, 0, today); }
   function reviewed(S, id, right, today) { const k = of(S, id); if (!right) return plan(S, id, 0, today); if (k.stage >= 2) { k.secure = true; k.due = null; } else plan(S, id, k.stage + 1, today); }
   const dueNow = (S, today) => SKILLS.map(s => s.id).filter(id => S.skills[id] && S.skills[id].due && S.skills[id].due <= today).sort((a, b) => S.skills[a].score - S.skills[b].score).slice(0, 5);
-  function setExam(S, date, today) { S.examDate = date || null; if (date && date > today) SKILLS.forEach(s => { const k = S.skills[s.id]; if (k && k.due && k.due >= date) k.due = plus(date, -1) > today ? plus(date, -1) : today; }); }
   const known = (S, id) => S.skills[id] && S.skills[id].score >= 80;
   const gap = (S, id) => allBelow(id).filter(p => !known(S, p)).sort((a, b) => score(S, a) - score(S, b))[0] || null;
   const score = (S, id) => S.skills[id] && S.skills[id].score !== null ? S.skills[id].score : -1;
@@ -460,6 +458,6 @@
     for (let i = 0; i < (tries || 60); i++) { const q = make(), k = S.seen.indexOf(print(q)); if (k < 0) return mark(S, q); if (k < at) { at = k; old = q; } }
     return mark(S, old);
   }
-  const API = { SKILLS, skill, allBelow, LESSONS, track, nextQm, qmProblem, qmBroken, QM_FIND, givenList, qmMap, groupOf, question, markText, nextHint, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, setExam, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, mark, unseen, wraps, spans };
+  const API = { SKILLS, skill, allBelow, LESSONS, track, nextQm, qmProblem, qmBroken, QM_FIND, givenList, qmMap, groupOf, question, markText, nextHint, explain, asGroups, blank, of, pace, isQuick, record, sitting, step, day, plus, plan, finish, reviewed, dueNow, known, gap, score, nextSkill, QUIZ, quizItem, quizMove, quizDone, MISTAKES, topMistake, practice, FIND, broken, mark, unseen, wraps, spans };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KL = API;
 })(typeof self !== 'undefined' ? self : this);
