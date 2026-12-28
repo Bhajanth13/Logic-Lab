@@ -12,7 +12,9 @@
        It keeps the wires, switches and ICs, works out what they do and answers every tap. */
     function mountKit(host, o) {
       let st = o.st; const old5 = st.wires.some(w => w.includes('vcc8')); if (old5) { st.wires = st.wires.map(w => w.map(p => p === 'vcc8' ? 'vp' : p)); st.vr = 5; } st.bb = st.bb || []; st.vr = st.vr || 0; let res = T.run(st), view = null, dead = false, pick = null, sel = null, hint = null, timer = 0, back = [], lock = false; const box = document.createElement('div'); box.className = 'stage'; host.append(box); box.setAttribute('role', 'group');
-      const cutBtn = document.createElement('button'); cutBtn.type = 'button'; cutBtn.className = 'btn main cut'; cutBtn.hidden = true; cutBtn.innerHTML = ic('cut') + 'Remove wire'; host.append(cutBtn);
+      const cutBtn = document.createElement('div'); cutBtn.className = 'cut'; cutBtn.hidden = true; cutBtn.innerHTML = `${o.fault ? `<button type="button" class="btn main" data-n>${ic('cord')}New cord</button>` : ''}<button type="button" class="btn ${o.fault ? '' : 'main'}" data-x>${ic('cut')}Remove${o.fault ? '' : ' wire'}</button>`; host.append(cutBtn);
+      /* What the logic probe reads now. */
+      const pill = document.createElement('div'); pill.className = 'reading'; pill.hidden = true; pill.setAttribute('aria-live', 'polite'); host.append(pill); let pr = null; const F = root.KF, LEVEL = { 1: ['HIGH', 'hi'], 0: ['LOW', 'lo'], null: ['No signal', 'no'] };
       /* Buttons that show only while the breadboard is close, and the slider of the variable supply. */
       const bar = document.createElement('div'); bar.className = 'kitbar'; bar.hidden = true; bar.innerHTML = `<button type="button" class="btn" data-k="out">${ic('back')}Whole kit</button>${o.fixed ? '' : `<button type="button" class="btn main" data-k="parts">${ic('plus')}Parts</button>`}`; host.append(bar);
       const volts = document.createElement('div'); volts.className = 'volts'; volts.hidden = !o.volts; volts.innerHTML = '<input type="range" min="0" max="5" step="0.1" aria-label="Variable supply in volts"><b></b><span></span>'; host.append(volts); let put = null;
@@ -32,12 +34,16 @@
       const read = () => { const e = o.ex; return e ? [...e.in.map((q, i) => `${q[1]} ${st.sw[i]}`), ...e.out.map((q, i) => `${q[1]} ${q[2] ? res.seg['abcdefg'.indexOf(q[2][1])] : res.led[i]}`)].join(', ') : `${st.wires.length} wires`; };
       /* A clock that has a wire keeps running while the kit is on. */
       let beat = 0, n = 0; const ticking = () => { const l = st.on && !o.fixed ? T.CLOCKS.filter(k => st.wires.some(w => w.includes(k))) : []; if (l.length && !beat) beat = setInterval(() => { if (document.hidden || dlg.open || !view) return; n++; st.ck = st.ck || {}; let hit = false; ticking().forEach(k => { if (k === 'ck1' ? n % 5 === 0 : true) { st.ck[k] = st.ck[k] ? 0 : 1; hit = true; } }); if (hit) { res = T.run(st); if (o.change) o.change('ck', st, res); show(); } }, 100); if (!l.length && beat) { clearInterval(beat); beat = 0; } return l; };
-      function show() { ticking(); box.setAttribute('aria-label', `Trainer kit, ${st.on ? 'on' : 'off'}. ${read()}`); cutBtn.hidden = sel === null; dial(); if (view) view.update({ st, res, ex: o.ex, pick, sel, hint, cut: hint && hint.cut, focus: o.focus, drop: o.drop }); }
+      function show() { ticking(); box.setAttribute('aria-label', `Trainer kit, ${st.on ? 'on' : 'off'}. ${read()}`); cutBtn.hidden = sel === null; dial(); const lv = pr && o.probe ? res.v(pr) : null; pill.hidden = !(pr && o.probe); if (!pill.hidden) { const [t, c] = LEVEL[lv]; pill.className = 'reading ' + c; pill.innerHTML = `<span>${esc(o.ex ? F.name(o.ex, pr) : T.base(pr))}</span><b>${t}</b>`; } if (view) view.update({ st, res, ex: o.ex, pick, sel, hint, cut: hint && hint.cut, focus: o.focus, drop: o.drop, fault: o.fault, probe: o.probe && pr ? { id: pr, v: st.on ? lv : null } : o.point ? { id: o.point } : null }); }
       function calc(kind) { res = T.run(st); if (res.volt && kind === 'wire') toast('A TTL IC works at +5 V only. 15 V destroys it, so take that wire out.'); else if (res.short) toast('+5 V and ground are joined. Take that wire out.'); else if (res.clash) toast('Two outputs are joined. Take one of the wires out.'); else if (res.burn && kind !== 'sw') toast('This LED has no resistor. A real one would burn.'); else if (st.on && res.back && res.back.some(Boolean)) toast('An IC has +5 V and ground the wrong way round.'); if (o.change) o.change(kind, st, res); show(); }
-      const push = () => { back.push(JSON.stringify([st.chips, st.wires, st.bb])); if (back.length > 60) back.shift(); };
+      const push = () => { back.push(JSON.stringify([st.chips, st.wires, st.bb, st.fx || []])); if (back.length > 60) back.shift(); };
       function clock() { if (lock) return; lock = true; const fin = () => { st.clk = 0; res = T.run(st); lock = false; if (o.change) o.change('clk', st, res); show(); }; st.clk = 1; res = T.run(st); if (st.on && res.race) toast('Race: the output flips again and again while the clock is 1.'); show(); if (calm()) fin(); else timer = setTimeout(fin, 260); }
       function join(a, b) { if (T.base(a) === T.base(b)) { if (T.HOLE.test(a)) toast('Those two holes are already joined'); return; } [a, b] = [a, b].map(p => T.freeHole(st, p)); if (!a || !b) return toast('No free hole is left in that column'); if (st.wires.some(w => w.includes(a) && w.includes(b))) return toast('This wire is already there'); push(); st.wires.push([a, b]); hint = null; calc('wire'); }
+      /* Puts in a new part. It says whether the old one had failed. */
+      function renew(is) { push(); const bad = (st.fx || []).some(is); st.fx = (st.fx || []).filter(f => !is(f)); sel = null; hint = null; if (o.renewed) o.renewed(bad); if (!bad) toast('That part was fine'); calc('fix'); }
+      function lampBox(i) { openDialog(`LED ${o.ex && o.ex.out[i] ? o.ex.out[i][1] : i + 1}`, `<div class="toolgrid">${tool('data-do="new"', 'bulb', 'New LED')}</div>`, { on: () => { dlg.close(); renew(f => f.t === 'lamp' && f.i === i); } }); }
       function chooser(i) {
+        if (o.fault && st.chips[i]) { const c = st.chips[i]; return openDialog(`IC ${i + 1}: ${c}`, `<p><b>${T.CHIPS[c].name}.</b> ${T.CHIPS[c].does}</p><div class="toolgrid">${tool('data-do="new"', 'swap', 'New IC')}</div>`, { on: () => { dlg.close(); renew(f => (f.t === 'dead' || f.t === 'stuck') && f.u === i); } }); } if (o.fault) return;
         const need = o.ex && o.tray ? new Set(o.ex.chips) : null, ids = Object.keys(T.CHIPS), sort = need ? [...ids.filter(q => need.has(q)), ...ids.filter(q => !need.has(q))] : ids, c = st.chips[i];
         openDialog(c ? `IC ${c}` : `Choose an IC for socket ${i + 1}`, c ? `<p><b>${T.CHIPS[c].name}.</b> ${T.CHIPS[c].does}</p>${o.fixed ? '' : `<div class="toolgrid">${tool('data-do="x"', 'trash', 'Take out')}${tool('data-do="swap"', 'swap', 'Change')}</div>`}` : `<div class="ictray">${sort.map(q => `<button type="button" class="icb" data-do="${q}"><b>${q}</b><span>${T.CHIPS[q].name.replace(/^(Quad|Dual|Triple|Hex) /, '')}</span></button>`).join('')}</div>`, { on: d => { dlg.close(); push(); if (d === 'x' || d === 'swap') { st.chips[i] = null; st.wires = st.wires.filter(w => !w.some(p => p.startsWith(`u${i + 1}.`))); hint = null; calc('chip'); if (d === 'swap') chooser(i); return; } st.chips[i] = d; hint = null; calc('chip'); } });
       }
@@ -49,21 +55,23 @@
         /* Dialogs open after the tap has ended, so that it cannot reach them. */
         const later = f => setTimeout(() => { if (!dead) f(); }, 120);
         if (h.k === 'board') { view.look(h.x, h.z, h.touch); return; } if (h.k === 'knob') { volts.hidden = !volts.hidden; dial(); return; }
+        if (h.k === 'led') return later(() => lampBox(h.i)); if (h.k === 'node' && o.probe) { pr = h.id; if (!st.on) toast('Switch the kit on first'); if (o.change) o.change('probe', st, res, h.id); return show(); }
         if (h.k === 'slot') { if (o.fixed && !st.chips[h.i]) return; pick = null; show(); later(() => chooser(h.i)); return; } if (o.fixed) return;
         if (h.k === 'part') { pick = null; show(); later(() => about(h.i)); return; }
         if (h.k === 'wire') { sel = sel === h.i ? null : h.i; pick = null; return show(); }
         if (h.k === 'node' && put) { if (!T.HOLE.test(h.id)) return toast('Tap a hole of the breadboard'); return legs(h.id); }
         if (h.k === 'node') { if (!pick) pick = h.id; else { const a = pick; pick = null; if (a !== h.id) return join(a, h.id); } show(); }
       }
-      cutBtn.onclick = () => { if (sel === null) return; push(); st.wires.splice(sel, 1); sel = null; hint = null; calc('wire'); };
+      cutBtn.onclick = e => { if (sel === null) return; const w = st.wires[sel]; if (!w) return; if (e.target.closest('[data-n]')) return renew(f => f.t === 'open' && T.sameWire(f.w, w)); push(); st.wires.splice(sel, 1); st.fx = (st.fx || []).filter(f => f.t !== 'open' || !T.sameWire(f.w, w)); sel = null; hint = null; calc('wire'); };
       const open = () => { if (!X.hasGL() || X.bad()) { box.innerHTML = '<p class="mute" style="padding:20px">The lab needs 3D graphics (WebGL). This browser has it switched off.</p>'; return; } kitMod().then(m => { if (dead || view) return; live.forEach(q => q !== api && q.pause && q.pause()); view = m.kit(box, { tap, knob: turn, zoomed: (z, near) => { bar.hidden = !near; } }); show(); }).catch(() => { box.innerHTML = '<p class="mute" style="padding:20px">The 3D kit could not be loaded.</p>'; }); };
       const api = {
         get st() { return st; }, get res() { return res; }, get view() { return view; },
-        set(next, more) { st = next; st.bb = st.bb || []; put = null; if (more && more.volts !== undefined) volts.hidden = !more.volts; Object.assign(o, more); pick = sel = null; hint = (more && more.hint) || null; res = T.run(st); show(); },
-        hint(h) { hint = h; pick = sel = null; show(); }, undo() { if (!back.length) return; [st.chips, st.wires, st.bb] = JSON.parse(back.pop()); put = pick = sel = null; hint = null; calc('undo'); }, get canUndo() { return back.length > 0; },
+        set(next, more) { st = next; st.bb = st.bb || []; put = null; if (more && more.volts !== undefined) volts.hidden = !more.volts; Object.assign(o, more); pick = sel = pr = null; hint = (more && more.hint) || null; res = T.run(st); show(); },
+        probing(v) { o.probe = v; pick = sel = null; if (!v) pr = null; show(); }, get probe() { return pr; },
+        hint(h) { hint = h; pick = sel = null; show(); }, undo() { if (!back.length) return; [st.chips, st.wires, st.bb, st.fx] = JSON.parse(back.pop()); put = pick = sel = null; hint = null; calc('undo'); }, get canUndo() { return back.length > 0; },
         clear() { push(); st.chips = st.chips.map(() => null); st.wires = []; st.bb = []; st.vr = 0; st.on = false; put = pick = null; calc('clear'); }, power() { push(); st.chips.forEach((c, i) => { if (!c) return; [[`vcc${i + 1}`, T.CHIPS[c].vcc], [`gnd${i + 1}`, T.CHIPS[c].gnd]].forEach(([a, p]) => { const b = `u${i + 1}.${p}`; if (!st.wires.some(w => w.includes(b))) st.wires.push([a, b]); }); }); st.bb.forEach(q => { if (q.t !== 'ic') return; const l = T.legs(q), C = T.CHIPS[q.id]; [['vcc9', C.vcc], ['gnd9', C.gnd]].forEach(([a, p]) => { if (!st.wires.some(w => w.some(z => T.base(z) === T.base(l[p - 1])))) { const b = T.freeHole(st, l[p - 1]); if (b) st.wires.push([a, b]); } }); }); calc('wire'); }, board() { if (view) view.board(phone.matches); },
         sw(i) { st.sw[i] = 1 - st.sw[i]; calc('sw'); }, clock, show, cheer() { if (view) view.cheer(); }, zoom() { if (view) view.zoom(); },
-        pause() { if (view) { view.destroy(); view = null; } }, redo() { if (!view && !dead) open(); }, destroy() { dead = true; clearTimeout(timer); clearInterval(beat); if (view) view.destroy(); live.delete(api); box.remove(); cutBtn.remove(); bar.remove(); volts.remove(); }
+        pause() { if (view) { view.destroy(); view = null; } }, redo() { if (!view && !dead) open(); }, destroy() { dead = true; clearTimeout(timer); clearInterval(beat); if (view) view.destroy(); live.delete(api); box.remove(); cutBtn.remove(); pill.remove(); bar.remove(); volts.remove(); }
       };
       live.add(api); show(); open(); return api;
     }
@@ -78,13 +86,13 @@
       let cur = v, kit = null, timer = 0, won = false; const ex = v.ex;
       const make = q => { if (q.st) return Object.assign(T.blank(), JSON.parse(JSON.stringify(q.st))); const s = T.solution(ex, 0, q.upto === 'ics' || q.upto === undefined ? 99 : q.upto); if (q.upto === 'ics') s.wires = []; s.on = !!q.live; (q.live && ex.start || '').split(' ').filter(Boolean).forEach(t => { const [k, x] = t.split('='); s.sw[ex.in.findIndex(z => z[0] === k)] = +x; }); return s; };
       const setGoal = () => { goal.hidden = !cur.goal; if (cur.goal) { goal.className = won ? 'goal done' : 'goal'; goal.innerHTML = won ? ic('check') + 'Done' : ic('star') + esc(cur.goal[0]); } };
-      const bars = () => { bar.innerHTML = cur.st ? '<span class="mute small">Slide, or turn the knob on the kit</span>' : cur.live ? ex.in.map((q, i) => `<button type="button" class="tog${ex.in.length > 5 ? ' vh' : ''}" data-i="${i}" aria-pressed="${!!kit.st.sw[i]}"><i>${esc(q[1])}</i><b>${kit.st.sw[i]}</b></button>`).join('') + (ex.in.length > 5 ? '<span class="mute small">Tap the switches</span>' : '') + (ex.steps && ex.steps.some(q => /clk/.test(q)) ? `<button type="button" class="btn main" data-clk>${ic('square')}Clock</button>` : '') : `<span class="mute small">${cur.upto === 'ics' ? 'Tap an IC to read about it' : 'Drag to look around'}</span>`; };
-      const changed = (kind, st, res) => { if (kind === 'sw' || kind === 'clk') { clearInterval(timer); timer = 0; } bars(); if (cur.goal && !won && cur.goal[1](res, kind)) { won = true; setGoal(); kit.cheer(); } };
+      const bars = () => { bar.innerHTML = cur.probe ? '<span class="mute small">Tap a point to test it</span>' : cur.st ? '<span class="mute small">Slide, or turn the knob on the kit</span>' : cur.live ? ex.in.map((q, i) => `<button type="button" class="tog${ex.in.length > 5 ? ' vh' : ''}" data-i="${i}" aria-pressed="${!!kit.st.sw[i]}"><i>${esc(q[1])}</i><b>${kit.st.sw[i]}</b></button>`).join('') + (ex.in.length > 5 ? '<span class="mute small">Tap the switches</span>' : '') + (ex.steps && ex.steps.some(q => /clk/.test(q)) ? `<button type="button" class="btn main" data-clk>${ic('square')}Clock</button>` : '') : `<span class="mute small">${cur.upto === 'ics' ? 'Tap an IC to read about it' : 'Drag to look around'}</span>`; };
+      const changed = (kind, st, res, id) => { if (kind === 'sw' || kind === 'clk') { clearInterval(timer); timer = 0; } bars(); if (cur.goal && !won && cur.goal[1](res, kind, id)) { won = true; setGoal(); kit.cheer(); } };
       bar.onclick = e => { const t = e.target.closest('[data-i],[data-clk]'); if (!t) return; if (t.dataset.i) kit.sw(+t.dataset.i); else kit.clock(); };
       /* The first slide shows the finished circuit at work, until somebody touches it. */
       function demo() { clearInterval(timer); timer = 0; if (!cur.demo || calm()) return; const l = ex.show || T.script(ex); let i = 0; timer = setInterval(() => { if (document.hidden || dlg.open) return; const s = kit.st; l[i++ % l.length].split(' ').forEach(q => { if (q === 'clk') T.pulse(s); else { const [k, x] = q.split('='); s.sw[ex.in.findIndex(z => z[0] === k)] = +x; } }); kit.set(s, {}); bars(); }, 1500); }
-      kit = mountKit(box, { st: make(v), ex, fixed: true, focus: v.focus, drop: v.upto === 'ics', volts: !!v.volts, change: changed, touch: () => { clearInterval(timer); timer = 0; } }); bars(); setGoal(); demo();
-      return { update(n, s) { cur = n; say = s; won = false; kit.set(make(n), { focus: n.focus, volts: !!n.volts }); bars(); setGoal(); demo(); }, destroy() { clearInterval(timer); kit.destroy(); } };
+      kit = mountKit(box, { st: make(v), ex, fixed: true, focus: v.focus, drop: v.upto === 'ics', volts: !!v.volts, probe: !!v.probe, change: changed, touch: () => { clearInterval(timer); timer = 0; } }); bars(); setGoal(); demo();
+      return { update(n, s) { cur = n; say = s; won = false; kit.set(make(n), { focus: n.focus, volts: !!n.volts, probe: !!n.probe }); bars(); setGoal(); demo(); }, destroy() { clearInterval(timer); kit.destroy(); } };
     }
     function pinText(id, p) {
       const C = T.CHIPS[id], n = C.pins[p - 1]; if (n === 'VCC') return '+5 V. The IC does not work without it.'; if (n === 'GND') return 'ground, 0 V.'; if (n === 'NC') return 'not connected inside.';
@@ -119,7 +127,7 @@
     let D = null;
     function openDeck(q) { D = q; location.hash === '#labdeck' ? route() : go('labdeck'); }
     views.labdeck = el => {
-      if (!D) return go('lab'); const q = D, ex = exOf(q), id = ex.id, open = () => q.own || lab().seen[id], start = () => { document.fullscreenElement && document.exitFullscreen(); bench({ mode: 'practice', id: q.id, own: q.own }); }; X.clearMaps(); scrollTo(0, 0);
+      if (!D) return go('lab'); if (D.id === 'fix') return Fix.lesson(el); const q = D, ex = exOf(q), id = ex.id, open = () => q.own || lab().seen[id], start = () => { document.fullscreenElement && document.exitFullscreen(); bench({ mode: 'practice', id: q.id, own: q.own }); }; X.clearMaps(); scrollTo(0, 0);
       const btn = () => (open() ? ic('hand') : ic('lock')) + 'Practise';
       X.learnView(el, { name: ex.name, step: 0, steps: deck(ex), home: '#lab', homeName: 'Lab', end: 'Practise', endIcon: 'hand', quick: btn, go: () => open() ? start() : toast('Finish the slides first'), done: start, moved: (last, b) => { if (last && !open()) { lab().seen[id] = 1; save(); } b.innerHTML = btn(); } });
     };
@@ -128,11 +136,11 @@
     const parts = n => T.WORK.filter(e => e.prog === n);
     views.lab = el => {
       const P = T.PROGRAMS, L = lab(), all = T.WORK.filter(e => e.prog), done = all.filter(e => L.done[e.id]).length, ok = p => parts(p.n).every(e => L.done[e.id]), next = P.find(p => !ok(p));
-      el.innerHTML = `<div class="wrap labhome"><h1 class="skip">Lab</h1><div class="lbar"><div class="row">${tool('data-l="kit"', 'why', 'Know the kit')}${tool('data-l="free"', 'hand', 'Free kit')}${tool('data-l="test"', 'quiz', L.test && !L.test.result ? 'Your test' : 'Lab test')}</div><span class="prog" role="img" aria-label="${done} of ${all.length} circuits built"><i style="width:${done / all.length * 100}%"></i><b>${done}/${all.length}</b></span></div>
+      el.innerHTML = `<div class="wrap labhome"><h1 class="skip">Lab</h1><div class="lbar"><div class="row">${tool('data-l="fix"', 'probe', 'Find the fault', 'data-main')}${tool('data-l="kit"', 'why', 'Know the kit')}${tool('data-l="free"', 'hand', 'Free kit')}${tool('data-l="test"', 'quiz', L.test && !L.test.result ? 'Your test' : 'Lab test')}</div><span class="prog" role="img" aria-label="${done} of ${all.length} circuits built"><i style="width:${done / all.length * 100}%"></i><b>${done}/${all.length}</b></span></div>
         <div class="labgrid"><div class="viz sl kitbox fit" data-k></div><ol class="path tiles progs">${P.map(p => { const e = parts(p.n), d = e.filter(q => L.done[q.id]).length; return `<li class="${ok(p) ? 'done' : ''} ${next === p ? 'next' : ''}"><button type="button" class="tile" data-p="${p.n}">${mark(p.sign)}<b>${p.n}. ${p.name}</b><span class="pips" aria-label="${d} of ${e.length} done">${e.map(q => `<i class="${L.done[q.id] ? 'y' : ''}"></i>`).join('')}</span></button></li>`; }).join('')}</ol></div></div>`;
       const ex = T.work('fa'), s = T.solution(ex); let i = 0; const kit = mountKit($('[data-k]', el), { st: s, ex, fixed: true, focus: phone.matches ? ['u1.1', 'u3.8'] : null, touch: () => { clearInterval(t); t = 0; } });
       let t = calm() ? 0 : setInterval(() => { if (document.hidden || dlg.open) return; const v = i++ % 8; [4, 2, 1].forEach((b, k) => { kit.st.sw[k] = v & b ? 1 : 0; }); kit.set(kit.st, {}); }, 1300); onLeave(() => clearInterval(t));
-      el.onclick = e => { const b = e.target.closest('[data-l],[data-p]'); if (!b) return; if (b.dataset.p) return program(+b.dataset.p); const l = b.dataset.l; if (l === 'kit') openDeck({ id: 'kit' }); if (l === 'free') bench({ mode: 'free' }); if (l === 'test') go(L.test && !L.test.result ? 'bench' : 'labtest'), L.test && !L.test.result && bench({ mode: 'test' }); };
+      el.onclick = e => { const b = e.target.closest('[data-l],[data-p]'); if (!b) return; if (b.dataset.p) return program(+b.dataset.p); const l = b.dataset.l; if (l === 'kit') openDeck({ id: 'kit' }); if (l === 'fix') go('fix'); if (l === 'free') bench({ mode: 'free' }); if (l === 'test') go(L.test && !L.test.result ? 'bench' : 'labtest'), L.test && !L.test.result && bench({ mode: 'test' }); };
     };
     function program(n) {
       const p = T.PROGRAMS[n - 1], L = lab(); openDialog(`${n}. ${p.name}`, `<ul class="partlist">${parts(n).map(e => `<li class="${L.done[e.id] ? 'done' : ''}"><div><b>${esc(e.name)}</b><span class="ics">${e.chips.map(c => `<i>${c}</i>`).join('')}</span></div>${L.done[e.id] ? `<em>${ic('check')}</em>` : ''}${tool(`data-do="learn:${e.id}"`, 'book', 'Learn')}${tool(`data-do="do:${e.id}"`, L.seen[e.id] ? 'hand' : 'lock', 'Practise')}</li>`).join('')}</ul>`, { wide: true, on: d => { const [k, id] = d.split(':'); if (k === 'do' && !L.seen[id]) return toast('Finish the slides first'); dlg.close(); k === 'learn' ? openDeck({ id }) : bench({ mode: 'practice', id }); } });
@@ -140,7 +148,7 @@
 
     /* ---------- The bench ---------- */
     function bench(q) { if (q.mode === 'practice') { const ex = exOf(q); q.st = T.blank(); } lab().now = q; save(); location.hash === '#bench' ? route() : go('bench'); }
-    const plain = s => ({ chips: s.chips, wires: s.wires, bb: s.bb || [], vr: s.vr || 0, sw: s.sw, on: s.on, clk: 0 });
+    const plain = s => ({ chips: s.chips, wires: s.wires, bb: s.bb || [], vr: s.vr || 0, sw: s.sw, on: s.on, clk: 0, fx: s.fx || [] });
     views.bench = el => {
       const B = lab().now, L = lab(), test = B && B.mode === 'test' ? L.test : null; if (!B || (B.mode === 'test' && (!test || test.result)) || (B.mode === 'practice' && !B.own && !T.work(B.id))) return go('lab');
       const free = B.mode === 'free', Q = test ? test.qs[test.at] : B, ex = free ? null : exOf(Q); if (free && !L.free) L.free = T.blank(); const store = free ? L.free : Q.st; let solved = false, old = null;
@@ -210,6 +218,7 @@
       /* Tap a circuit to see the solution on the kit. */
       el.onclick = e => { const b = e.target.closest('[data-i]'); if (e.target.closest('[data-new]')) { lab().test = null; save(); return route(); } if (!b) return; const i = +b.dataset.i, ex = exOf(E.qs[i]); if (at === i) return; at = i; card.destroy(); F.innerHTML = ''; const s = T.solution(ex); card = mountKit(F, { st: s, ex, fixed: true }); $$('[data-i]', el).forEach((q, k) => q.setAttribute('aria-pressed', k === i)); };
     }
-    return { slide, build, deck, mountKit, paper };
+    const Fix = root.KFix(X, { mountKit, sheet, columns, parts, plain, openDeck });
+    return { slide, build, deck, fix: Fix, mountKit, paper };
   };
 })(self);

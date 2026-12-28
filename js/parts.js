@@ -66,6 +66,12 @@ export const plugBody = () => {
 export const plugMetal = () => { const R = MM.plug.pin / 2, list = [turn([[1.35, -.2], [1.35, .55], [1.1, .6]], 20), turn([[0, -8.4], [.35, -8.35], [R * .95, -7.2], [R, -6.9], [R, -6.9], [R * .62, -6.8], [R * .62, -1.2], [R, -1.1], [R, -1.1], [R, -.2], [1.35, -.2]], 18), turn([[1.75, 9.4], [1.75, 9.62], [1.45, 9.68], [1.05, 9.66], [1.02, 9.4], [1.02, 6]], 24)]; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, q = []; for (let i = 0; i <= 8; i++) { const t = i / 8; q.push([R * .72 + Math.sin(t * Math.PI) * .42, -6.7 + t * 5.4, .75]); } const g = strip(q, .14); g.rotateY(a); list.push(g); } return join(list); };
 export const plugDark = () => { const h = new T.CylinderGeometry(1, 1, .04, 20), b = new T.BoxGeometry(.75, 1.35, MM.plug.thick + .06); h.translate(0, 9.45, 0); b.translate(5.1, 7.6, 0); return join([h, b]); };
 
+/* ---------- Logic probe ---------- */
+/* A pen with a steel needle, a ribbed grip, three lamps and its cable at the end. The tip is at the origin. */
+export const probeBody = () => { const p = [[1.5, 13], [2.6, 14], [3.4, 20], [6.2, 32]]; for (let i = 0; i < 7; i++) { const y = 34 + i * 3.4; p.push([6.6, y], [7.3, y + .7], [7.3, y + 2.1], [6.6, y + 2.8]); } p.push([7.3, 60], [7.3, 112], [7.3, 112], [6.4, 118], [3.4, 122], [3, 122], [3, 134], [0, 134]); return turn(p, 28); };
+export const probeTip = () => turn([[0, 0], [.4, .7], [.95, 6], [.95, 13.5], [0, 13.5]], 16);
+export const probeLamp = () => { const g = new T.SphereGeometry(2, 16, 10); g.scale(1, 1.25, .75); return g; };
+
 /* ---------- Miniature toggle switch ---------- */
 export const toggleBush = () => { const { thread, pitch } = MM.toggle, R = thread / 2, p = [[R, 0]]; for (let y = 1.9; y < 5.4; y += pitch) p.push([R, y], [R - .32, y + pitch / 2]); p.push([R, 5.5], [R, 5.5], [R - .3, 5.8], [1.9, 5.8], [1.9, 5.8], [1.7, 5.2], [0, 5.2]); return turn(p, 26); };
 export const hexNut = (af, bore, h) => { const R = af / Math.sqrt(3), s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; i ? s.lineTo(Math.cos(a) * R, Math.sin(a) * R) : s.moveTo(R, 0); } s.closePath(); const o = new T.Path(); o.absarc(0, 0, bore / 2, 0, Math.PI * 2, true); s.holes.push(o); const g = new T.ExtrudeGeometry(s, { depth: h - .4, bevelEnabled: true, bevelThickness: .2, bevelSize: .25, bevelOffset: -.25, bevelSegments: 2, curveSegments: 18 }); g.translate(0, 0, .2); g.rotateX(-Math.PI / 2); return g; };

@@ -8,6 +8,7 @@ const dark = () => document.documentElement.dataset.theme === 'dark' || (documen
 const M = (c, r = .55, m = .05) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const mesh = (g, m, shadow = true) => { const q = new T.Mesh(g, m); q.castShadow = q.receiveShadow = shadow; return q; };
 const cyl = (r, h, n = 24, r2) => { const g = new T.CylinderGeometry(r2 === undefined ? r : r2, r, h, n); g.translate(0, h / 2, 0); return g; };
+const LAMP = ['#ff3b22', '#28d46c', '#f5b32a'];
 const bigText = (t, ink, px = 100, w = 640, h = 128, font = MONO) => inkTexture(['K', t, ink, px, w, h].join('|'), w, h, x => { x.fillStyle = ink; x.font = `600 ${px}px ${font}`; x.fillText(t, w / 2, h / 2 + 4, w - 10); });
 const paper = (map, w, h) => { const m = new T.Mesh(plane(), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })); m.scale.set(w, 1, h); m.renderOrder = 3; return m; };
 const wireColor = (a, b, i) => /^vcc/.test(a + b) || /vcc/.test(b) ? '#cf3a2e' : /gnd/.test(a + b) ? '#2a303c' : WIRES[i % WIRES.length];
@@ -82,7 +83,7 @@ export function kit(host, o) {
   const halo = (key, a, b) => inkTexture('kglow' + key, 128, 128, x => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, `rgba(${a},.85)`); g.addColorStop(.35, `rgba(${b},.35)`); g.addColorStop(1, `rgba(${b},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }), frameM = STEEL(), bronze = M('#5a4634', .38, .7);
   /* Water-clear LEDs: they show their colour only when they are lit. */
   const lamp = ([x, z], h2) => { const k = .068, off = '#d6d2c6', m = new T.MeshPhysicalMaterial({ color: off, roughness: .1, transparent: true, opacity: .62, clearcoat: 1, clearcoatRoughness: .06 }); add(part('holder' + k, P.ledHolder, k), bronze, x, 0, z); add(part('lens' + k, P.ledLens, k), m, x, -.16, z).renderOrder = 2; const f = mesh(part('inside' + k, P.ledInside, k), frameM, false); f.rotation.y = .5; set(f, x, -.16, z); const h = paper(h2, 1.7, 1.7); h.visible = false; set(h, x, .24, z); return { m, h, off }; };
-  const red = halo('r', '255,96,64', '255,70,40'), grn = halo('g', '80,235,140', '40,200,110'), leds = L.led.map(p => lamp(p, red)), inds = L.ind.map(p => lamp(p, grn));
+  const red = halo('r', '255,96,64', '255,70,40'), grn = halo('g', '80,235,140', '40,200,110'), leds = L.led.map((p, i) => { box(.9, .9, .9, { k: 'led', i }, p[0], .4, p[1]); return lamp(p, red); }), inds = L.ind.map(p => lamp(p, grn));
   /* A 7-segment package. y is where it stands. */
   function digit(x, z, y, k, smoke) {
     if (!smoke) add(part('digit' + k, P.digitBody, k), black, x, y, z); const top = y + (smoke ? 0 : P.MM.digit.t * k); set(new T.Mesh(slab(roundRect(-5.9 * k, -9.1 * k, 5.9 * k, 9.1 * k, .02), .01, 0), PLASTIC(smoke ? '#4a0c0e' : '#4a4d53', .7)), x, top - .002, z);
@@ -151,6 +152,16 @@ export function kit(host, o) {
     parts.forEach((it, k) => { if (seen.has(k)) return; pickers = pickers.filter(p => p !== it.box); gone(it.g); parts.delete(k); });
   }
 
+  /* The logic probe. Its red lamp means 1 and its green lamp means 0. */
+  let pen = null; const topOf = id => L3.HOLE.test(id) ? TOP : RIM + lift(id) + S.st.wires.filter(w => w.includes(id)).length * ROOM;
+  function probe() {
+    const p = S.probe, spot = p && place(p.id); if (!spot) { if (pen) pen.g.visible = false; return; }
+    if (!pen) { const g = new T.Group(), k = .038; g.add(mesh(part('probeBody', P.probeBody, k), PLASTIC('#24272e', .45)), mesh(part('probeTip', P.probeTip, k), steel)); const lamps = LAMP.map((c, i) => { const m = PLASTIC('#4b4f57', .3), q = mesh(part('probeLamp', P.probeLamp, k), m, false); q.position.set(0, (72 + i * 11) * k, 6.9 * k); g.add(q); return m; }); all.add(g); pen = { g, lamps }; }
+    const to = pos(spot[0], topOf(p.id), spot[1]), y = new T.Vector3(spot[0] > W * .62 ? -.62 : .62, .62, .5).normalize(), z = new T.Vector3(0, 1, .2); z.addScaledVector(y, -z.dot(y)).normalize(); pen.g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(y, z), y, z));
+    pen.lamps.forEach((m, i) => { const on = i === (p.v === 1 ? 0 : p.v === 0 ? 1 : -1); m.color.set(on ? LAMP[i] : '#4b4f57'); m.emissive.set(on ? LAMP[i] : '#000000'); m.emissiveIntensity = on ? 1.3 : 0; });
+    const from = pen.g.position.clone(), first = !pen.g.visible || pen.id === undefined; pen.g.visible = true; if (pen.id === p.id) { pen.g.position.copy(to); return; } pen.id = p.id; if (first) from.copy(to).addScaledVector(y, 2); V.tween(calm() ? 0 : 260, q => { pen.g.position.lerpVectors(from, to, q); pen.g.position.y += Math.sin(q * Math.PI) * (first ? 0 : .8); });
+  }
+
   const frameBox = () => { const f = S && S.focus && zoom === 1 ? S.focus : null; if (f && f.length) { const p = f.map(id => id[0] === '#' ? L.slot[id.slice(1)] : L3.place(L, S.st.chips, id)).filter(Boolean), xs = p.map(q => q[0]), zs = p.map(q => q[1]); const pad = 3.2; let a = Math.max(-.4, Math.min(...xs) - pad), b = Math.min(W + .4, Math.max(...xs) + pad), c = Math.max(-.4, Math.min(...zs) - pad), d = Math.min(H + .4, Math.max(...zs) + pad); return [a - W / 2, b - W / 2, c - H / 2, d - H / 2, 0, c < 5 ? 1.6 : 1]; } const w = (W / 2 + .4) / zoom, h = (H / 2 + .4) / zoom; return [cx - w, cx + w, cz - h, cz + h, 0, 1.3]; };
   let aimed = null; function aim(fast) { const to = frameBox(), from = V.box.slice(); if (aimed) V.tweens.delete(aimed); if (fast || !S || !S.shown) { V.box = to; V.draw(); } else aimed = V.tween(560, k => { V.box = from.map((v, i) => mix(v, to[i], k)); }); }
   const limit = () => { const w = W / 2 * (1 - 1 / zoom), h = H / 2 * (1 - 1 / zoom); cx = clamp(cx, -w, w); cz = clamp(cz, -h, h); };
@@ -175,7 +186,7 @@ export function kit(host, o) {
   }
   function find(e) {
     const touch = e.pointerType !== 'mouse', [s, d] = near(e); if (s && d < (touch ? 13 : 12)) return { k: 'node', id: s.id };
-    const ray = V.ray(e), h = ray.intersectObjects(pickers, false)[0], k = h && h.object.userData.hit; if (k && k.k === 'board') { const w = ray.intersectObjects(tubes, false)[0]; if (w && w.distance < h.distance - .25) return { k: 'wire', i: S.st.wires.indexOf(w.object.userData.wire) }; return hole(h.point.clone().sub(all.position), touch); } if (k && k.k !== 'slot') return k; if (s && S.pick && d < (touch ? 26 : 18)) return { k: 'node', id: s.id };
+    const ray = V.ray(e), h = ray.intersectObjects(pickers, false)[0], k = h && h.object.userData.hit; if (k && k.k === 'led') { if (S.fault) return k; return s && S.pick && d < (touch ? 26 : 18) ? { k: 'node', id: s.id } : null; } if (k && k.k === 'board') { const w = ray.intersectObjects(tubes, false)[0]; if (w && w.distance < h.distance - .25) return { k: 'wire', i: S.st.wires.indexOf(w.object.userData.wire) }; return hole(h.point.clone().sub(all.position), touch); } if (k && k.k !== 'slot') return k; if (s && S.pick && d < (touch ? 26 : 18)) return { k: 'node', id: s.id };
     const w = ray.intersectObjects(tubes, false)[0]; if (w && (!h || w.distance < h.distance)) return { k: 'wire', i: S.st.wires.indexOf(w.object.userData.wire) }; if (s && d < (touch ? 20 : 14)) return { k: 'node', id: s.id }; if (k) return k; if (s && d < (touch ? 26 : 16)) return { k: 'node', id: s.id }; return null;
   }
   V.tap = e => { if (pinch || !S) return; const h = find(e); if (o.tap) o.tap(h); }; V.hover = e => { if (S) V.canvas.style.cursor = find(e) ? 'pointer' : ''; };
@@ -195,7 +206,7 @@ export function kit(host, o) {
     caps.forEach((c, i) => { c.position.y = st.clk && !i ? -.06 : .05; });
     [...rings, ...arcs].forEach(gone); rings = []; arcs = [];
     if (S.pick) { const p = place(S.pick); if (p) mark(p[0], p[1], '#1f62c8', L3.HOLE.test(S.pick) ? .3 : 1.25, lift(S.pick)); }
-    const h = S.hint; if (h) { if (h.wire) { const [p, q] = h.wire.map(place); if (p && q) { const c = curve(pos(p[0], .5, p[1]), pos(q[0], .5, q[1]), 1); dots(c.getPoints(Math.max(8, Math.round(c.getLength() / .34))).map(v => [v.x, v.y, v.z])); [p, q].forEach((w, i) => mark(w[0], w[1], '#e08a12', L3.HOLE.test(h.wire[i]) ? .3 : 1.2, lift(h.wire[i]))); } } if (h.chip && h.slot !== undefined) boxDots(L.slot[h.slot][0], L.slot[h.slot][1], 2.3, 4.8); if (h.power) boxDots(L.power[0], L.power[1], 2, 1.4); if (h.drop !== undefined && L.slot[h.drop]) boxDots(L.slot[h.drop][0], L.slot[h.drop][1], 2.3, 4.8); if (h.clk) boxDots(L.push[0][0], L.push[0][1], 1.3, 1.3); }
+    probe(); const h = S.hint; if (h) { (h.at || []).forEach(id => { if (id[0] === '#') { const q = L.slot[id.slice(1)]; boxDots(q[0], q[1], 2.3, 4.8); return; } const q = place(id); if (q) mark(q[0], q[1], '#e08a12', 1.45, topOf(id) - .3); }); if (h.wire) { const [p, q] = h.wire.map(place); if (p && q) { const c = curve(pos(p[0], .5, p[1]), pos(q[0], .5, q[1]), 1); dots(c.getPoints(Math.max(8, Math.round(c.getLength() / .34))).map(v => [v.x, v.y, v.z])); [p, q].forEach((w, i) => mark(w[0], w[1], '#e08a12', L3.HOLE.test(h.wire[i]) ? .3 : 1.2, lift(h.wire[i]))); } } if (h.chip && h.slot !== undefined) boxDots(L.slot[h.slot][0], L.slot[h.slot][1], 2.3, 4.8); if (h.power) boxDots(L.power[0], L.power[1], 2, 1.4); if (h.drop !== undefined && L.slot[h.drop]) boxDots(L.slot[h.drop][0], L.slot[h.drop][1], 2.3, 4.8); if (h.clk) boxDots(L.push[0][0], L.push[0][1], 1.3, 1.3); }
     if (JSON.stringify(was && was.focus) !== JSON.stringify(S.focus) || !was) aim(); V.draw();
   }
   V.tick = now => { if (calm() || (!arcs.length && !rings.length)) return false; const k = 1 + Math.sin(now / 190) * .1; rings.forEach(r => r.scale.setScalar(r.userData.big * k)); arcs.forEach(d => { d.material.color.set(Math.sin(now / 240) > 0 ? '#e08a12' : '#f5b041'); }); return true; };
@@ -203,7 +214,7 @@ export function kit(host, o) {
   /* A burst of small ceramic blocks when a circuit works. */
   function cheer() { if (calm()) return; const g = slab(roundRect(-.5, -.5, .5, .5, .12), 1, .04), t0 = performance.now(), bits = Array.from({ length: 44 }, (_, i) => { const m = mesh(g, M(['#e2a72c', '#2b63ba', '#cf6a30', '#2f7d57', '#ece8dd'][i % 5], .5)), a = i * 2.4, q = 1.5 + (i * 37 % 100) / 100 * W * .4; m.scale.setScalar(.2 + (i % 4) * .07); V.scene.add(m); return { m, x: Math.cos(a) * q, z: Math.sin(a) * q * .6, h: 1.6 + (i * 53 % 100) / 60, s: 3 + i % 5 }; }); V.tween(1500, () => { const k = Math.min(1, (performance.now() - t0) / 1450), e = 1 - (1 - k) * (1 - k); bits.forEach(q => { q.m.position.set(q.x * e, 4 * q.h * k * (1 - k) + .5, q.z * e); q.m.rotation.set(q.s * k * 2, q.s * k, 0); if (k > .8) q.m.scale.multiplyScalar(.93); }); }, () => { bits.forEach(q => { V.scene.remove(q.m); q.m.material.dispose(); }); g.dispose(); }); }
   /* Where something is on the screen: a socket, or sw3, slot0, push and power. */
-  const spotOf = id => { const m = /^(sw|slot)(\d)$/.exec(id); return m ? L[m[1]][m[2]] : id === 'push' ? L.push[0] : id === 'power' ? L.power : id === 'knob' ? L.knob : id === 'board' ? [L.bb.cx, L.bb.cz] : place(id); };
+  const spotOf = id => { const m = /^(sw|slot|led)(\d)$/.exec(id); return m ? L[m[1]][m[2]] : id === 'push' ? L.push[0] : id === 'power' ? L.power : id === 'knob' ? L.knob : id === 'board' ? [L.bb.cx, L.bb.cz] : place(id); };
   return { update, cheer, layout: L, screen: id => { const p = spotOf(id), v = pos(p[0], L3.HOLE.test(id) ? TOP : L.node[id] || /^u/.test(id) ? .42 + lift(id) : .2, p[1]).add(all.position).project(V.cam), r = V.canvas.getBoundingClientRect(); return [(v.x + 1) / 2 * r.width + r.left, (1 - v.y) / 2 * r.height + r.top]; }, zoom: () => setZoom(zoom > 1.05 ? 1 : 2, true), look, board: touch => look(L.bb.cx, L.bb.cz, touch), out: () => setZoom(1, true), reset() { V.spun = false; setZoom(1); V.reset(); }, destroy() { mq.removeEventListener('change', retone); removeEventListener('themechange', retone); V.canvas.style.cursor = ''; if (tex) tex.forEach(t => t.dispose()); V.destroy(); } };
 }
 
