@@ -16,7 +16,7 @@
     solve: { n: 4, names: ['A', 'B', 'C', 'D'], table: K.listTable('0,2,5,7,8,10,13,14', '3,11,15', 4, 1), form: 'sop', input: 'ask', kind: 'm', tab: 'circuit', style: { verilog: 'flow', vhdl: 'flow' }, module: 'kmap', out: '', mode: 'solve', expr: '' }
   });
   let S = start();
-  function load(o) { const b = start(); if (o && o.v === 1) { S = Object.assign(b, o); S.settings = Object.assign(start().settings, o.settings); S.solve = Object.assign(start().solve, o.solve); ['exam', 'daily', 'dailyN', 'dq', 'play', 'solved', 'goal', 'examDate'].forEach(k => delete S[k]); } else S = b; if (S.solve.n > K.LETTERS.length || S.solve.table.length !== 1 << S.solve.n) S.solve = start().solve; delete S.skills.map6; if (S.start === 'map6') S.start = null; S.answers = S.answers.filter(a => a.skill !== 'map6'); }
+  function load(o) { const b = start(); if (o && o.v === 1) { S = Object.assign(b, o); S.settings = Object.assign(start().settings, o.settings); S.solve = Object.assign(start().solve, o.solve); ['exam', 'daily', 'dailyN', 'dq', 'play', 'solved', 'goal', 'examDate'].forEach(k => delete S[k]); } else S = b; if (S.solve.n > K.LETTERS.length || S.solve.table.length !== 1 << S.solve.n) S.solve = start().solve; if (S.solve.tab === 'steps') S.solve.tab = 'circuit'; delete S.skills.map6; if (S.start === 'map6') S.start = null; S.answers = S.answers.filter(a => a.skill !== 'map6'); }
   try { load(JSON.parse(localStorage.getItem(KEY))); } catch (_) { S = start(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* private mode: the app still works */ } }
   const calm = () => document.documentElement.classList.toggle('calm', S.settings.calm); calm();
@@ -293,10 +293,11 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
       } else if (!mine() && s.constant === null) {
         const xs = K.pick(P.table, 2), one = solved('sop').best, zero = solved('pos').best, diff = xs.filter(x => one.some(g => K.inCube(g, x)) !== !zero.some(g => K.inCube(g, x)));
         h = `<p class="mute">Tap a term in the answer to see why it works.${diff.length ? ` The X in cell${diff.length > 1 ? 's' : ''} ${diff.join(', ')} counts differently in SOP and POS. Both answers are right, because an X can be either value.` : ''}</p>`;
+        if (!qmOn && res.answers.length > 1) h += `<div class="row"><button class="btn" type="button" data-act="other">${ic('swap')}Another answer</button><span class="mute small">${pick + 1} of ${res.answers.length}${res.more ? '+' : ''}, all just as short</span></div>`;
       } else if (!mine()) h = `<p class="mute">Every ${s.constant ? '1 and X fills the map' : 'cell can be 0'}, so no groups are needed.</p>`;
       part('why').innerHTML = h;
     }
-    function outs() { return [['circuit', ic('gate') + 'Circuit'], [P.tab === 'vhdl' ? 'vhdl' : 'verilog', ic('code') + 'Code'], ...(qmOn ? [] : [['steps', ic('steps') + 'Steps']])]; }
+    function outs() { return [['circuit', ic('gate') + 'Circuit'], [P.tab === 'vhdl' ? 'vhdl' : 'verilog', ic('code') + 'Code']]; }
     function tabs() { ptabs(); part('tabs').innerHTML = seg('tab', outs(), P.tab, 'Result'); }
     const STYLES = [['flow', 'Dataflow'], ['gates', 'Gates'], ['table', 'Truth table'], ['bench', 'Testbench']];
     const hdlFor = lang => { const own = mine() && pad && pad.groups.length && pad.groups.every(g => K.cellsToCube(g, P.n)); return K.hdl(lang, P.style[lang], { n: P.n, names: P.names, table: P.table, form: own ? 'sop' : P.form, res: own ? { constant: null, best: pad.groups.map(g => K.cellsToCube(g, P.n)) } : res, module: K.nameProblem(P.module) ? 'kmap' : P.module, out: outName() }); };
@@ -306,11 +307,11 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     }
     function output() {
       const o = part('out'), s = shown(), form = mine() ? 'sop' : P.form;
-      if (P.tab === 'circuit' || (qmOn && P.tab === 'steps')) {
+      if (P.tab === 'circuit') {
         const cs = s.cubes.filter(Boolean), c = D.circuit(cs, P.n, P.names, form, outName(), s.constant); const g = s.constant === null ? K.gates(cs, P.n, form) : { not: 0, and: 0, or: 0, total: 0 };
         const cells = K.pick(P.table, form === 'pos' ? 0 : 1), b = K.plainGates(cells, P.n, form), top = Math.max(1, b.total, g.total);
         o.innerHTML = c ? `<div class="stackv"><div class="scroll cir${c.h < 330 ? ' small' : ''}${c.h < 820 ? ' whole' : ''}">${D.circuitSVG(c)}</div>${s.constant === null ? `<div class="bars"><div><span>No grouping</span><i style="width:${b.total / top * 100}%"></i><b>${b.total} gate${b.total === 1 ? '' : 's'}</b></div><div class="after"><span>After grouping</span><i style="width:${g.total / top * 100}%"></i><b>${g.total} gate${g.total === 1 ? '' : 's'}</b></div></div><p class="mute small">${g.not} NOT, ${g.and} AND and ${g.or} OR. A NOT gate is shared, so each letter needs only one.</p>` : ''}</div>` : '<p class="mute">Draw a group to build the circuit.</p>'; light();
-      } else if (P.tab === 'steps') o.innerHTML = steps();
+      }
       else {
         const lang = P.tab, bad = K.nameProblem(P.module), code = hdlFor(lang);
         const known = $('#mod', o) && o.dataset.lang === lang; if (!known) { o.dataset.lang = lang; o.innerHTML = `<div class="stackv hdl"><div data-c="style"></div><div class="lists"><label class="f">${lang === 'verilog' ? 'Module' : 'Entity'}<input class="code" id="mod" type="text" autocomplete="off" spellcheck="false" value="${esc(P.module)}"></label><label class="f">Output<input class="code" id="oname" type="text" autocomplete="off" spellcheck="false" value="${esc(outName())}"></label></div><div data-c="err"></div><div class="code"><div class="codebar"><span class="file"></span><button type="button" data-act="copycode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span>Copy</span></button><button type="button" data-act="dlcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg><span>Save</span></button></div><pre tabindex="0" aria-label="${lang === 'verilog' ? 'Verilog' : 'VHDL'} code"></pre></div><p class="mute small" data-c="note"></p></div>`; }
@@ -318,19 +319,9 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
         const clash = P.out && isVar(P.out); $('[data-c=err]', o).innerHTML = bad ? `<p class="err">${esc(bad)} Using "kmap" for now.</p>` : clash ? `<p class="err">${esc(P.out)} is already an input. Using ${esc(outName())}.</p>` : '';
         $('[data-c=note]', o).textContent = { flow: 'One line, straight from the shortest answer.', gates: 'One line for each gate in the circuit.', table: "Written from the truth table. Don't cares are left for the synthesis tool to choose.", bench: `Runs ${lang === 'verilog' ? 'the module' : 'the entity'} through every input row and reports PASS or FAIL. Compile it with one of the other styles.` }[P.style[lang]];
       }
-      if (P.tab === 'circuit' || P.tab === 'steps') o.dataset.lang = '';
+      if (P.tab === 'circuit') o.dataset.lang = '';
     }
     const fileName = lang => (K.nameProblem(P.module) ? 'kmap' : P.module) + (P.style[lang] === 'bench' ? '_tb' : '') + (lang === 'verilog' ? '.v' : '.vhd');
-    function steps() {
-      if (mine()) return '<p class="mute">Switch to "Solve it for me" to see the steps.</p>';
-      if (res.constant !== null) return `<p>${res.constant ? 'One group covers the whole map, so every letter drops out.' : 'There is nothing to cover.'} The answer is ${P.form === 'pos' ? 1 - res.constant : res.constant}.</p>`;
-      const w = P.form === 'pos' ? '0' : '1', best = new Set(res.best.map(K.cubeKey)), ess = new Set(res.essential.map(K.cubeKey));
-      const order = res.primes.slice().sort((a, b) => ess.has(K.cubeKey(b)) - ess.has(K.cubeKey(a)) || best.has(K.cubeKey(b)) - best.has(K.cubeKey(a)));
-      return `<div class="stackv"><p>There are ${3 ** P.n} possible groups for ${P.n} variables. After removing those that cover a ${w === '1' ? 0 : 1} or fit inside a bigger one, ${res.primes.length} ${res.primes.length === 1 ? 'is' : 'are'} left.</p><div class="scroll" style="max-height:420px"><table class="t"><tr><th>Group</th><th>Cells</th><th>${w}s only it covers</th><th>Result</th></tr>${order.map(p => { const k = K.cubeKey(p); return `<tr><td><code>${K.termText(p, P.n, P.names, P.form)}</code></td><td>${p.cells.join(', ')}</td><td>${p.only.join(', ') || 'None'}</td><td>${ess.has(k) ? 'Keep' : best.has(k) ? 'Chosen' : 'Not needed'}</td></tr>`; }).join('')}</table></div>
-        <p>${res.searched ? `The groups marked Keep do not cover every ${w}. The solver ${res.exact ? 'checked the remaining combinations and chose the shortest' : 'searched as far as its limit, so a shorter answer may exist'}.` : `The kept groups already cover every ${w}, so no search is needed.`}</p>
-        ${res.answers.length > 1 ? `<div class="row"><button class="btn" type="button" data-act="other">Show another answer</button><span class="mute">Answer ${pick + 1} of ${res.answers.length}${res.more ? ' shown, and more exist' : ', all just as short'}</span></div>` : ''}
-        <p class="mute small">In a textbook: these are the prime implicants, and the ones marked Keep are essential.</p><div>${teach('minterms')}${teach('gray')}</div></div>`;
-    }
     function light() { $$('.ct', el).forEach(c => { const i = +c.dataset.g; c.classList.toggle('on', hl === i); c.classList.toggle('off', hl !== null && hl !== i); }); $$('.term', el).forEach((t, i) => t.setAttribute('aria-pressed', hl === i)); }
     function setCase(v) {
       hl = null; pick = 0;
