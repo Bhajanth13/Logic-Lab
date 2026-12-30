@@ -40,7 +40,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 
 A small K-shaped character that walks over the page, points at things and talks. Say "Hey Kiki", press the character, or type. She opens pages, topics and lab programs, puts a question into the solver, explains each group, and finds the first wrong point of a lab circuit. These work without the internet when typed.
 
-Other questions go to Google Gemini, in English or an Indian language. She answers only about digital electronics and this website. K-map answers always come from the app's own solver. She can use only the steps on a fixed list, and she asks before she clears anything.
+Her voice is read by a Google live speech model, with four voices and a mood for each line. Without a key she uses the voice of the device. Other questions go to Google Gemini, in English or an Indian language. She answers only about digital electronics and this website. K-map answers always come from the app's own solver. She can use only the steps on a fixed list, and she asks before she clears anything.
 
 - **One key for each person:** open her settings and paste a free key from Google AI Studio. It stays in that browser.
 - **One key for everyone:** run `server/relay.js` as a Cloudflare Worker, keep the key there as a secret, and put the Worker's address into `RELAY` in `js/kikibrain.js`. Never put a key in this repository.
