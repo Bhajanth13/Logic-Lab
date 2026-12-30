@@ -36,26 +36,39 @@
     let best = null; for (const x of [r.r, r.l, (r.l + r.r) / 2]) for (let y = r.b, k = 0; y > r.t; y -= 22, k++) { const c = cost(x, y) + k * .32 + (x === r.r ? 0 : x === r.l ? 5 : 7); if (!best || c < best.c) best = { x, y, c }; } return best;
   }
   let going = 0, track = 0;
-  /* A new way every time. She never takes the straight line: she curves, zigzags, leaps, runs past, turns back or stops for a moment. */
-  const rnd = (a, b) => a + Math.random() * (b - a), any = l => l[Math.floor(Math.random() * l.length)]; let lastWay = '';
-  function route(x, y) {
-    const r = { l: 4, t: 4, r: innerWidth - size() - 4, b: innerHeight - tall() - 4 }, f = { ...pos }, dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, at = (k, off) => [clamp(f.x + dx * k + nx * off, r.l, r.r), clamp(f.y + dy * k + ny * off, r.t, r.b)], wide = () => any([-1, 1]) * rnd(60, Math.min(240, 90 + d * .5));
-    const ways = { detour: () => [at(rnd(.25, .75), wide())], zigzag: () => { const q = any([-1, 1]); return [at(rnd(.2, .35), q * rnd(50, 130)), at(rnd(.55, .8), -q * rnd(50, 130))]; }, past: () => [at(rnd(1.15, 1.4), rnd(-90, 90))], back: () => [at(-rnd(.1, .35), rnd(-110, 110)), at(rnd(.4, .7), wide())], roam: () => Array.from({ length: any([1, 2, 2]) }, () => [rnd(r.l, r.r), rnd(r.t, r.b)]), arc: () => [] };
-    const w = lastWay = any(Object.keys(ways).filter(q => q !== lastWay)); return [...ways[w](), [x, y]];
-  }
+  /* Always the shortest way, a straight line, but never in the same manner. The line is cut into parts, and each
+     part gets its own move from a shuffled bag, so no move comes back until all the others have been used. */
+  const rnd = (a, b) => a + Math.random() * (b - a), any = l => l[Math.floor(Math.random() * l.length)], sin = Math.sin, PI = Math.PI, soft = k => k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2;
+  const bounce = (n, h) => k => Math.abs(sin(k * n * PI)) * h[Math.min(n - 1, Math.floor(k * n))], heights = (n, lo, hi) => Array.from({ length: n }, () => rnd(lo, hi)), many = (d, step) => clamp(Math.round(d / step), 1, 7);
+  /* pace is in pixels for each ms. up, turn and size change along the part, from k = 0 to 1. */
+  const MOVES = {
+    walk: () => ({ legs: 'walk', pace: rnd(.4, .55), step: rnd(300, 380) }),
+    run: () => ({ legs: 'walk', pace: rnd(.75, .95), step: 170, lean: 15 }),
+    tiptoe: d => ({ legs: 'walk', pace: rnd(.28, .36), step: 230, up: bounce(many(d, 26), heights(7, 3, 6)), size: () => [.94, 1.08] }),
+    march: d => { const n = many(d, 44); return { legs: 'walk', pace: .42, step: 460, turn: k => sin(k * n * PI) * 9 }; },
+    hop: d => { const n = many(d, rnd(60, 100)); return { legs: 'jump', pace: rnd(.4, .5), n, up: bounce(n, heights(n, 14, 40)) }; },
+    leap: d => ({ legs: 'jump', pace: rnd(.5, .65), n: 1, up: bounce(1, [clamp(d * .4, 24, 100)]), size: k => { const q = sin(k * PI); return [1 - q * .08, 1 + q * .12]; } }),
+    flip: (d, w) => ({ legs: 'jump', pace: rnd(.42, .52), n: 1, up: bounce(1, [clamp(d * .4, 40, 90)]), turn: k => soft(k) * 360 * w }),
+    wheel: (d, w) => { const n = clamp(Math.round(d / 190), 1, 3); return { legs: '', pace: rnd(.45, .6), turn: k => k * 360 * n * w }; },
+    twirl: d => { const n = clamp(Math.round(d / 130), 1, 4); return { legs: '', pace: rnd(.4, .5), size: k => [Math.cos(k * 2 * PI * n), 1] }; },
+    slide: (d, w) => ({ legs: '', pace: rnd(.6, .8), turn: k => -sin(k * PI) * 20 * w, ease: k => 1 - (1 - k) ** 3 }),
+    skip: d => { const n = many(d, 58); return { legs: 'jump', pace: rnd(.42, .52), n, up: bounce(n, Array.from({ length: n }, (_, i) => i % 2 ? 26 : 9)), turn: k => sin(k * n * PI) * 7 }; },
+    spring: d => { const n = many(d, 80); return { legs: 'jump', pace: .4, n, up: bounce(n, heights(n, 20, 34)), size: k => { const q = Math.abs(sin(k * n * PI)); return [1.16 - q * .22, .8 + q * .28]; } }; },
+    creep: d => { const n = many(d, 70); return { legs: 'walk', pace: .34, step: 420, size: () => [1.05, .86], ease: k => k - sin(k * 2 * PI * n) / (2 * PI * n) * .9 }; }
+  };
+  let bag = [], used = []; const nextMove = () => { if (!bag.length) { bag = Object.keys(MOVES).sort(() => Math.random() - .5); if (bag.length && bag[bag.length - 1] === used[used.length - 1]) bag.reverse(); } const m = bag.pop(); used = [...used, m].slice(-60); return m; };
+  const shape = (t, sx, sy) => { body.style.setProperty('--turn', t + 'deg'); body.style.setProperty('--sx', sx); body.style.setProperty('--sy', sy); }, tidy = () => { body.classList.remove('jump', 'walk', 'move'); body.style.setProperty('--lean', '0deg'); shape(0, 1, 1); };
   async function travel(x, y) {
-    const id = ++going; if (Math.hypot(x - pos.x, y - pos.y) < 3) return; if (calm()) return put(x, y);
-    const way = route(x, y), long = way.reduce((q, p) => ({ d: q.d + Math.hypot(p[0] - q.x, p[1] - q.y), x: p[0], y: p[1] }), { d: 0, ...pos }).d, pace = Math.max(rnd(.32, .6), long / 2700);
-    for (const p of way) { if (id !== going) return; await leg(p[0], p[1], id, pace * rnd(.8, 1.3)); if (p !== way[way.length - 1] && Math.random() < .3 && id === going) { look(rnd(-2.6, 2.6), rnd(-2, 2)); await wait(rnd(90, 320)); } }
-    if (id === going) { body.classList.remove('jump', 'walk'); body.style.setProperty('--lean', '0deg'); }
+    const id = ++going, from = { ...pos }, d = Math.hypot(x - from.x, y - from.y); tidy(); if (d < 3) return; if (calm()) return put(x, y);
+    const n = d < 130 ? 1 : d < 380 ? any([1, 2]) : any([2, 3]), cuts = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n + rnd(-.12, .12)), ends = [...cuts, 1]; let at = 0;
+    for (const e of ends) { if (id !== going) return; await leg(from, x - from.x, y - from.y, at, e, d, id); at = e; if (e < 1 && Math.random() < .25 && id === going) await wait(rnd(60, 200)); }
+    if (id === going) { put(x, y); tidy(); }
   }
-  /* One part of the way: a bent walk, or one or more leaps of different heights. */
-  function leg(x, y, id, pace) {
-    const from = { ...pos }, dx = x - from.x, dy = y - from.y, d = Math.hypot(dx, dy); if (d < 2) return Promise.resolve();
-    const hops = Math.random() < .5 ? clamp(Math.round(d / rnd(90, 230)), 1, 5) : 0, bend = any([-1, 1]) * d * rnd(.14, .42), cx = from.x + dx * rnd(.3, .7) - dy / d * bend, cy = from.y + dy * rnd(.3, .7) + dx / d * bend, ms = clamp(d / pace, 260, 1700), high = Array.from({ length: hops }, () => rnd(16, 66)), t0 = performance.now(), sx = innerWidth - size(), sy = innerHeight - tall();
-    body.classList.remove('jump', 'walk'); body.classList.add(hops ? 'jump' : 'walk'); body.style.setProperty('--lean', clamp(dx / 40, -9, 9) + 'deg'); body.style.setProperty('--hop', ms / Math.max(1, hops) + 'ms'); look(Math.sign(dx) * 2.4, clamp(dy / 80, -2, 2));
-    return new Promise(done => { const T0 = setTimeout(() => { if (id === going) put(x, y); done(); }, ms + 500);
-      const f = now => { if (id !== going) { clearTimeout(T0); return done(); } const k = clamp((now - t0) / ms, 0, 1), e = hops ? k : k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2, u = 1 - e, up = hops && k < 1 ? Math.abs(Math.sin(k * hops * Math.PI)) * high[Math.min(hops - 1, Math.floor(k * hops))] : 0; put(clamp(u * u * from.x + 2 * u * e * cx + e * e * x, 0, sx), clamp(u * u * from.y + 2 * u * e * cy + e * e * y - up, 0, sy)); if (k < 1) requestAnimationFrame(f); else { clearTimeout(T0); done(); } }; requestAnimationFrame(f); });
+  function leg(from, dx, dy, a, b, d, id) {
+    const L = d * (b - a), way = dx < 0 ? -1 : 1, m = MOVES[nextMove()](L, way), ms = clamp(L / m.pace, 280, 1300), t0 = performance.now(), ease = m.ease || (m.legs === 'jump' ? k => k : soft);
+    body.classList.remove('jump', 'walk'); body.classList.add('move'); if (m.legs) body.classList.add(m.legs); body.style.setProperty('--lean', clamp(dx / 40, -1, 1) * (m.lean || 5) + 'deg'); body.style.setProperty('--hop', ms / (m.n || 1) + 'ms'); body.style.setProperty('--step', (m.step || 340) + 'ms'); look(Math.sign(dx) * 2.4, clamp(dy / 80, -2, 2));
+    return new Promise(done => { const T0 = setTimeout(() => { if (id === going) put(from.x + dx * b, from.y + dy * b); done(); }, ms + 500);
+      const f = now => { if (id !== going) { clearTimeout(T0); return done(); } const k = clamp((now - t0) / ms, 0, 1), e = a + (b - a) * ease(k), z = m.size ? m.size(k) : [1, 1]; if (k < 1) shape(m.turn ? m.turn(k) : 0, z[0], z[1]); else shape(0, 1, 1); put(from.x + dx * e, Math.max(0, from.y + dy * e - (m.up && k < 1 ? m.up(k) : 0))); if (k < 1) requestAnimationFrame(f); else { clearTimeout(T0); done(); } }; requestAnimationFrame(f); });
   }
   const look = (x, y) => { body.style.setProperty('--ex', x + 'px'); body.style.setProperty('--ey', y + 'px'); };
   const rest = () => { ring.hidden = true; body.classList.remove('point'); look(0, 0); };
@@ -196,7 +209,7 @@
   let cur = me.lang; async function tell(t, id, l) { if (id !== run || !t) return; add(t, false, l || cur); bubbleText(t); await speak(t, l || cur, id); }
   const site = () => { const l = X.list(), n = q => B.flat(q).trim(); const all = [...l.labs.map(([id, name]) => ({ kind: 'lab', id, name })), ...l.topics.map(([id, name]) => ({ kind: 'topic', id, name })), ...l.decks.map(([id, name]) => ({ kind: 'deck', id, name }))];
     return { page: X.page(), topics: l.topics.map(q => q.join(' ')).join('; '), decks: l.decks.map(q => q.join(' ')).join('; '), labs: l.labs.map(q => q.join(' ')).join('; '), find: t => { const plain = q => n(q).replace(/s\b/g, '').replace(/[-(),]/g, ' ').replace(/\s+/g, ' ').trim(), w = ' ' + plain(t) + ' '; const names = q => [q.name, q.name.split(/[,:]/)[0], ...(/\bIC (\d+)/.exec(q.name) || [])].map(plain).filter(x => x.length > 2); return all.map(q => [q, Math.max(0, ...names(q).filter(x => w.includes(' ' + x + ' ')).map(x => x.length))]).filter(q => q[1]).sort((a, b) => b[1] - a[1]).map(q => q[0]); } }; };
-  const halt = () => { run++; asked = null; if (stop) { stop.abort(); stop = null; } quiet(); busy = false; going++; body.classList.remove('think', 'walk', 'jump'); };
+  const halt = () => { run++; asked = null; if (stop) { stop.abort(); stop = null; } quiet(); busy = false; going++; body.classList.remove('think'); tidy(); };
   const WHY = { key: 'Google did not accept the key. Open my settings with the sliders icon and check it.', limit: "Today's free limit is used up, or too many questions came at once. Try again in a minute. I can still open pages, solve K-maps and check circuits.", offline: 'I need the internet for that question. I can still open pages, solve K-maps and check circuits.', busy: 'Google is busy right now. Try again in a moment.', unclear: 'I did not get a clear answer. Please ask in another way.' };
   async function ask(text, byVoice) {
     text = String(text).trim().slice(0, 500); if (!text) return; if (asked && /^(yes|yeah|ok|okay|sure|haan|ha|हाँ|ಹೌದು|ஆம்|అవును|do it)\b/i.test(text)) { const f = asked; halt(); add(text, true); f(); return; }
@@ -255,5 +268,5 @@
     let t1; const back = ms => { clearTimeout(t1); t1 = setTimeout(() => { if (!busy && !(d && d.on)) goHome(); }, ms); }; addEventListener('hashchange', () => { if (!busy) back(900); if (chat.length < 3) paintList(); }); addEventListener('resize', () => back(200)); doc.addEventListener('click', () => { if (!busy) back(500); }); doc.addEventListener('visibilitychange', () => { if (doc.hidden) earsStop(); else listen(); });
     const enter = () => { const h = home(); put(h.x, h.y); layer.classList.add('in'); listen(); setTimeout(() => goHome(), 1600); }; const sp = $('#splash'); if (sp) { const o = new MutationObserver(() => { if (!$('#splash')) { o.disconnect(); enter(); } }); o.observe(doc.body, { childList: true }); } else setTimeout(enter, 300);
   }
-  root.Kiki = { start, ask, get state() { return { busy, open, out, pos, chat, ear, run }; }, find, screen, pointTo, home: goHome, heard, listen, me };
+  root.Kiki = { start, ask, get state() { return { busy, open, out, pos, chat, ear, run, used }; }, find, screen, pointTo, home: goHome, heard, listen, me };
 })(self);
