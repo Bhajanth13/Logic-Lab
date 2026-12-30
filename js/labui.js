@@ -70,7 +70,7 @@
         probing(v) { o.probe = v; pick = sel = null; if (!v) pr = null; show(); }, get probe() { return pr; },
         hint(h) { hint = h; pick = sel = null; show(); }, undo() { if (!back.length) return; [st.chips, st.wires, st.bb, st.fx] = JSON.parse(back.pop()); put = pick = sel = null; hint = null; calc('undo'); }, get canUndo() { return back.length > 0; },
         clear() { push(); st.chips = st.chips.map(() => null); st.wires = []; st.bb = []; st.vr = 0; st.on = false; put = pick = null; calc('clear'); }, power() { push(); st.chips.forEach((c, i) => { if (!c) return; [[`vcc${i + 1}`, T.CHIPS[c].vcc], [`gnd${i + 1}`, T.CHIPS[c].gnd]].forEach(([a, p]) => { const b = `u${i + 1}.${p}`; if (!st.wires.some(w => w.includes(b))) st.wires.push([a, b]); }); }); st.bb.forEach(q => { if (q.t !== 'ic') return; const l = T.legs(q), C = T.CHIPS[q.id]; [['vcc9', C.vcc], ['gnd9', C.gnd]].forEach(([a, p]) => { if (!st.wires.some(w => w.some(z => T.base(z) === T.base(l[p - 1])))) { const b = T.freeHole(st, l[p - 1]); if (b) st.wires.push([a, b]); } }); }); calc('wire'); }, board() { if (view) view.board(phone.matches); },
-        sw(i) { st.sw[i] = 1 - st.sw[i]; calc('sw'); }, clock, show, cheer() { if (view) view.cheer(); }, zoom() { if (view) view.zoom(); },
+        tap, ex: o.ex, sw(i) { st.sw[i] = 1 - st.sw[i]; calc('sw'); }, clock, show, cheer() { if (view) view.cheer(); }, zoom() { if (view) view.zoom(); },
         pause() { if (view) { view.destroy(); view = null; } }, redo() { if (!view && !dead) open(); }, destroy() { dead = true; clearTimeout(timer); clearInterval(beat); if (view) view.destroy(); live.delete(api); box.remove(); cutBtn.remove(); pill.remove(); bar.remove(); volts.remove(); }
       };
       live.add(api); show(); open(); return api;
@@ -219,6 +219,6 @@
       el.onclick = e => { const b = e.target.closest('[data-i]'); if (e.target.closest('[data-new]')) { lab().test = null; save(); return route(); } if (!b) return; const i = +b.dataset.i, ex = exOf(E.qs[i]); if (at === i) return; at = i; card.destroy(); F.innerHTML = ''; const s = T.solution(ex); card = mountKit(F, { st: s, ex, fixed: true }); $$('[data-i]', el).forEach((q, k) => q.setAttribute('aria-pressed', k === i)); };
     }
     const Fix = root.KFix(X, { mountKit, sheet, columns, parts, plain, openDeck });
-    return { slide, build, deck, fix: Fix, mountKit, paper };
+    return { slide, build, deck, fix: Fix, mountKit, paper, openDeck, bench };
   };
 })(self);

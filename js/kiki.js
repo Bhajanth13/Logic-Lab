@@ -1,0 +1,246 @@
+/* Kiki on the page: her body, her walk, the chat card, her ears and her voice. The thinking is in kikibrain.js. */
+(function (root) {
+  'use strict';
+  const B = root.KikiBrain, T = root.KT, F = root.KF, SAVE = 'kmap-kiki', CHAT = 'kmap-kiki-chat', doc = document;
+  const $ = (s, r) => (r || doc).querySelector(s), $$ = (s, r) => [...(r || doc).querySelectorAll(s)], wait = ms => new Promise(r => setTimeout(r, ms)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const phone = matchMedia('(max-width:759px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
+  let me = { lang: 'en', voice: true, wake: false, key: '', at: null }; try { Object.assign(me, JSON.parse(localStorage.getItem(SAVE))); } catch (_) { /* nothing saved */ }
+  const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(me)); } catch (_) { /* private mode */ } };
+  let chat = []; try { chat = JSON.parse(sessionStorage.getItem(CHAT)) || []; } catch (_) { chat = []; }
+  const file = () => { chat = chat.slice(-120); try { sessionStorage.setItem(CHAT, JSON.stringify(chat)); } catch (_) { /* private mode */ } };
+  let App = null, X = null, layer, body, card, bubble, ring, list, box, pane = 'chat', open = false, run = 0, busy = false, stop = null;
+  const calm = () => still.matches || X.calm(), brain = () => !!(B.RELAY || me.key);
+
+  /* ---------- Her body: the K of the logo ---------- */
+  const TILES = [[0, 0], [2, 0], [0, 1], [1, 1], [0, 2], [2, 2]], SVG = `<svg viewBox="0 0 120 138" aria-hidden="true">
+    <ellipse class="kk-shadow" cx="60" cy="133" rx="34" ry="4"/>
+    <g class="kk-leg l"><path d="M38 100v22"/><path class="shoe" d="M29 127q0-8 9-8h4q3 0 3 4v4z"/></g><g class="kk-leg r"><path d="M82 100v22"/><path class="shoe" d="M75 127v-4q0-4 3-4h4q9 0 9 8z"/></g>
+    <g class="kk-body"><g class="kk-arm l"><path d="M24 62q-13 4-15 17"/><circle cx="9" cy="80" r="4.6"/></g>
+      <path class="kk-back" d="M22 10h24q8 0 8 8v14l12-15q4-7 11-7h17q8 0 8 8v17q0 7-6 10l-13 13q-3 4 0 8l13 13q6 4 6 10v11q0 8-8 8H77q-6 0-10-6L54 78v14q0 8-8 8H22q-8 0-8-8V18q0-8 8-8z"/>
+      <rect class="kk-gold" x="16.5" y="12.5" width="35" height="85" rx="7"/>${TILES.map(([c, r]) => `<rect x="${[20, 47, 73][c]}" y="${16 + r * 27}" width="${c === 1 ? 24 : 26}" height="24" rx="5" fill="url(#kk-t)"/>`).join('')}
+      <g class="kk-face"><g class="kk-eyes"><g class="kk-eye"><ellipse cx="35" cy="53" rx="4.6" ry="6"/><circle cx="36.8" cy="50.4" r="1.7"/></g><g class="kk-eye"><ellipse cx="58" cy="53" rx="4.6" ry="6"/><circle cx="59.8" cy="50.4" r="1.7"/></g></g><path class="kk-mouth" d="M42.5 58q4 5 8 0"/><ellipse class="kk-talk" cx="46.5" cy="60" rx="3.4" ry="3"/><circle class="kk-blush" cx="26.5" cy="60.5" r="2.6"/><circle class="kk-blush" cx="66" cy="60.5" r="2.6"/></g>
+      <g class="kk-arm r"><path d="M76 60q12 0 17 10"/><circle cx="93.5" cy="71" r="4.6"/></g></g></svg>`;
+  const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="kk-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffefb"/><stop offset="1" stop-color="#e3dfd6"/></linearGradient><linearGradient id="kk-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3c48d"/><stop offset=".5" stop-color="#b98d4f"/><stop offset="1" stop-color="#d9b77c"/></linearGradient></defs></svg>`;
+  const pic = n => { const d = { mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3', send: 'M4 12l16-8-6 16-3-6z', on: 'M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M18.5 6.5q5 5.5 0 11', off: 'M4 9h4l5-4v14l-5-4H4zM17 9.5l5 5M22 9.5l-5 5', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', stop: 'M7 7h10v10H7z' }[n]; return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; };
+
+  /* ---------- Where she stands ---------- */
+  const size = () => phone.matches ? 54 : 68, tall = () => size() * 1.15; let pos = { x: 0, y: 0 }, out = false;
+  const put = (x, y) => { pos = { x, y }; body.style.transform = `translate3d(${x}px,${y}px,0)`; if (!bubble.hidden) speechAt(); };
+  const room = () => { const s = size(), nav = phone.matches && !doc.documentElement.classList.contains('kb') ? 60 : 8, top = $('.top').getBoundingClientRect().bottom + 4; return { l: 6, t: Math.max(4, top), r: innerWidth - s - 8, b: innerHeight - tall() - nav }; };
+  /* How much she would cover there. */
+  const cost = (x, y) => { const s = size(), h = tall(); let c = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const e = doc.elementsFromPoint(x + s * (.12 + .38 * i), y + h * (.06 + .29 * j)).find(q => !layer.contains(q)); if (!e) continue; if (e.closest('button,a,input,select,textarea,label,[data-cell]')) c += 9; else if (/^(P|H1|H2|H3|TD|TH|CODE|B|SPAN|LI|SMALL|PRE)$/.test(e.tagName) || e.closest('table,pre,.answer')) c += 4; else if (e.closest('canvas,svg')) c += 1.2; } return c; };
+  /* Her home is a free corner: she never rests on a button or on words when there is room elsewhere. */
+  function home() {
+    const r = room(), s = size(), h = tall(); if (open) { const c = card.getBoundingClientRect(); return c.y > h + 2 ? { x: c.right - s - 14, y: c.y - h + 5 } : { x: Math.max(4, c.x - s - 10), y: r.b }; } if (me.at) return { x: clamp(me.at[0] * innerWidth, r.l, r.r), y: clamp(me.at[1] * innerHeight, r.t, r.b) };
+    let best = null; for (const x of [r.r, r.l, (r.l + r.r) / 2]) for (let y = r.b, k = 0; y > r.t; y -= 22, k++) { const c = cost(x, y) + k * .32 + (x === r.r ? 0 : x === r.l ? 5 : 7); if (!best || c < best.c) best = { x, y, c }; } return best;
+  }
+  let going = 0, track = 0;
+  /* Walks along the floor, and jumps up and down. */
+  function travel(x, y) {
+    const from = { ...pos }, dx = x - from.x, dy = y - from.y, d = Math.hypot(dx, dy), id = ++going; if (d < 3) return Promise.resolve(); if (calm()) { put(x, y); return Promise.resolve(); }
+    const flat = Math.abs(dy) < 26, hops = flat ? (d < 90 ? 1 : 0) : clamp(Math.round(d / 170), 1, 5), ms = flat && !hops ? clamp(d / .52, 350, 1700) : hops * clamp(d / hops * 2.1, 300, 430), arc = clamp(d / Math.max(1, hops) * .42, 18, 64), t0 = performance.now(), lean = clamp(dx / 40, -9, 9);
+    body.classList.add(hops ? 'jump' : 'walk'); body.style.setProperty('--lean', lean + 'deg'); body.style.setProperty('--hop', ms / Math.max(1, hops) + 'ms'); look(Math.sign(dx) * 2.4, clamp(dy / 80, -2, 2));
+    return new Promise(done => { const end = () => { if (id === going) { body.classList.remove('jump', 'walk'); body.style.setProperty('--lean', '0deg'); } done(); };
+      const f = now => { if (id !== going) return end(); const k = Math.min(1, (now - t0) / ms), e = hops ? k : k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2, up = hops ? Math.abs(Math.sin(k * hops * Math.PI)) * arc : 0; put(from.x + dx * e, from.y + dy * e - up); if (k < 1) requestAnimationFrame(f); else end(); }; requestAnimationFrame(f); setTimeout(() => { if (id === going && Math.hypot(pos.x - x, pos.y - y) > 1 && performance.now() - t0 > ms + 400) { put(x, y); end(); } }, ms + 500); });
+  }
+  const look = (x, y) => { body.style.setProperty('--ex', x + 'px'); body.style.setProperty('--ey', y + 'px'); };
+  const rest = () => { ring.hidden = true; body.classList.remove('point'); look(0, 0); };
+  async function goHome() { out = false; rest(); hush(); const h = home(); await travel(h.x, h.y); }
+  /* Stands beside a thing without covering it, turns an arm to it and puts a dotted line round it. */
+  async function pointTo(find, id) {
+    let r = typeof find === 'function' ? find() : find; if (!r) return false; const s = size(), h = tall(), m = room(), g = 12; if (open) { const c = card.getBoundingClientRect(); if (phone.matches || !(r.x + r.w < c.x || r.x > c.right || r.y + r.h < c.y || r.y > c.bottom)) show(false); }
+    out = true; rest(); const cx = r.x + r.w / 2, cy = r.y + r.h / 2, big = r.w > innerWidth * .55 && r.h > innerHeight * .3;
+    const spots = big ? [[r.x + r.w - s - 6, r.y + r.h - h - 6]] : [[r.x - s - g, cy - h / 2], [r.x + r.w + g, cy - h / 2], [cx - s / 2, r.y + r.h + g], [cx - s / 2, r.y - h - g], [r.x + r.w + g - 4, r.y + r.h + 4], [r.x - s - g + 4, r.y + r.h + 4]];
+    const hit = (x, y) => Math.max(0, Math.min(x + s, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), low = innerHeight - h - (phone.matches ? 4 : 8);
+    const at = spots.map(([x, y], i) => { const a = clamp(x, 6, m.r), b = clamp(y, 4, low); return { a, b, c: hit(a, b) * 3 + Math.hypot(a - x, b - y) * 9 + i * 6 + cost(a, b) * 4 + Math.hypot(a - pos.x, b - pos.y) * .05 }; }).sort((p, q) => p.c - q.c)[0];
+    await travel(at.a, at.b); if (id !== undefined && id !== run) return false; if (typeof find === 'function') r = find() || r;
+    const R = 6; Object.assign(ring.style, { left: r.x - R + 'px', top: r.y - R + 'px', width: r.w + R * 2 + 'px', height: r.h + R * 2 + 'px' }); ring.classList.toggle('small', r.w < 40 && r.h < 40); ring.hidden = false;
+    clearInterval(track); if (typeof find === 'function') track = setInterval(() => { if (ring.hidden) return clearInterval(track); const q = find(); if (q) Object.assign(ring.style, { left: q.x - R + 'px', top: q.y - R + 'px', width: q.w + R * 2 + 'px', height: q.h + R * 2 + 'px' }); }, 160);
+    const tx = clamp(pos.x + s / 2, r.x, r.x + r.w), ty = clamp(pos.y + h * .5, r.y, r.y + r.h), px = pos.x + s * .5, py = pos.y + h * .5, left = (big ? cx : tx) < px, ang = Math.atan2((big ? cy : ty) - py, (big ? cx : tx) - px) * 180 / Math.PI;
+    body.classList.toggle('left', left); body.style.setProperty('--arm', (left ? ang - 126 : ang - 30) + 'deg'); body.classList.add('point'); look(clamp((tx - px) / 20, -2.6, 2.6), clamp((ty - py) / 20, -2.6, 2.6)); return true;
+  }
+
+  /* ---------- What is on the screen ---------- */
+  const solid = e => { if (!e || !e.isConnected || layer.contains(e)) return false; const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(e).visibility !== 'hidden'; };
+  const stage = () => X.dlg.open ? [X.dlg] : [$('.top'), $('#main')], words = e => (e.getAttribute('aria-label') || e.innerText || e.value || e.title || '').replace(/\s+/g, ' ').trim();
+  let seen = new Map();
+  const things = () => stage().flatMap(s => $$('button,a[href],input,select,textarea,[role=button]', s)).filter(solid);
+  function kitNow() {
+    const k = App.bench, here = $('.kitbox canvas'); if (!k || !here || !k.st || !k.ex || !solid(here) || !['bench', 'fixkit', 'fixmine', 'labdeck'].includes(X.page())) return null; const ex = k.ex, st = k.st, h = X.page(), D = App.state().lab.fix, o = { ex, st, k };
+    if (h === 'fixkit' && D) { o.f = D.f; o.ended = !!D.end; if (st.on) { const good = T.solution(ex); good.sw = st.sw.slice(); good.on = true; const a = ex.clk || /clk/.test(JSON.stringify(ex.parts)) ? null : T.run(good); if (a) { const q = k.res, pts = [...new Set([...good.wires.flat(), ...good.chips.flatMap((c, i) => c ? Object.keys(T.CHIPS[c].pins || {}).map(p => `u${i + 1}.${p}`) : [])])].filter(p => !/^(vcc|gnd|vp)/.test(p)); o.bad = pts.filter(p => a.v(p) !== q.v(p)).map(p => ({ p, want: a.v(p), got: q.v(p) })); } } }
+    return o;
+  }
+  const big1 = t => t[0].toUpperCase() + t.slice(1), lv = v => v === 1 ? 'HIGH' : v === 0 ? 'LOW' : 'without a level', called = (ex, p) => { const m = /^u(\d+)\.(\d+)$/.exec(p); return m ? `pin ${m[2]} of IC ${m[1]}, the ${ex.chips[m[1] - 1] || 'IC'}` : F.name(ex, p); };
+  function screen() {
+    seen = new Map(); const L = [], h = X.page(), S = App.state(); L.push(`Page: ${h}. Method: ${S.method === 'qm' ? 'QM' : 'K-map'}. Theme: ${S.settings.theme}. ${phone.matches ? 'Phone' : 'Computer'}.`);
+    if (X.busy()) L.push('A QUIZ OR TEST IS RUNNING. Do not give the answer, even if asked. Explain the idea only.');
+    if (h === 'solve') { const a = X.answer(); L.push(a.own ? `The student is drawing the groups. Give hints only, unless the answer is asked for. Cells that are 1: ${a.ones.join(',')}. X: ${a.xs.join(',') || 'none'}. Variables: ${a.names.join(',')}. Shortest answer: ${a.text}.` : `Shown now: ${a.n} variables ${a.names.join(',')}, ones ${a.ones.join(',') || 'none'}, don't cares ${a.xs.join(',') || 'none'}, ${a.form.toUpperCase()} answer: ${a.text}. Groups: ${a.groups.map(g => `${g.term} covers ${g.cells.join(',')}`).join('; ') || 'none'}. ${a.gates} gates.`); }
+    const k = kitNow(); if (k) { const c = k.st.chips.map((q, i) => q ? `u${i + 1} is ${q}` : '').filter(Boolean).join(', '); L.push(`KIT: ${k.ex.name}. ${k.st.on ? 'On' : 'Off'}. ICs: ${c || 'none'}. Inputs: ${k.ex.in.map((q, i) => `${q[1]}=${k.st.sw[i]} (kit:s${i})`).join(', ')}. Outputs: ${k.ex.out.map((q, i) => q[2] ? '' : `${q[1]}=${k.k.res.led[i]} (kit:l${i})`).filter(Boolean).join(', ')}.`); if (k.f && !k.ended) { const t = F.tell(k.ex, k.f); L.push(`Hidden fault (say it only if the student asks for the solution): ${t.what}. ${t.why}`); if (k.bad) L.push(`Points with a wrong level now: ${k.bad.slice(0, 10).map(q => `kit:${q.p} is ${lv(q.got)}, should be ${lv(q.want)}`).join('; ') || 'none with these switches, so try other switches'}`); } }
+    things().slice(0, 70).forEach((e, i) => { const id = 'e' + (i + 1), t = words(e).slice(0, 60); seen.set(id, e); L.push(`${id} ${e.tagName === 'SELECT' ? `menu [${[...e.options].map(o => o.text).join('|').slice(0, 120)}] now ${e.options[e.selectedIndex] ? e.options[e.selectedIndex].text : ''}` : /INPUT|TEXTAREA/.test(e.tagName) ? `box "${(e.getAttribute('aria-label') || '').slice(0, 40)}" has "${e.value.slice(0, 60)}"` : `${e.tagName === 'A' ? 'link' : 'button'} "${t}"`}${e.disabled ? ' (off)' : e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-current') ? ' (chosen)' : ''}`); });
+    L.push('Text: ' + (X.dlg.open ? X.dlg : $('#main')).innerText.replace(/\s+/g, ' ').slice(0, 1100)); return L.join('\n');
+  }
+  const pick = s => stage().flatMap(q => $$(s, q)).find(solid);
+  const SPOT = { map: '.mapbox,.b-map,.mapwrap', answer: '.readout .answer', question: '.ask-eq,#lst,#exp', groups: '[data-r=why]', circuit: '.cir', code: '[data-r=out]:has(.hdl)', kit: '.kitbox', table: '.obs table,.tt', slide: '.words', next: '[data-to="1"]', menu: '.tabs' };
+  /* Opens the part of the page that holds a place, so that it can be seen. */
+  async function ready(at) {
+    if (!['answer', 'question', 'groups', 'circuit', 'code', 'map'].includes(at) || pick(SPOT[at])) return; if (X.dlg.open) X.dlg.close(); if (at === 'map' ? !pick(SPOT.map) : X.page() !== 'solve') { X.go('solve'); await settle(); }
+    const tap = s => { const b = pick(s); if (b) b.click(); return !!b; }; if (at === 'question') tap('[data-act=pane][data-v=ask],.qline'); if (at === 'groups') tap('[data-act=pane][data-v=why]');
+    if (at === 'circuit') tap('[data-act=pane][data-v=circuit],[data-act=tab][data-v=circuit]'); if (at === 'code') tap('[data-act=pane][data-v=verilog],[data-act=pane][data-v=vhdl],[data-act=tab][data-v=verilog],[data-act=tab][data-v=vhdl]'); await wait(160);
+  }
+  const rect = e => { const r = e.getBoundingClientRect(), x = Math.max(4, r.x), y = Math.max(4, r.y); return { x, y, w: Math.min(innerWidth - 4, r.right) - x, h: Math.min(innerHeight - 4, r.bottom) - y }; };
+  const norm = t => String(t).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  /* From a name to an element, a map cell or a point of the kit. */
+  function find(at) {
+    at = String(at || '').trim(); if (!at) return null; let m; if (seen.has(at)) { const e = seen.get(at); if (solid(e)) return { e, r: () => rect(e) }; return null; }
+    if ((m = /^cell:?\s*(\d+)$/i.exec(at))) return X.cell(+m[1]) ? { cell: +m[1], r: () => X.cell(+m[1]) } : null;
+    if ((m = /^kit:(.+)$/i.exec(at))) { const k = App.bench, id = m[1].trim(); if (!k || !k.view || !pick('.kitbox canvas')) return null; const q = () => { try { const p = k.view.screen(id); return p && isFinite(p[0]) ? { x: p[0] - 11, y: p[1] - 11, w: 22, h: 22 } : null; } catch (_) { return null; } }; return q() ? { kit: id, r: q } : null; }
+    if (Object.hasOwn(SPOT, at.toLowerCase())) { const e = pick(SPOT[at.toLowerCase()]); return e ? { e, r: () => rect(e) } : null; }
+    const w = norm(at), all = things().map(e => [e, norm(words(e))]).filter(q => q[1]), e = (all.find(q => q[1] === w) || all.find(q => q[1].startsWith(w)) || (w.length > 2 && all.find(q => q[1].includes(w))) || [])[0]; return e ? { e, r: () => rect(e) } : null;
+  }
+  const settle = async () => { await wait(120); for (let i = 0; i < 14; i++) { const v = $('.kitbox,.viz.sl'); if (!v || $('canvas', v)) break; await wait(120); } await wait(120); };
+
+  /* ---------- Doing things ---------- */
+  const RISK = /\b(clear|delete|erase|remove|reset|hand in|start again|end test|take .* off)\b/i;
+  const speakLang = () => me.lang; let asked = null;
+  async function step(s, id, notes) {
+    const v = s.value.trim(), quiz = X.busy(), say = async () => { if (s.say) await tell(s.say, id); }, shut = () => { if (X.dlg.open) X.dlg.close(); };
+    if (quiz && ['solve', 'explain'].includes(s.do)) { notes.push('Not done: a quiz or test is running.'); return tell('A quiz or test is open, so I can only help with the idea, not the answer.', id); }
+    switch (s.do) {
+      case 'go': { if (!Object.hasOwn(B.PAGES, v)) { notes.push(`No page ${v}.`); break; } shut(); if (v === 'settings') { const g = find('Settings'); if (g) { await pointTo(g.r, id); await wait(250); } $('#gear').click(); } else if (v === 'bench') X.freeKit(); else { const a = pick(`.tabs a[href="#${v}"]`); if (a && await pointTo(() => rect(a), id)) await wait(180); if (id !== run) return; X.go(v); } await settle(); notes.push(`Opened ${v}.`); await say(); break; }
+      case 'method': X.method(/qm/i.test(v) ? 'qm' : 'kmap'); await wait(200); { const b = find(/qm/i.test(v) ? 'QM' : 'K-map'); if (b) await pointTo(b.r, id); } await say(); break;
+      case 'theme': X.theme(['light', 'dark', 'auto'].includes(v) ? v : 'auto'); await say(); break;
+      case 'topic': case 'deck': case 'lab': case 'fault': case 'realkit': { shut(); const r = s.do === 'topic' ? X.topic(v) : s.do === 'deck' ? X.deck(v) : s.do === 'lab' ? X.lab(v) : s.do === 'fault' ? X.fault(v) : X.guide(v); await settle(); if (!r) { notes.push(`${v} was not found.`); break; } if (r === 'locked') { const e = pick(`[data-deck="${v}"]`); if (e) await pointTo(() => rect(e), id); notes.push('This topic is still locked. The topics before it must be finished first.'); await tell('This topic is still locked. Finish the ones before it, or tap it to take the short entrance quiz.', id); break; } notes.push(`Opened ${s.do} ${v}.`); await say(); break; }
+      case 'solve': {
+        shut(); const g = k => (new RegExp(`(?:^|;)\\s*${k}\\s*=\\s*([^;]*)`, 'i').exec(v) || [])[1], ex = /^\s*expr\s*=\s*([\s\S]+)$/i.exec(v); let a; try { a = X.solve(ex ? { expr: ex[1].replace(/;.*$/, '').trim(), form: 'sop' } : { n: +g('n') || 0, ones: g('ones'), zeros: g('zeros'), x: g('x'), form: (g('form') || 'sop').trim().toLowerCase() }); } catch (e) { notes.push(`The solver said: ${e.message}`); await tell(e.message, id); break; }
+        await settle(); notes.push(`RESULT from the solver: ${a.text}. Groups: ${a.groups.map(q => `${q.term} covers cells ${q.cells.join(',')}`).join('; ')}. ${a.gates} gates.`); if (await pointTo(() => { const e = pick(SPOT.answer); return e && rect(e); }, id)) { if (s.say) await say(); if (s.tell) await tell(`The shortest answer is ${a.text}. ${a.groups.length ? `It has ${a.groups.length} group${a.groups.length > 1 ? 's' : ''}. Ask me to explain it.` : ''}`.trim(), id); } break; }
+      case 'explain': { const a = X.answer(); if (!a.groups.length) { await tell(`The answer is ${a.text}. Every cell is the same, so no groups are needed.`, id); break; } const terms = $$('.readout .term'); await pointTo(() => { const e = pick(SPOT.map); return e && rect(e); }, id); await tell(`The map has ${a.groups.length} group${a.groups.length > 1 ? 's' : ''}. Each one is as big as it can be.`, id);
+        for (let i = 0; i < a.groups.length && i < 6; i++) { if (id !== run) return; const q = a.groups[i], e = terms[i]; if (e && e.isConnected) { if (e.getAttribute('aria-pressed') !== 'true') e.click(); await wait(120); } const now = $$('.readout .term')[i]; if (now) await pointTo(() => rect(now), id); await tell(`${q.term} is the group of cell${q.cells.length > 1 ? 's' : ''} ${q.cells.join(', ')}. ${q.cells.length > 1 ? 'Only the letters that stay the same are kept.' : 'It has no neighbour, so every letter stays.'}`, id); } break; }
+      case 'check': await check(id); break;
+      case 'point': { await ready(s.at.toLowerCase()); const f = find(s.at); if (f) { if (f.e && f.e.scrollIntoView) f.e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (id !== run) return; await pointTo(f.r, id); if (f.kit && !s.say) await wait(300); } else notes.push(`${s.at} is not on the screen.`); if (s.say) await say(); else await wait(1500); break; }
+      case 'press': case 'type': case 'choose': {
+        const f = find(s.at); if (!f) { notes.push(`${s.at} is not on the screen.`); if (s.say) await say(); break; } await pointTo(f.r, id); if (s.say) await say(); else await wait(260); if (id !== run) return;
+        if (f.cell !== undefined) { X.tapCell(f.cell); notes.push(`Tapped cell ${f.cell}.`); break; } if (f.kit) { const m = /^(?:s|sw)(\d)$/.exec(f.kit); if (m) App.bench.tap({ k: 'sw', i: +m[1] }); else if (f.kit === 'power') App.bench.tap({ k: 'power' }); else if (/^(push|clk)/.test(f.kit)) App.bench.tap({ k: 'clk' }); notes.push(`Used ${f.kit} on the kit.`); break; }
+        const e = f.e, name = words(e); if (e.disabled) { notes.push(`"${name}" is off now.`); break; }
+        if (s.do === 'type') { if (!/INPUT|TEXTAREA/.test(e.tagName)) break; e.focus({ preventScroll: true }); e.value = s.value; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); notes.push(`Typed in "${name}".`); break; }
+        if (s.do === 'choose' || e.tagName === 'SELECT') { const o = [...(e.options || [])].find(q => norm(q.text) === norm(v) || q.value === v) || [...(e.options || [])].find(q => norm(q.text).startsWith(norm(v))); if (o) { e.value = o.value; e.dispatchEvent(new Event('change', { bubbles: true })); notes.push(`Chose ${o.text}.`); } break; }
+        if (e.tagName === 'A' && !(e.getAttribute('href') || '').startsWith('#')) break;
+        if (RISK.test(name)) { asked = () => { if (e.isConnected) e.click(); }; notes.push(`"${name}" needs a yes from the student.`); say2(`Shall I press "${name}"?`, { yes: true }); return 'stop'; }
+        body.classList.add('tap'); setTimeout(() => body.classList.remove('tap'), 260); e.click(); await settle(); notes.push(`Pressed "${name}".`); break; }
+    }
+  }
+  /* The lab, without the internet: the first wrong point of the circuit. */
+  async function check(id) {
+    const k = kitNow(); if (!k) return tell('Open a kit in the lab first, and I will check it.', id); if (X.busy()) return tell('This is a test, so I cannot check it for you. Follow the signal from the inputs to the outputs.', id);
+    const at = p => pointTo(() => { const f = find('kit:' + p); return f && f.r(); }, id); if (!k.st.on && k.st.wires.length) { await at('power'); return tell('The kit is off. Switch it on first.', id); }
+    if (k.f) { if (k.ended) return tell('This fault is already found. Press Another for a new one.', id); if (!k.bad) return tell('Press the hint button. It shows the area of the fault. Then probe the supply, the clock and each output there.', id); if (!k.bad.length) return tell('Everything is right with these switches. Try another row of the table until an output is wrong.', id);
+      const out = k.bad.find(q => /^l\d/.test(q.p)), first = k.bad.find(q => /^u/.test(q.p)) || k.bad[0]; if (out) { await at(out.p); await tell(`${big1(called(k.ex, out.p))} is ${lv(out.got)}, but it should be ${lv(out.want)}. So the fault is on its path.`, id); if (id !== run) return; } if (first !== out) { await at(first.p); await tell(`Now probe ${called(k.ex, first.p)}. It is ${lv(first.got)}, and it should be ${lv(first.want)}. Look at the cord and the IC there.`, id); } return; }
+    const ok = T.test(k.ex, k.st).ok, h = !ok && T.hint(k.ex, k.st); if (ok) return tell('Your circuit is right. Well done!', id); if (!h) return tell('The parts are in place, but one connection is wrong. Press Check to see which row fails.', id);
+    if (h.wire) { k.k.hint({ wire: h.wire }); await at(h.wire[0]); await tell(`Join ${called(k.ex, h.wire[0])} to ${called(k.ex, h.wire[1])}. Follow the dotted line.`, id); } else { const b = pick('[data-b=hint]'); if (b) { b.click(); await pointTo(() => rect(b), id); } await tell('Something is missing. The dotted line on the kit shows the next step.', id); }
+  }
+
+  /* ---------- Her voice ---------- */
+  const synth = root.speechSynthesis; let voices = [], talking = 0; const hearVoices = () => { voices = synth ? synth.getVoices() : []; }; if (synth) { hearVoices(); synth.addEventListener && synth.addEventListener('voiceschanged', hearVoices); }
+  const voiceFor = l => { const tag = B.lang(l).tag.toLowerCase(), two = tag.slice(0, 2), of = voices.filter(v => v.lang.toLowerCase().replace('_', '-').startsWith(two)); return of.find(v => v.lang.toLowerCase().replace('_', '-') === tag && /google|natural|female|heera|swara|neerja/i.test(v.name)) || of.find(v => v.lang.toLowerCase().replace('_', '-') === tag) || of[0] || null; };
+  /* A B' C is read letter by letter. */
+  const aloud = (t, l) => { const en = B.lang(l).id === 'en', dash = en ? ' dash' : ' dash'; return t.replace(/Σm/g, 'sigma m').replace(/ΠM/g, 'pi M').replace(/\b(?:[A-F]['’]?){1,6}(?![A-Za-z])/g, q => q.length > 1 ? q.replace(/['’]/g, dash).replace(/([A-F])(?=[A-F])/g, '$1 ').replace(/dash(?=[A-F])/g, 'dash ') : q).replace(/\s\+\s/g, ' plus ').replace(/\)\s*\(/g, ') into (').replace(/K-map/g, 'K map').replace(/ = /g, ' equals '); };
+  const parts = t => { const o = []; (t.match(/[^.!?।]+[.!?।]*/g) || [t]).forEach(s => { s = s.trim(); while (s.length > 170) { let c = s.lastIndexOf(' ', 170); if (c < 60) c = 170; o.push(s.slice(0, c)); s = s.slice(c).trim(); } if (s) o.push(s); }); return o; };
+  let warned = '';
+  async function speak(t, l, id) {
+    const n = ++talking, v = me.voice && synth ? voiceFor(l) : null, read = () => { const until = performance.now() + clamp(t.length * 52, 1300, 6500); return new Promise(r => { const f = () => performance.now() > until || n !== talking || id !== run ? r() : setTimeout(f, 80); f(); }); };
+    body.classList.add('talk'); earsShut(); try {
+      if (!v && me.voice && synth && voices.length && B.lang(l).id !== 'en' && warned !== l) { warned = l; X.toast(`This device has no ${B.lang(l).name} voice`); }
+      if (!v) await read(); else for (const q of parts(aloud(t, l))) { if (n !== talking || id !== run) break; const ok = await new Promise(r => { const u = new SpeechSynthesisUtterance(q); u.voice = v; u.lang = v.lang; u.rate = 1; u.pitch = 1.18; const T0 = setTimeout(() => r(true), 2500 + q.length * 130); u.onend = () => { clearTimeout(T0); r(true); }; u.onerror = e => { clearTimeout(T0); r(e.error === 'interrupted' || e.error === 'canceled'); }; synth.speak(u); }); if (!ok) { await read(); break; } }
+    } finally { if (n === talking) { body.classList.remove('talk'); earsOpen(); } }
+  }
+  const quiet = () => { talking++; if (synth) synth.cancel(); body.classList.remove('talk'); };
+
+  /* ---------- Her ears ---------- */
+  const SR = root.SpeechRecognition || root.webkitSpeechRecognition; let rec = null, ear = 'off', shut = 0, turn = 0, fails = 0, denied = false;
+  const wants = () => SR && !denied && !doc.hidden && !shut && (ear === 'turn' || me.wake);
+  function earsShut() { shut = 1; if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* already closed */ } } state(); }
+  function earsOpen() { shut = 0; listen(); }
+  function listen() {
+    state(); if (rec || !wants()) return; const r = rec = new SR(), done = new Set(); r.lang = B.lang(me.lang).tag; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3; let err = '', t0 = Date.now();
+    r.onresult = e => { if (rec !== r) return; for (let i = e.resultIndex; i < e.results.length; i++) { const q = e.results[i], alts = [...q].map(a => a.transcript.trim()).filter(Boolean); if (!alts.length) continue;
+      if (ear === 'turn') { if (!q.isFinal) { hearing(alts[0]); continue; } if (done.has(i)) continue; done.add(i); const w = B.woken(alts[0]); heard(w === null ? alts[0] : w); return; }
+      const w = alts.map(B.woken).find(x => x !== null && x !== undefined); if (w === undefined) continue; body.classList.add('perk'); if (!q.isFinal) { if (w) hearing(w); continue; } if (done.has(i)) continue; done.add(i); if (w) heard(w); else called2(); return; } };
+    r.onerror = e => { err = e.error; if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; me.wake = false; keep(); ear = 'off'; paint(); note('The microphone is blocked. Allow it for this website in the browser, or type to me.'); } else if (err === 'network') fails += 2; else if (err === 'audio-capture') { me.wake = false; ear = 'off'; keep(); paint(); note('No microphone was found. You can type to me.'); } };
+    r.onend = () => { if (rec === r) rec = null; body.classList.remove('perk'); if (Date.now() - t0 < 1500) fails++; else fails = 0; if (fails > 8) { fails = 0; if (me.wake) { me.wake = false; keep(); paint(); note('I cannot hear right now. Voice needs the internet, and Chrome or Edge works best.'); } return state(); } if (wants()) setTimeout(listen, 200 + fails * 500); else state(); };
+    try { r.start(); } catch (_) { rec = null; }
+  }
+  const hearing = t => { bubbleText(t, true); if (box) box.value = t; };
+  function heard(t) { endTurn(); if (box) box.value = ''; const w = String(t).trim(); if (w) ask(w, true); }
+  function endTurn() { clearTimeout(turn); ear = 'off'; body.classList.remove('perk'); state(); }
+  function startTurn(ms) { if (!SR) return note('This browser cannot listen. Chrome and Edge can. You can type to me.'); denied = false; ear = 'turn'; clearTimeout(turn); turn = setTimeout(() => { if (ear === 'turn') { endTurn(); if (!me.wake) earsStop(); if (!busy && !open) hush(); } }, ms || 9000); fails = 0; listen(); state(); }
+  const earsStop = () => { if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* closed */ } } state(); };
+  async function called2() { halt(); const id = ++run; bubbleText(B.lang(me.lang).yes); await speak(B.lang(me.lang).yes, me.lang, id); if (id === run) startTurn(9000); }
+
+  /* ---------- Talking ---------- */
+  function add(t, mine, l, more) { chat.push(Object.assign({ me: !!mine, t, l: l || me.lang, at: Date.now() }, more)); file(); paintList(); }
+  const say2 = (t, more) => { if (pane !== 'chat') { pane = 'chat'; paint(); } add(t, false, 'en', more); bubbleText(t); show(true); };
+  const note = t => { add(t, false, 'en'); if (!open) { bubbleText(t); setTimeout(() => { if (!busy) hush(); }, 5000); } };
+  let cur = me.lang; async function tell(t, id, l) { if (id !== run || !t) return; add(t, false, l || cur); bubbleText(t); await speak(t, l || cur, id); }
+  const site = () => { const l = X.list(), n = q => B.flat(q).trim(); const all = [...l.labs.map(([id, name]) => ({ kind: 'lab', id, name })), ...l.topics.map(([id, name]) => ({ kind: 'topic', id, name })), ...l.decks.map(([id, name]) => ({ kind: 'deck', id, name }))];
+    return { page: X.page(), topics: l.topics.map(q => q.join(' ')).join('; '), decks: l.decks.map(q => q.join(' ')).join('; '), labs: l.labs.map(q => q.join(' ')).join('; '), find: t => { const plain = q => n(q).replace(/s\b/g, '').replace(/[-(),]/g, ' ').replace(/\s+/g, ' ').trim(), w = ' ' + plain(t) + ' '; const names = q => [q.name, q.name.split(/[,:]/)[0], ...(/\bIC (\d+)/.exec(q.name) || [])].map(plain).filter(x => x.length > 2); return all.map(q => [q, Math.max(0, ...names(q).filter(x => w.includes(' ' + x + ' ')).map(x => x.length))]).filter(q => q[1]).sort((a, b) => b[1] - a[1]).map(q => q[0]); } }; };
+  const halt = () => { run++; asked = null; if (stop) { stop.abort(); stop = null; } quiet(); busy = false; going++; body.classList.remove('think', 'walk', 'jump'); };
+  const WHY = { key: 'Google did not accept the key. Open my settings with the sliders icon and check it.', limit: "Today's free limit is used up, or too many questions came at once. Try again in a minute. I can still open pages, solve K-maps and check circuits.", offline: 'I need the internet for that question. I can still open pages, solve K-maps and check circuits.', busy: 'Google is busy right now. Try again in a moment.', unclear: 'I did not get a clear answer. Please ask in another way.' };
+  async function ask(text, byVoice) {
+    text = String(text).trim().slice(0, 500); if (!text) return; if (asked && /^(yes|yeah|ok|okay|sure|haan|ha|हाँ|ಹೌದು|ஆம்|అవును|do it)\b/i.test(text)) { const f = asked; halt(); add(text, true); f(); return; }
+    const past = chat.filter(m => !m.yes).slice(-8); halt(); const id = ++run; busy = true; cur = B.written(text, me.lang) || me.lang; add(text, true, cur); state();
+    try {
+      const S = site(); let a = B.local(text, S, w => { const k = w.toLowerCase(); return ['answer', 'question', 'groups', 'circuit', 'code', 'map'].includes(k) || !!find(w); });
+      if (a) { cur = 'en'; if (a.say) await tell(a.say, id); for (const s of a.steps) { if (id !== run) return; if (s.do === 'solve') s.tell = true; if (await step(Object.assign({ at: '', value: '', say: '' }, s), id, []) === 'stop') break; } }
+      else if (!brain()) { if (!B.about(text)) await tell(B.lang(cur).no, id); else { await tell('For that I need my AI brain. Add your free Google key in my settings. Without it I can open pages, point, solve K-maps, explain the answer, and check a lab circuit.', id, 'en'); if (id === run) { pane = 'set'; show(true); paint(); } } }
+      else {
+        let q = text, did = []; for (let n = 0; n < 3 && id === run; n++) {
+          body.classList.add('think'); state(); stop = new AbortController(); const T0 = setTimeout(() => stop && stop.abort(), 25000); const r = await B.ask({ key: me.key, site: S, history: past, screen: screen(), ask: q, signal: stop.signal }).finally(() => { clearTimeout(T0); body.classList.remove('think'); }); if (id !== run) return; stop = null;
+          if (r.lang) cur = B.lang(r.lang).id; if (r.other) { await tell(B.lang(cur).no, id); break; } const notes = []; if (r.say) await tell(r.say, id); let halted = false;
+          for (const s of r.steps) { if (id !== run) return; if (s.do === 'solve' && cur === 'en' && !r.more) s.tell = true; if (await step(s, id, notes) === 'stop') { halted = true; break; } }
+          if (halted || !(r.more || (r.steps.some(s => s.do === 'solve') && cur !== 'en'))) { if (!r.say && !r.steps.length) await tell(WHY.unclear, id, 'en'); break; } did.push(...notes); q = `${text}\n(You have already done this: ${did.join(' ')} Go on from here, and do not repeat it.)`;
+        }
+      }
+    } catch (e) { if (id === run) { body.classList.remove('think'); if (e.kind === 'key') pane = 'set'; await tell(WHY[e.kind === 'stopped' ? 'busy' : e.kind] || WHY.unclear, id, 'en'); if (!(e instanceof B.Trouble)) console.error(e); } }
+    if (id !== run) return; busy = false; state(); if (byVoice && (me.wake || ear === 'turn')) startTurn(7000); await wait(out ? 1100 : 200); if (id === run) await goHome();
+  }
+
+  /* ---------- The bubble and the card ---------- */
+  function speechAt() { const s = size(), w = bubble.offsetWidth, h = bubble.offsetHeight, x = clamp(pos.x + s / 2 - w / 2, 8, innerWidth - w - 8), up = pos.y - h - 8, side = pos.x > innerWidth / 2 ? pos.x - w - 10 : pos.x + s + 10, R = ring.hidden ? null : ring.getBoundingClientRect(), hits = (a, b) => R && !(a + w < R.x || a > R.right || b + h < R.y || b > R.bottom), y1 = pos.y + tall() + 8; let a = x, b = up; if (b < 4 || hits(a, b)) { if (y1 + h < innerHeight - 4 && !hits(x, y1)) b = y1; else { a = clamp(side, 8, innerWidth - w - 8); b = clamp(pos.y, 4, innerHeight - h - 8); if (hits(a, b)) { a = x; b = R.y > innerHeight / 2 ? 8 : innerHeight - h - 8; } } } bubble.style.transform = `translate(${a}px,${b}px)`; }
+  function bubbleText(t, mine) { if (open && !out) { bubble.hidden = true; return; } bubble.textContent = t; bubble.classList.toggle('mine', !!mine); bubble.hidden = false; speechAt(); }
+  const hush = () => { bubble.hidden = true; };
+  function show(v) { if (open === v) return; open = v; card.hidden = !v; body.setAttribute('aria-expanded', v); if (!busy && !out) setTimeout(goHome); if (v) { if (!out) hush(); paint(); if (!phone.matches && pane === 'chat') box.focus({ preventScroll: true }); } state(); }
+  const time = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const TRY = { solve: ['Explain this answer', 'Where is the code?', 'Solve 1, 3, 5, 7'], lab: ['Open the full adder', 'Find the fault', 'What is a universal gate?'], bench: ['Check my circuit', 'What is a universal gate?'], fixkit: ['What is wrong here?', 'Open the lab'] };
+  function paintList() { if (!list || pane !== 'chat') return; list.innerHTML = (chat.length ? '' : `<div class="kk-hi"><div class="kk-big">${SVG}</div><b>Hi, I am Kiki</b><p>Ask me anything about digital electronics or this website.</p></div>`) + chat.map((m, i) => `<div class="kk-msg ${m.me ? 'me' : ''}" dir="auto"><span>${esc(m.t)}</span><time>${time(m.at)}</time>${m.yes && i === chat.length - 1 && asked ? '<div class="kk-yes"><button type="button" data-k="yes">Yes</button><button type="button" data-k="no">No</button></div>' : ''}</div>`).join('') + (chat.length < 3 ? `<div class="kk-try">${SR && !me.wake ? `<button type="button" class="kk-hey" data-k="hey">${pic('mic')}Turn on “Hey Kiki”</button>` : ''}${(TRY[X.page()] || ['Open the lab', 'What is a K-map?', 'Solve 0, 2, 5, 7']).map(t => `<button type="button" data-try="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''); list.scrollTop = list.scrollHeight; }
+  function paint() {
+    const set = pane === 'set'; card.innerHTML = `<header>${set ? `<button type="button" class="kk-i" data-k="back" aria-label="Back to the chat">${pic('back')}</button>` : `<span class="kk-av">${SVG}</span>`}<div><b>${set ? 'Kiki’s settings' : 'Kiki'}</b><small data-st></small></div>${set ? '' : `<button type="button" class="kk-i" data-k="voice" aria-pressed="${me.voice}" aria-label="Kiki’s voice" title="Voice">${pic(me.voice ? 'on' : 'off')}</button><button type="button" class="kk-i" data-k="set" aria-label="Kiki’s settings" title="Settings">${pic('gear')}</button>`}<button type="button" class="kk-i" data-k="x" aria-label="Close the chat">${pic('x')}</button></header>
+      ${set ? `<div class="kk-set"><label class="kk-row"><span><b>Listen for “Hey Kiki”</b><small>${SR ? 'The microphone stays on while this website is open. The browser may send the sound to its speech service.' : 'This browser cannot listen. Use Chrome or Edge.'}</small></span><input type="checkbox" role="switch" data-k="wake" ${me.wake ? 'checked' : ''} ${SR ? '' : 'disabled'}></label>
+        <label class="kk-row"><span><b>Language I speak</b><small>Kiki hears and answers in it. You can type in any language.</small></span><select data-k="lang">${B.LANGS.map(l => `<option value="${l.id}" ${l.id === me.lang ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>
+        ${B.RELAY ? '<p class="kk-fine">Questions are answered by Google Gemini. Do not write private things here.</p>' : `<form class="kk-key" data-key><b>AI brain: Google Gemini, free</b>${me.key ? `<div class="kk-has"><span>Your key is saved on this device</span><button type="button" data-k="unkey">Remove</button></div>` : `<ol><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and make a free key.</li><li>Paste it here.</li></ol><div class="kk-in"><input type="password" name="kk" autocomplete="off" spellcheck="false" aria-label="Google Gemini key" placeholder="Paste the key"><button type="submit">Save</button></div>`}<p class="kk-fine">For ages 18 and over. The key stays in this browser and goes only to Google. On the free plan Google may read questions to improve its products, so do not write private things.</p></form>`}</div>`
+        : `<div class="kk-list" role="log" aria-live="polite"></div><form class="kk-in" data-ask><input type="text" name="q" autocomplete="off" enterkeyhint="send" maxlength="500" aria-label="Message to Kiki" placeholder="Ask Kiki" dir="auto"><button type="button" data-k="mic" aria-label="Speak">${pic('mic')}</button><button type="submit" aria-label="Send">${pic('send')}</button></form>`}`;
+    list = $('.kk-list', card); box = $('[name=q]', card); paintList(); state();
+  }
+  function state() { if (!card) return; const s = $('[data-st]', card), m = $('[data-k=mic]', card), hear = ear === 'turn'; body.classList.toggle('ears', me.wake && !denied || hear); body.classList.toggle('listen', hear); if (s) s.textContent = pane === 'set' ? (brain() ? 'AI is ready' : 'AI is not set up') : body.classList.contains('think') ? 'Thinking' : hear ? 'Listening' : busy ? 'Talking' : me.wake && SR ? 'Say “Hey Kiki”' : 'Your guide'; if (m) { m.classList.toggle('on', hear || busy); m.innerHTML = pic(busy ? 'stop' : 'mic'); m.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } }
+
+  /* ---------- Putting her on the page ---------- */
+  function start() {
+    App = root.KApp; X = App.do; layer = doc.createElement('div'); layer.id = 'kiki'; layer.innerHTML = `${DEFS}<div class="kk-ring" hidden></div><section class="kk-card" role="dialog" aria-label="Chat with Kiki" hidden></section><button type="button" class="kk-kiki" aria-label="Kiki, your guide. Open the chat" aria-expanded="false">${SVG}</button><div class="kk-bub" hidden dir="auto"></div>`; ring = $('.kk-ring', layer); card = $('.kk-card', layer); body = $('.kk-kiki', layer); bubble = $('.kk-bub', layer); doc.body.append(layer); paint();
+    ['click', 'keydown', 'change', 'input', 'pointerdown'].forEach(t => layer.addEventListener(t, e => e.stopPropagation()));
+    let d = null; body.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY, a: pos.x, b: pos.y, on: false }; body.setPointerCapture(e.pointerId); });
+    body.addEventListener('pointermove', e => { if (!d) return; const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.on && Math.hypot(x, y) > 8) { d.on = true; going++; body.classList.add('held'); } if (d.on) put(clamp(d.a + x, 0, innerWidth - size()), clamp(d.b + y, 0, innerHeight - tall())); });
+    const drop = () => { if (d && d.on) { me.at = [pos.x / innerWidth, pos.y / innerHeight]; keep(); body.classList.remove('held'); setTimeout(() => { d = null; }); if (!busy) goHome(); } else d = null; }; body.addEventListener('pointerup', () => { const was = d && d.on; drop(); body.dataset.drag = was ? '1' : ''; }); body.addEventListener('pointercancel', drop);
+    body.addEventListener('click', () => { if (body.dataset.drag) { body.dataset.drag = ''; return; } if (busy) { halt(); goHome(); } pane = 'chat'; show(!open); });
+    card.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-ask]')) { const t = box.value; box.value = ''; ask(t); } else { const v = $('[name=kk]', card).value.trim(); if (v.length < 20 || /\s/.test(v)) return X.toast('That does not look like a key'); me.key = v; keep(); pane = 'chat'; paint(); add('My AI brain is ready. Ask me anything about digital electronics.', false, 'en'); } });
+    card.addEventListener('keydown', e => { if (e.key === 'Escape') { show(false); body.focus(); } });
+    card.addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'lang') { me.lang = cur = e.target.value; keep(); earsStop(); listen(); } if (k === 'wake') { me.wake = e.target.checked; denied = false; fails = 0; keep(); if (me.wake) { listen(); X.toast('Say “Hey Kiki”, then your question'); } else { ear = 'off'; earsStop(); } state(); } });
+    card.addEventListener('click', e => { const t = e.target.closest('[data-try]'); if (t) return ask(t.dataset.try); const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k;
+      if (k === 'x') show(false); if (k === 'set' || k === 'back') { pane = k === 'set' ? 'set' : 'chat'; paint(); } if (k === 'hey') { me.wake = true; denied = false; fails = 0; keep(); listen(); X.toast('Say “Hey Kiki”, then your question'); paintList(); state(); } if (k === 'voice') { me.voice = !me.voice; keep(); if (!me.voice && synth) synth.cancel(); paint(); } if (k === 'unkey') { me.key = ''; keep(); paint(); }
+      if (k === 'mic') { if (busy) { halt(); state(); goHome(); } else if (ear === 'turn') { endTurn(); if (!me.wake) earsStop(); } else startTurn(12000); } if (k === 'yes' && asked) { const f = asked; asked = null; f(); paintList(); goHome(); } if (k === 'no') { asked = null; paintList(); goHome(); } });
+    /* A dialog covers the whole page, so she steps into it. */
+    const move = () => { const to = X.dlg.open ? X.dlg : doc.body; if (layer.parentNode !== to) { const f = doc.activeElement === box; to.append(layer); if (f && box) box.focus({ preventScroll: true }); } if (list) list.scrollTop = list.scrollHeight; }; new MutationObserver(move).observe(X.dlg, { attributes: true, attributeFilter: ['open'], childList: true });
+    doc.addEventListener('fullscreenchange', () => (doc.fullscreenElement && !X.dlg.open ? doc.fullscreenElement : X.dlg.open ? X.dlg : doc.body).append(layer));
+    let t1; const back = ms => { clearTimeout(t1); t1 = setTimeout(() => { if (!busy && !(d && d.on)) goHome(); }, ms); }; addEventListener('hashchange', () => { if (!busy) back(900); if (chat.length < 3) paintList(); }); addEventListener('resize', () => back(200)); doc.addEventListener('click', () => { if (!busy) back(500); }); doc.addEventListener('visibilitychange', () => { if (doc.hidden) earsStop(); else listen(); });
+    const enter = () => { const h = home(); put(h.x, h.y); layer.classList.add('in'); listen(); setTimeout(() => goHome(), 1600); }; const sp = $('#splash'); if (sp) { const o = new MutationObserver(() => { if (!$('#splash')) { o.disconnect(); enter(); } }); o.observe(doc.body, { childList: true }); } else setTimeout(enter, 300);
+  }
+  root.Kiki = { start, ask, get state() { return { busy, open, out, pos, chat, ear, run }; }, find, screen, pointTo, home: goHome, heard, listen, me };
+})(self);

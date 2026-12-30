@@ -99,7 +99,8 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
       $$('[data-pos]', stage).forEach(q => { q.tabIndex = -1; }); const t = $(`[data-pos="${mod.join()}"]`, stage); t.tabIndex = 0; t.focus();
     };
     const api = {
-      update(p) { const n = o.n; o = Object.assign({}, o, p); if (b) b.update(full()); else flat(); if (n !== o.n) { $('.mapbox', host).classList.toggle('big', o.n > 4); tools(); } }, redo: show,
+      update(p) { const n = o.n; o = Object.assign({}, o, p); if (b) b.update(full()); else flat(); if (n !== o.n) { $('.mapbox', host).classList.toggle('big', o.n > 4); tools(); } }, redo: show, get n() { return o.n; }, tap(c) { if (o.tap) o.tap(c); return !!o.tap; },
+      cell(c) { const q = b ? b.screen(c) : null, f = $(`[data-cell="${c}"]`, stage), r = f && f.getBoundingClientRect(), s = stage.getBoundingClientRect(), w = s.width / (o.n > 4 ? 13 : 7); return q ? { x: q[0] - w / 2, y: q[1] - w / 2, w, h: w } : r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; },
       say(t) { let l = $('.sr', host); if (!l) { l = document.createElement('p'); l.className = 'sr'; l.setAttribute('aria-live', 'polite'); host.append(l); } l.textContent = t; },
       pause() { asked++; if (b) { drop(); flat(); tools(); } }, destroy() { dead = true; drop(); live.delete(api); }
     };
@@ -730,6 +731,31 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     import('./splash.js').then(m => { if (!over) stop = m.play($('.sp3', box), end); }).catch(() => { box.classList.add('still', 'named'); setTimeout(end, 900); });
   })();
 
+  /* ================= What the guide may do =================
+     Only these. Nothing here deletes work without asking. */
+  App.do = {
+    page: () => { const h = location.hash.slice(1); return views[h] ? h : 'solve'; }, go, route, calm: () => S.settings.calm, dlg, toast,
+    busy: () => { const h = location.hash.slice(1); return ['check', 'quiz'].includes(h) || (h === 'bench' && S.lab.now && S.lab.now.mode === 'test') || (h === 'lesson' && !!R && R.phase !== 'learn'); },
+    method(v) { if (v !== S.method) { const b = $(`[data-method="${v}"]`); if (b) b.click(); } },
+    theme(v) { S.settings.theme = v; save(); theme(); },
+    topic(id) { if (!L.skill(id)) return false; const qm = L.skill(id).track === 'qm'; if (qm !== isQM()) { S.method = qm ? 'qm' : 'kmap'; save(); showMethod(); } startLesson(id); return true; },
+    /* A course topic opens only when it is unlocked. Otherwise its tile is shown. */
+    deck(id) { const i = rank(id); if (i < 0) return false; if (i <= reach()) { openDeck(id); return true; } mod = CS[i].m; go('slides'); return 'locked'; },
+    lab(id) { if (!KT.work(id)) return false; S.lab.seen[id] && id !== 'kit' ? Lab.bench({ mode: 'practice', id }) : Lab.openDeck({ id }); return true; },
+    fault(id) { const ok = KF.usable().some(e => e.id === id); Lab.fix.hidden(ok ? id : undefined); return true; },
+    guide(id) { if (id === 'mine' || !KF.usable().some(e => e.id === id)) { Lab.fix.choose('mine'); return 'choose'; } Lab.fix.guide(id); return true; }, freeKit() { Lab.bench({ mode: 'free' }); },
+    /* Puts a question into Solve. The numbers come from the solver, never from the guide. */
+    solve(q) {
+      const P = S.solve; let n, names, table; if (q.expr) { const r = K.exprTable(q.expr, 0, P.names); ({ n, names, table } = r); } else {
+        const all = `${q.ones || q.zeros || ''},${q.x || ''}`.match(/\d+/g) || [], need = Math.max(2, Math.ceil(Math.log2(Math.max(...all.map(Number), 0) + 1))); n = Math.max(q.n || 0, need); if (n > K.LETTERS.length) throw new K.InputError(`This website solves up to ${K.LETTERS.length} variables, cells 0 to ${(1 << K.LETTERS.length) - 1}.`); names = K.LETTERS.slice(0, n); table = K.listTable(q.ones || q.zeros || '', q.x || '', n, q.zeros ? 0 : 1); }
+      undo.push({ n: P.n, names: P.names, table: P.table }); Object.assign(P, { n, names, table, form: q.form === 'pos' ? 'pos' : 'sop', input: 'ask', kind: q.zeros ? 'M' : 'm', mode: 'solve', tab: 'circuit' }); if (q.expr) { P.input = 'expr'; P.expr = q.expr; if (isQM()) P.input = 'ask'; } save(); go('solve'); return App.do.answer();
+    },
+    answer() { const P = S.solve, r = K.solveTable(P.table, P.n, P.form), out = P.out && !P.names.includes(P.out) ? P.out : K.freeOutput(P.names); return { n: P.n, names: P.names, form: P.form, ones: K.pick(P.table, 1), xs: K.pick(P.table, 2), out, text: r.constant !== null ? `${out} = ${P.form === 'pos' ? 1 - r.constant : r.constant}` : `${out} = ${r.best.map(c => K.termText(c, P.n, P.names, P.form)).join(P.form === 'pos' ? '' : ' + ')}`, groups: r.constant !== null ? [] : r.best.map(c => ({ term: K.termText(c, P.n, P.names, P.form), cells: K.cubeCells(c, P.n) })), own: P.mode === 'try', gates: r.constant !== null ? 0 : K.gates(r.best, P.n, P.form).total }; },
+    cell(c) { for (const m of live) if (m.cell) { const r = m.cell(c); if (r) return r; } return null; }, tapCell(c) { for (const m of live) if (m.cell && m.tap(c)) return true; return false; },
+    list() { return { topics: L.SKILLS ? L.SKILLS.map(s => [s.id, s.name]) : [...L.track('kmap'), ...L.track('qm')].map(s => [s.id, s.name]), decks: CS.map(d => [d.id, d.name]), labs: KT.WORK.filter(e => e.prog).map(e => [e.id, e.name]) }; }
+  };
+
   App.state = () => S; App.restore = o => { load(o); save(); calm(); theme(); route(); };
   route();
+  if (self.Kiki) Kiki.start();
 })();

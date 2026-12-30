@@ -36,6 +36,17 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 - Lab tests that you put together: choose the programs, the time, and an empty kit, ICs in place or a circuit with a fault. Marks are out of 10 for each circuit.
 - "My function" and "Build in lab" turn any function that fits into a circuit of 74-series ICs.
 
+## Kiki, the guide
+
+A small K-shaped character that walks over the page, points at things and talks. Say "Hey Kiki", press the character, or type. She opens pages, topics and lab programs, puts a question into the solver, explains each group, and finds the first wrong point of a lab circuit. These work without the internet when typed.
+
+Other questions go to Google Gemini, in English or an Indian language. She answers only about digital electronics and this website. K-map answers always come from the app's own solver. She can use only the steps on a fixed list, and she asks before she clears anything.
+
+- **One key for each person:** open her settings and paste a free key from Google AI Studio. It stays in that browser.
+- **One key for everyone:** run `server/relay.js` as a Cloudflare Worker, keep the key there as a secret, and put the Worker's address into `RELAY` in `js/kikibrain.js`. Never put a key in this repository.
+
+Google's terms ask that people who use the Gemini API are 18 or over, and on the free plan Google may use the questions to improve its products. Listening needs Chrome or Edge.
+
 ## Run it
 
 There is no build step. Serve the folder with any web server:
@@ -64,6 +75,7 @@ node test/learn.test.js
 node test/decks.test.js
 node test/lab.test.js
 node test/fault.test.js
+node test/kiki.test.js
 ```
 
 The solver is compared with a second method on all 65,535 four-variable maps that contain a 1. If `iverilog` and `ghdl` are installed, the generated Verilog and VHDL are also compiled and simulated.
@@ -87,6 +99,8 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/learn.js` | Skills, questions, scoring, reviews |
 | `js/draw.js` | Flat map, circuit and picture export |
 | `js/scene.js` | 3D board and folding map (Three.js) |
+| `js/kiki.js`, `js/kikibrain.js` | The guide: her body, voice and actions, and what she knows |
+| `server/relay.js` | Optional relay that keeps the Gemini key secret |
 | `js/app.js` | Screens, saved data and install button |
 | `sw.js`, `manifest.webmanifest` | Offline use and installation |
 

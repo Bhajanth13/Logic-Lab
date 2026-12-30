@@ -108,6 +108,6 @@
       ];
     }
     function lesson(el) { const L = lab(), done = () => { document.fullscreenElement && document.exitFullscreen(); tab = 'kit'; hidden('fa'); }; X.clearMaps(); scrollTo(0, 0); X.learnView(el, { name: 'Find the fault', step: 0, steps: steps(), home: '#fix', homeName: 'Find the fault', end: 'Try it', endIcon: 'probe', quick: () => (L.seen.fix ? ic('probe') : ic('lock')) + 'Try it', go: () => L.seen.fix ? done() : toast('Finish the slides first'), done, moved: (last, b) => { if (last && !L.seen.fix) { L.seen.fix = 1; save(); } b.innerHTML = (L.seen.fix ? ic('probe') : ic('lock')) + 'Try it'; } }); }
-    return { lesson, hidden, guide };
+    return { lesson, hidden, guide, choose: t => { tab = t; go('fix'); } };
   };
 })(self);

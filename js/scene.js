@@ -282,7 +282,10 @@ export function board(host, o) {
   paintHint.key = ''; paintGroups.key = ''; paintGroups.sigs = []; V.box = extent(); paint(); V.w = 0; V.size();
   return {
     update(next) { const n = o.n; o = next; if (n !== o.n) { stacked = false; V.theta = 0; V.phi = V.home.phi; paintGroups.sigs = []; L = null; } paint(); if (n !== o.n) { V.w = 0; V.size(); } },
-    reset() { V.reset(stacked ? 1 : undefined); }, top() { V.reset(.02); }, get stacked() { return stacked; },
+    reset() { V.reset(stacked ? 1 : undefined); },
+    /* Where a cell is on the screen. */
+    screen(c) { const q = tiles[c]; if (!q) return null; const v = q.t.position.clone(); v.y += .2; q.t.parent.localToWorld(v).project(V.cam); const r = V.canvas.getBoundingClientRect(); return [(v.x + 1) / 2 * r.width + r.left, (1 - v.y) / 2 * r.height + r.top]; },
+    top() { V.reset(.02); }, get stacked() { return stacked; },
     stack() { stacked = !stacked; fit(true); V.w = 0; V.size(); return stacked; },
     destroy() { mq.removeEventListener('change', re); mo.disconnect(); V.destroy(); }
   };
