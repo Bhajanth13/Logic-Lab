@@ -31,7 +31,10 @@
   /* How much she would cover there. */
   const cost = (x, y) => { const s = size(), h = tall(); let c = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const e = doc.elementsFromPoint(x + s * (.12 + .38 * i), y + h * (.06 + .29 * j)).find(q => !layer.contains(q)); if (!e) continue; if (e.closest('button,a,input,select,textarea,label,[data-cell]')) c += 9; else if (/^(P|H1|H2|H3|TD|TH|CODE|B|SPAN|LI|SMALL|PRE)$/.test(e.tagName) || e.closest('table,pre,.answer')) c += 4; else if (e.closest('canvas,svg')) c += 1.2; } return c; };
   /* Her home is a free corner: she never rests on a button or on words when there is room elsewhere. */
+  /* On a phone her home is always the last place of the bottom bar. */
+  const slot = () => { const t = phone.matches && $('.top .tabs'), q = t && t.getBoundingClientRect(); return q && q.height > 20 && q.bottom <= innerHeight + 2 && q.top > innerHeight / 2 ? { x: innerWidth - size() - 5, y: Math.min(q.top + 54 - tall() + 2, innerHeight - tall()) } : null; };
   function home() {
+    const own = slot(); if (own) return own;
     const r = room(), s = size(), h = tall(); if (open) { const c = card.getBoundingClientRect(); return c.y > h + 2 ? { x: c.right - s - 14, y: c.y - h + 5 } : { x: Math.max(4, c.x - s - 10), y: r.b }; } if (me.at) return { x: clamp(me.at[0] * innerWidth, r.l, r.r), y: clamp(me.at[1] * innerHeight, r.t, r.b) };
     let best = null; for (const x of [r.r, r.l, (r.l + r.r) / 2]) for (let y = r.b, k = 0; y > r.t; y -= 22, k++) { const c = cost(x, y) + k * .32 + (x === r.r ? 0 : x === r.l ? 5 : 7); if (!best || c < best.c) best = { x, y, c }; } return best;
   }
@@ -59,7 +62,7 @@
   let bag = [], used = []; const nextMove = () => { if (!bag.length) { bag = Object.keys(MOVES).sort(() => Math.random() - .5); if (bag.length && bag[bag.length - 1] === used[used.length - 1]) bag.reverse(); } const m = bag.pop(); used = [...used, m].slice(-60); return m; };
   const shape = (t, sx, sy) => { body.style.setProperty('--turn', t + 'deg'); body.style.setProperty('--sx', sx); body.style.setProperty('--sy', sy); }, tidy = () => { body.classList.remove('jump', 'walk', 'move'); body.style.setProperty('--lean', '0deg'); shape(0, 1, 1); };
   async function travel(x, y) {
-    const id = ++going, from = { ...pos }, d = Math.hypot(x - from.x, y - from.y); tidy(); if (d < 3) return; if (calm()) return put(x, y);
+    body.classList.remove('home'); const id = ++going, from = { ...pos }, d = Math.hypot(x - from.x, y - from.y); tidy(); if (d < 3) return; if (calm()) return put(x, y);
     const n = d < 130 ? 1 : d < 380 ? any([1, 2]) : any([2, 3]), cuts = Array.from({ length: n - 1 }, (_, i) => (i + 1) / n + rnd(-.12, .12)), ends = [...cuts, 1]; let at = 0;
     for (const e of ends) { if (id !== going) return; await leg(from, x - from.x, y - from.y, at, e, d, id); at = e; if (e < 1 && Math.random() < .25 && id === going) await wait(rnd(60, 200)); }
     if (id === going) { put(x, y); tidy(); }
@@ -72,7 +75,7 @@
   }
   const look = (x, y) => { body.style.setProperty('--ex', x + 'px'); body.style.setProperty('--ey', y + 'px'); };
   const rest = () => { ring.hidden = true; body.classList.remove('point'); look(0, 0); };
-  async function goHome() { out = false; rest(); hush(); const h = home(); await travel(h.x, h.y); }
+  async function goHome() { out = false; rest(); hush(); const h = home(), n = going + 1; await travel(h.x, h.y); if (going <= n) body.classList.toggle('home', !!slot()); }
   /* Stands beside a thing without covering it, turns an arm to it and puts a dotted line round it. */
   async function pointTo(find, id) {
     let r = typeof find === 'function' ? find() : find; if (!r) return false; const s = size(), h = tall(), m = room(), g = 12; if (open) { const c = card.getBoundingClientRect(); if (phone.matches || !(r.x + r.w < c.x || r.x > c.right || r.y + r.h < c.y || r.y > c.bottom)) show(false); }
@@ -289,7 +292,7 @@
     ['click', 'keydown', 'change', 'input', 'pointerdown'].forEach(t => layer.addEventListener(t, e => e.stopPropagation()));
     let d = null; body.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY, a: pos.x, b: pos.y, on: false }; body.setPointerCapture(e.pointerId); });
     body.addEventListener('pointermove', e => { if (!d) return; const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.on && Math.hypot(x, y) > 8) { d.on = true; going++; body.classList.add('held'); } if (d.on) put(clamp(d.a + x, 0, innerWidth - size()), clamp(d.b + y, 0, innerHeight - tall())); });
-    const drop = () => { if (d && d.on) { me.at = [pos.x / innerWidth, pos.y / innerHeight]; keep(); body.classList.remove('held'); setTimeout(() => { d = null; }); if (!busy) goHome(); } else d = null; }; body.addEventListener('pointerup', () => { const was = d && d.on; drop(); body.dataset.drag = was ? '1' : ''; }); body.addEventListener('pointercancel', drop);
+    const drop = () => { if (d && d.on) { if (!phone.matches) { me.at = [pos.x / innerWidth, pos.y / innerHeight]; keep(); } body.classList.remove('held'); setTimeout(() => { d = null; }); if (!busy) goHome(); } else d = null; }; body.addEventListener('pointerup', () => { const was = d && d.on; drop(); body.dataset.drag = was ? '1' : ''; }); body.addEventListener('pointercancel', drop);
     body.addEventListener('click', () => { if (body.dataset.drag) { body.dataset.drag = ''; return; } if (busy) { halt(); goHome(); } pane = 'chat'; show(!open); });
     card.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-ask]')) { const t = box.value; box.value = ''; ask(t); } else { const v = $('[name=kk]', card).value.trim(); if (v.length < 20 || /\s/.test(v)) return X.toast('That does not look like a key'); me.key = v; keep(); pane = 'chat'; paint(); add('My AI brain is ready. Ask me anything about digital electronics.', false, 'en'); } });
     card.addEventListener('keydown', e => { if (e.key === 'Escape') { show(false); body.focus(); } });
@@ -301,7 +304,7 @@
     const move = () => { const to = X.dlg.open ? X.dlg : doc.body; if (layer.parentNode !== to) { const f = doc.activeElement === box; to.append(layer); if (f && box) box.focus({ preventScroll: true }); } if (list) list.scrollTop = list.scrollHeight; }; new MutationObserver(move).observe(X.dlg, { attributes: true, attributeFilter: ['open'], childList: true });
     doc.addEventListener('fullscreenchange', () => (doc.fullscreenElement && !X.dlg.open ? doc.fullscreenElement : X.dlg.open ? X.dlg : doc.body).append(layer));
     let t1; const back = ms => { clearTimeout(t1); t1 = setTimeout(() => { if (!busy && !(d && d.on)) goHome(); }, ms); }; addEventListener('hashchange', () => { if (!busy) back(900); if (chat.length < 3) paintList(); }); addEventListener('resize', () => back(200)); doc.addEventListener('click', () => { if (!busy) back(500); }); doc.addEventListener('visibilitychange', () => { if (doc.hidden) earsStop(); else listen(); });
-    const enter = () => { const h = home(); put(h.x, h.y); layer.classList.add('in'); listen(); setTimeout(() => goHome(), 1600); }; const sp = $('#splash'); if (sp) { const o = new MutationObserver(() => { if (!$('#splash')) { o.disconnect(); enter(); } }); o.observe(doc.body, { childList: true }); } else setTimeout(enter, 300);
+    const enter = () => { const h = home(); put(h.x, h.y); body.classList.toggle('home', !!slot()); layer.classList.add('in'); listen(); setTimeout(() => goHome(), 1600); }; const sp = $('#splash'); if (sp) { const o = new MutationObserver(() => { if (!$('#splash')) { o.disconnect(); enter(); } }); o.observe(doc.body, { childList: true }); } else setTimeout(enter, 300);
   }
   root.Kiki = { start, ask, get state() { return { busy, open, out, pos, chat, ear, run, used }; }, find, screen, pointTo, home: goHome, heard, listen, me };
 })(self);

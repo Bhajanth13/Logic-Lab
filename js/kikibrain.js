@@ -92,10 +92,10 @@ Lessons: ${site.topics}. Course: ${site.decks}. Lab programs: ${site.labs}.`;
      Google's live speech model reads her lines with feeling. Four people to choose from. */
   const LIVE = ['gemini-3.8-live', 'gemini-3.1-flash-live-preview'], LIVE_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
   const VOICES = [
-    { id: 'warm', voice: 'Sulafat', name: 'Asha', kind: 'Warm', man: false, who: 'a warm, friendly woman, like a favourite elder sister who loves teaching' },
-    { id: 'soft', voice: 'Vindemiatrix', name: 'Meera', kind: 'Gentle', man: false, who: 'a soft-spoken, patient woman who makes hard things feel easy' },
-    { id: 'lively', voice: 'Puck', name: 'Arjun', kind: 'Lively', man: true, who: 'a playful, energetic young man who gets excited about circuits' },
-    { id: 'clear', voice: 'Charon', name: 'Dev', kind: 'Clear', man: true, who: 'a calm, confident man who explains like a great professor' }
+    { id: 'warm', voice: 'Sulafat', name: 'Glow', kind: 'Warm', man: false, who: 'a warm, friendly woman, like a favourite elder sister who loves teaching' },
+    { id: 'soft', voice: 'Vindemiatrix', name: 'Breeze', kind: 'Gentle', man: false, who: 'a soft-spoken, patient woman who makes hard things feel easy' },
+    { id: 'lively', voice: 'Puck', name: 'Spark', kind: 'Lively', man: true, who: 'a playful, energetic young man who gets excited about circuits' },
+    { id: 'clear', voice: 'Charon', name: 'Echo', kind: 'Clear', man: true, who: 'a calm, confident man who explains like a great professor' }
   ];
   const voice = id => VOICES.find(v => v.id === id) || VOICES[0];
   const reader = v => `You are a voice actor: ${v.who}. Each message has a mood and a line. Say the line aloud, word for word, in the language it is written in. Never answer it, never add, leave out, translate or explain anything, and never say the mood. Speak Indian languages like a native speaker, and English with a natural Indian accent.
