@@ -173,7 +173,7 @@
   /* The voice of the device, when there is no key or no internet: the most natural one, a woman's or a man's as chosen. */
   const WOMEN = /female|heera|swara|neerja|aarohi|sapna|pallavi|shruti|sobhana|midhuna|dhwani|tanishaa|uzma|gul\b|veena|lekha|zira|aria|jenny|samantha|sonia|libby|google (hindi|uk english female|us english)/i, MEN = /\bmale|ravi|hemant|madhur|prabhat|gagan|valluvar|mohan|midhun\b|niranjan|manohar|bashkar|asad|salman|rishi|david|mark|guy|ryan|daniel/i;
   const voiceFor = l => { const tag = B.lang(l).tag.toLowerCase(), man = B.voice(me.who).man, of = voices.filter(v => v.lang.toLowerCase().slice(0, 2) === tag.slice(0, 2)), mark = v => (/natural|neural|premium|enhanced|siri/i.test(v.name) ? 8 : 0) + (/google|online/i.test(v.name) ? 3 : 0) + (v.lang.toLowerCase().replace('_', '-') === tag ? 4 : 0) + ((man ? MEN : WOMEN).test(v.name) ? 5 : (man ? WOMEN : MEN).test(v.name) ? -3 : 0); return of.sort((p, q) => mark(q) - mark(p))[0] || null; };
-  const WAY = { happy: [1.03, 1.06], excited: [1.1, 1.14], curious: [1, 1.1], calm: [.93, 1], caring: [.92, 1.02], serious: [.96, .95] };
+  const WAY = { happy: [1.08, 1.06], excited: [1.12, 1.14], curious: [1.08, 1.1], calm: [1.05, 1], caring: [1.05, 1.02], serious: [1.05, .95] };
   /* The live voice: one open line to Google. Each sentence is sent with its mood, and the sound plays as it comes in. */
   let ac = null, line = null, bad = 0, resting = 0, nth = 0; const playing = new Set();
   const wake = () => { const A = root.AudioContext || root.webkitAudioContext; if (!A) return null; if (!ac) ac = new A(); if (ac.state === 'suspended') ac.resume().catch(() => 0); return ac; };
@@ -193,16 +193,17 @@
   const TICK = /android/i.test(navigator.userAgent) && !!navigator.vibrate;
   function buzz() { try { if (TICK) return navigator.vibrate(30); if (!me.voice || !ac || ac.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.setValueAtTime(880, t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .09); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .1); } catch (_) { /* only a signal */ } }
   /* True when the whole line was heard. Otherwise the voice of the device takes over. */
-  async function perform(t, mood, mine) {
+  async function perform(t, mood, mine, lang) {
     const a = wake(); if (!a) return false; if (a.state !== 'running') await Promise.race([a.resume().catch(() => 0), wait(300)]); if (a.state !== 'running') return false;
     let l; try { l = await call(); } catch (_) { return false; } if (!mine()) return true; clearTimeout(l.idle); l.turns++;
     return new Promise(done => {
+      const P = root.KikiPace, HZ = 24000, slow = (me.pace || {})[lang], pace = P.pacer(HZ, P.rateFor(slow)); let ended = false;
+      const play = x => { if (!x.length) return; const buf = a.createBuffer(1, x.length, HZ); buf.getChannelData(0).set(x); const q = a.createBufferSource(); q.buffer = buf; q.connect(a.destination); next = Math.max(next, a.currentTime + (next ? .01 : .06)); q.start(next); next += buf.duration; playing.add(q); q.onended = () => playing.delete(q); };
       let next = 0, got = 0, left = Promise.resolve(), over = false; const end = ok => { if (over) return; over = true; clearTimeout(T0); clearInterval(watch); l.on = null; l.idle = setTimeout(() => { if (line === l) hangUp(); }, 90000); if (ok) { me.live = l.model; keep(); } done(ok); };
-      let T0 = setTimeout(() => { end(false); if (line === l) hangUp(); }, 6000); const watch = setInterval(() => { if (!mine()) end(true); }, 80), finish = () => left.then(() => { const w = () => { if (over) return; if (!mine() || a.currentTime >= next - .03) end(true); else setTimeout(w, 60); }; w(); });
+      let T0 = setTimeout(() => { end(false); if (line === l) hangUp(); }, 6000); const watch = setInterval(() => { if (!mine()) end(true); }, 80), finish = () => left.then(() => { if (!ended && !over) { ended = true; if (mine()) { play(pace.end()); me.pace = Object.assign({}, me.pace, { [lang]: +P.learn(slow, t, pace.seconds).toFixed(2) }); keep(); } } const w = () => { if (over) return; if (!mine() || a.currentTime >= next - .03) end(true); else setTimeout(w, 60); }; w(); });
       l.on = c => { if (over) return; if (!c) return got ? finish() : end(false);
         for (const p of (c.modelTurn && c.modelTurn.parts) || []) { const d = p.inlineData; if (!d || !/^audio/.test(d.mimeType || 'audio')) continue; clearTimeout(T0); T0 = setTimeout(finish, 6000); got++;
-          const raw = atob(d.data), n = raw.length >> 1, buf = a.createBuffer(1, Math.max(1, n), +(/rate=(\d+)/.exec(d.mimeType || '') || [])[1] || 24000), ch = buf.getChannelData(0); for (let i = 0; i < n; i++) { const v = raw.charCodeAt(2 * i) | raw.charCodeAt(2 * i + 1) << 8; ch[i] = (v > 32767 ? v - 65536 : v) / 32768; }
-          const q = a.createBufferSource(); q.buffer = buf; q.connect(a.destination); next = Math.max(next, a.currentTime + (next ? .01 : .06)); q.start(next); next += buf.duration; playing.add(q); q.onended = () => playing.delete(q); }
+          const raw = atob(d.data), n = raw.length >> 1, ch = new Float32Array(n); for (let i = 0; i < n; i++) { const v = raw.charCodeAt(2 * i) | raw.charCodeAt(2 * i + 1) << 8; ch[i] = (v > 32767 ? v - 65536 : v) / 32768; } if (!ended) play(pace.push(ch)); }
         if (c.turnComplete || c.generationComplete) { clearTimeout(T0); got ? finish() : end(false); } };
       try { l.ws.send(JSON.stringify(B.line(t, mood))); } catch (_) { end(false); }
     });
@@ -215,7 +216,7 @@
     mood = mood || B.moodOf(t);
     const n = ++talking, v = me.voice && synth ? voiceFor(l) : null, read = () => { const until = performance.now() + clamp(t.length * 52, 1300, 6500); return new Promise(r => { const f = () => performance.now() > until || n !== talking || id !== run ? r() : setTimeout(f, 80); f(); }); };
     body.classList.add('talk'); earsShut(); try {
-      if (me.voice && me.key && navigator.onLine !== false && Date.now() > resting) { if (await perform(aloud(t, l), mood, () => n === talking && id === run)) { bad = 0; return; } if (n !== talking || id !== run) return; if (++bad >= 3) { bad = 0; resting = Date.now() + 120000; } }
+      if (me.voice && me.key && navigator.onLine !== false && Date.now() > resting) { if (await perform(aloud(t, l), mood, () => n === talking && id === run, B.lang(l).id)) { bad = 0; return; } if (n !== talking || id !== run) return; if (++bad >= 3) { bad = 0; resting = Date.now() + 120000; } }
       if (!v && me.voice && synth && voices.length && B.lang(l).id !== 'en' && warned !== l) { warned = l; X.toast(`This device has no ${B.lang(l).name} voice`); }
       if (!v) await read(); else for (const q of parts(aloud(t, l))) { if (n !== talking || id !== run) break; const ok = await new Promise(r => { const u = new SpeechSynthesisUtterance(q); u.voice = v; u.lang = v.lang; [u.rate, u.pitch] = WAY[mood] || WAY.happy; const T0 = setTimeout(() => r(true), 2500 + q.length * 130); u.onend = () => { clearTimeout(T0); r(true); }; u.onerror = e => { clearTimeout(T0); r(e.error === 'interrupted' || e.error === 'canceled'); }; synth.speak(u); }); if (!ok) { await read(); break; } }
     } finally { if (n === talking) { body.classList.remove('talk'); earsOpen(); } }

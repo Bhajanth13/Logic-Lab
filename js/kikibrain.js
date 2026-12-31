@@ -73,7 +73,7 @@ STEPS. Each step is {"do", "at", "value", "say", "mood"}. Use only these:
 SITE. Pages: ${Object.entries(PAGES).map(([k, v]) => `${k} = ${v}`).join('. ')}.
 Lessons: ${site.topics}. Course: ${site.decks}. Lab programs: ${site.labs}.`;
   }
-  const MOODS = { happy: 'cheerful, with a smile in the voice', excited: 'excited and delighted, a little faster', curious: 'curious and playful, as if sharing a puzzle', calm: 'calm and unhurried, with short pauses so that each idea lands', caring: 'gentle, caring and encouraging', serious: 'clear and serious' }, MOOD = { type: 'string', enum: Object.keys(MOODS) };
+  const MOODS = { happy: 'cheerful, with a smile in the voice', excited: 'excited and delighted, a little faster', curious: 'curious and playful, as if sharing a puzzle', calm: 'relaxed and clear, at a normal talking speed', caring: 'gentle, caring and encouraging', serious: 'clear and serious' }, MOOD = { type: 'string', enum: Object.keys(MOODS) };
   const SCHEMA = { type: 'object', properties: { scope: { type: 'string', enum: ['ok', 'other'] }, lang: { type: 'string' }, say: { type: 'string' }, mood: MOOD, steps: { type: 'array', items: { type: 'object', properties: { do: { type: 'string', enum: ['go', 'method', 'topic', 'deck', 'lab', 'fault', 'realkit', 'solve', 'point', 'press', 'type', 'choose', 'theme'] }, at: { type: 'string' }, value: { type: 'string' }, say: { type: 'string' }, mood: MOOD }, required: ['do'] } }, more: { type: 'boolean' } }, required: ['scope', 'lang', 'say'] };
   const DO = new Set(SCHEMA.properties.steps.items.properties.do.enum);
   /* Models sometimes wrap the answer or leave parts out. Nothing that is not on the list gets through. */
@@ -99,7 +99,8 @@ Lessons: ${site.topics}. Course: ${site.decks}. Lab programs: ${site.labs}.`;
   ];
   const voice = id => VOICES.find(v => v.id === id) || VOICES[0];
   const reader = v => `You are a voice actor: ${v.who}. Each message has a mood and a line. Say the line aloud, word for word, in the language it is written in. Never answer it, never add, leave out, translate or explain anything, and never say the mood. Speak Indian languages like a native speaker, and English with a natural Indian accent.
-Perform it, do not recite it. Talk as you would to one student sitting beside you: let your pitch rise and fall, stress the word that matters, slow down for the key idea, speed up when it is easy, pause for a breath between thoughts, and smile when something works. A letter followed by "dash" is a complemented variable: read each letter clearly.`;
+Speed: talk at the brisk, natural speed of everyday conversation between friends, about 165 words a minute in English and just as quick in Hindi, Kannada, Tamil, Telugu and every other language. Keep the same speed in every mood. Never talk slowly, never stretch words, never pause for effect, and leave only a tiny breath between sentences. Start at once.
+Perform it, do not recite it: let your pitch rise and fall, stress the word that matters, and smile when something works. Show feeling with your tone, not by slowing down. A letter followed by "dash" is a complemented variable: read the letters clearly, but at the same quick speed.`;
   const setup = (model, v) => ({ setup: { model: 'models/' + model, generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: v.voice } } } }, systemInstruction: { parts: [{ text: reader(v) }] } } });
   const line = (t, mood) => ({ clientContent: { turns: [{ role: 'user', parts: [{ text: `Mood: ${MOODS[mood] || MOODS.happy}\nLine: ${t}` }] }], turnComplete: true } });
   /* The mood of the lines that are written in the app. */
