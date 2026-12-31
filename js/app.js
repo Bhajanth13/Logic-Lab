@@ -100,7 +100,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     };
     const api = {
       update(p) { const n = o.n; o = Object.assign({}, o, p); if (b) b.update(full()); else flat(); if (n !== o.n) { $('.mapbox', host).classList.toggle('big', o.n > 4); tools(); } }, redo: show, get n() { return o.n; }, tap(c) { if (o.tap) o.tap(c); return !!o.tap; },
-      cell(c) { const q = b ? b.screen(c) : null, f = $(`[data-cell="${c}"]`, stage), r = f && f.getBoundingClientRect(), s = stage.getBoundingClientRect(), w = s.width / (o.n > 4 ? 13 : 7); return q ? { x: q[0] - w / 2, y: q[1] - w / 2, w, h: w } : r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; },
+      cell(c) { const q = b ? b.screen(c) : null, f = $(`[data-cell="${c}"]`, stage), r = f && f.getBoundingClientRect(), s = stage.getBoundingClientRect(), z = q && b.screen(c ^ 1), w = z ? Math.min(s.width / 5, Math.hypot(z[0] - q[0], z[1] - q[1]) * .94) : 0; return q ? { x: q[0] - w / 2, y: q[1] - w / 2, w, h: w } : r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null; },
       say(t) { let l = $('.sr', host); if (!l) { l = document.createElement('p'); l.className = 'sr'; l.setAttribute('aria-live', 'polite'); host.append(l); } l.textContent = t; },
       pause() { asked++; if (b) { drop(); flat(); tools(); } }, destroy() { dead = true; drop(); live.delete(api); }
     };
@@ -577,7 +577,20 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
         : `<button class="btn main" type="button" data-b="${o.simple ? 'check' : 'sure'}" ${d}>${ic('check')}Check</button>${(hints < 3 || onMap) ? round('data-b="hint"', 'bulb', 'Hint') : ''}`;
     }
     btns();
-    B.onclick = e => { const b = e.target.closest('[data-b]'); if (!b || over) return; const a = b.dataset.b; if (a === 'hint') return hint(); if (a === 'none') { over = true; return o.after({ none: true }); } submit(a === 'sure'); };
+    B.onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; if (o.coach && ['answer', 'next'].includes(b.dataset.b)) return b.dataset.b === 'next' ? coach.next() : coach.reveal(); if (over) return; const a = b.dataset.b; if (a === 'hint') return hint(); if (a === 'none') { over = true; return o.after({ none: true }); } submit(a === 'sure'); };
+    /* In Practice Kiki checks the answer and talks it over. The first check counts for the progress. */
+    const coach = o.coach ? { size: work ? 0 : 1 << q.n, over: false, tries: 0, host: say,
+      what: work ? 'The student solves a problem with the Quine-McCluskey tables: join the rows, then pick rows in the chart.' : `The student draws groups on a K-map of ${q.n} variables (${K.LETTERS.slice(0, q.n).join(', ')}), and wants the shortest SOP answer.`,
+      given: work ? '' : `ones ${K.pick(q.table, 1).join(',')}; Xs ${K.pick(q.table, 2).join(',') || 'none'}; every other cell is 0.`,
+      drawn: () => work ? (pad.picked().length ? pad.text() : 'no rows picked yet') : pad.groups.length ? 'F = ' + pad.groups.map(g => { const c = K.cellsToCube(g, q.n); return c ? K.termText(c, q.n) : `(cells ${g.join(',')}, not a block)`; }).join(' + ') : 'nothing drawn yet',
+      secret: () => work ? K.answerText(q.res, q.n, null, q.form) : `F = ${K.answerText(q.res, q.n)}, made of ${q.res.best.map(g => `${K.termText(g, q.n)} (cells ${K.cubeCells(g, q.n).join(',')})`).join(', ')}`,
+      issues: () => coach.over ? [] : work ? KCoach.reviewQM(pad, q.n) : KCoach.review(pad.groups, q.table, q.n, q.res), sig: () => work ? JSON.stringify(pad.state) : JSON.stringify(pad.groups),
+      check() { submit(false); }, next() { coachOff(); o.after({}); },
+      reveal() { if (over) return; over = coach.over = coach.shown = true; work ? pad.solve() : pad.set(q.res.best.map(g => K.cubeCells(g, q.n))); $('.lesson', host).classList.add('over'); if (!coach.tries) mark({ ok: false }, false); after(); Kiki.coach(coach, 'shown'); } } : null;
+    const after = () => { B.innerHTML = over ? `<button class="btn main" type="button" data-b="next">Next${ic('next')}</button>` : `<button class="btn main" type="button" data-b="check">${ic('check')}Check</button>${round('data-b="hint"', 'bulb', 'Hint')}<button class="btn" type="button" data-b="answer">Show answer</button>`; };
+    const mark = (j, sure) => { L.record(S, q, { right: j.ok, secs: secs(), hints, sure, mistake: j.mistake }); save(); };
+    function talk(j, sure) { if (!coach.tries) mark(j, sure); coach.tries++; if (j.ok) { over = true; $('.lesson', host).classList.add('over'); } after(); Kiki.coach(coach, j.ok ? 'right' : 'wrong'); coach.over = over; }
+    if (coach) App.coach = coach;
     let told = [];
     function hint() {
       if (onDraw) { if (!pad.hint(q.res)) return toast('Every group you need is drawn. Remove any extra one.'); hints++; return; }
@@ -589,7 +602,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
       if (pad.pending) return { retry: true, note: 'Add the selected cells as a group first.' }; const c = work ? pad.check() : K.check(pad.groups, q.table, q.n, q.res); return { ok: c.ok, note: c.msg, mistake: c.type, check: c };
     }
     function submit(sure) {
-      const j = judge(); if (j.retry) { say.innerHTML = `<div class="say"><span>${esc(j.note)}</span></div>`; return; }
+      const j = judge(); if (coach) return j.retry ? toast(j.note) : talk(j, sure); if (j.retry) { say.innerHTML = `<div class="say"><span>${esc(j.note)}</span></div>`; return; }
       const time = secs(); over = true; if (o.quiz) return o.after({ right: j.ok, sure });
       let r = { right: j.ok, sure }; { const a = L.record(S, q, { right: j.ok, secs: time, hints, sure, mistake: j.mistake }); Object.assign(r, a); r.act = R ? L.step(R.T, a.path) : null; if (R) R.trail.push(j.ok); save(); }
       B.innerHTML = ''; if (q.kind === 'choice') $$('[data-o]', I).forEach((b, i) => { b.disabled = true; if (q.options[i].ok) b.classList.add('right'); else if (i === chosen) b.classList.add('miss'); }); if (q.kind === 'text') $('#ans', I).disabled = true;
@@ -627,21 +640,32 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
 
   /* ================= Practice ================= */
   let prac = { mode: 'draw', n: 4 };
+  const coachOff = () => { App.coach = null; if (self.Kiki) Kiki.coach(null); };
+  /* "What went wrong here?" The student picks a mistake, and Kiki talks about the pick until the right one is found. */
+  function spot(h, b, NAMES, real, right, spots, show, deal) {
+    const t0 = performance.now(), say = $('[data-say]', h); let pick = null;
+    const C = { size: b.groups ? 1 << b.n : 0, over: false, tries: 0, host: say, what: `The student looks at an answer that somebody else wrote, and must find what went wrong. The choices are: ${Object.values(NAMES).map(v => v[0]).join('; ')}.`, drawn: () => pick ? `"${NAMES[pick][0]}"` : 'nothing chosen yet', secret: () => `${NAMES[b.type][0]}. ${real} The right answer is ${right}.`, sig: () => String(pick), praise: () => real,
+      issues: () => C.over || pick === b.type ? [] : pick === null ? [{ type: 'find', say: 'You have not chosen a mistake yet.', ask: 'What looks strange to you?', how: 'Compare the groups with the 1s, one by one.', cells: [], spots: [] }] : [{ type: 'find', say: `"${NAMES[pick][0]}" is not the mistake here.`, ask: spots.length ? 'Look at the place I circled. What do you notice there?' : 'Look at the table once more. Which rule is broken?', how: NAMES[b.type][1], cells: [], spots: [`[data-o="${pick}"]`, ...spots] }],
+      check() { Kiki.coach(C, pick === null ? 'wrong' : C.over ? 'right' : 'wrong'); }, next() { coachOff(); deal(); }, reveal() { if (!C.over) end('shown'); } };
+    const log = ok => { if (!C.tries) { L.record(S, b, { right: ok, secs: (performance.now() - t0) / 1000, hints: 0, sure: false }); save(); } };
+    const end = how => { log(how === 'right'); $$('[data-o]', h).forEach(q => { q.disabled = true; if (q.dataset.o === b.type) q.classList.add('right'); }); show(); $('[data-go]', h).innerHTML = `<button class="btn main" type="button" data-n>Next${ic('next')}</button>`; if (how === 'shown') C.over = C.shown = true; Kiki.coach(C, how); C.over = true; };
+    say.insertAdjacentHTML('beforebegin', '<div class="row" data-go></div>'); App.coach = C;
+    $('[data-go]', h).onclick = e => e.target.closest('[data-n]') ? C.next() : e.target.closest('[data-a]') && C.reveal();
+    $('.opts', h).onclick = e => { const x = e.target.closest('[data-o]'); if (!x || C.over) return; pick = x.dataset.o; if (pick === b.type) return end('right'); log(false); C.tries++; x.classList.add('miss'); x.disabled = true; $('[data-go]', h).innerHTML = '<button class="btn" type="button" data-a>Show answer</button>'; Kiki.coach(C, 'wrong'); };
+  }
   views.practice = el => {
     if (isQM()) return qmPractice(el);
     R = null; const top = L.topMistake(S);
     el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>Practice</h1><div class="row"><div data-mode></div><select id="pz" aria-label="Variables">${[3, 4, 5].map(n => `<option value="${n}" ${n === prac.n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div></div><p class="mute about" style="margin-top:4px">${top ? `Most maps here train your most common mistake lately: ${L.MISTAKES[top][0].toLowerCase()}.` : 'New maps every time. As you play, they adjust to the mistakes you make.'}</p><div data-q></div></div>`;
     const ctl = () => { $('[data-mode]', el).innerHTML = seg('m', [['draw', ic('hand') + 'Group'], ['find', ic('search') + 'Mistakes']], prac.mode, 'Practice mode'); }; $('#pz', el).onchange = e => { prac.n = +e.target.value; deal(); };
-    const deal = () => { clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.unseen(S, () => L.practice(S, prac.n)), { simple: true, after: deal }); };
+    onLeave(coachOff); const deal = () => { coachOff(); clearMaps(); ctl(); const h = $('[data-q]', el); if (prac.mode === 'find') return find(h); askQuestion(h, L.unseen(S, () => L.practice(S, prac.n)), { simple: true, coach: true, after: deal }); };
     function find(h) {
-      const b = L.unseen(S, () => L.broken(prac.n)), t0 = performance.now(); let done = false;
+      const b = L.unseen(S, () => L.broken(prac.n));
       h.innerHTML = `<div class="lesson"><div data-m></div><div class="stackv"><p class="ask">Someone wrote this answer. What went wrong?</p><p><code style="font-size:19px">F = ${b.terms.join(' + ')}</code></p><div class="opts">${L.FIND.map(t => `<button type="button" data-o="${t}">${L.MISTAKES[t][0]}</button>`).join('')}</div><div data-say></div></div></div>`;
       const map = mountMap($('[data-m]', h), { n: b.n, table: b.table, badCols: b.badCols, groups: b.groups.map((c, i) => ({ cells: c, color: i })) });
-      h.querySelector('.opts').onclick = e => {
-        const x = e.target.closest('[data-o]'); if (!x || done) return; done = true; const ok = x.dataset.o === b.type; L.record(S, b, { right: ok, secs: (performance.now() - t0) / 1000, hints: 0, sure: false }); save();
-        $$('[data-o]', h).forEach(q => { q.disabled = true; if (q.dataset.o === b.type) q.classList.add('right'); else if (q === x) q.classList.add('miss'); }); if (b.at >= 0) map.update({ hl: b.at }); if (b.type === 'uncovered') { const s = new Set(b.groups.flat()); map.update({ bad: K.pick(b.table, 1).filter(c => !s.has(c)) }); }
-        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : 'bad'}"><b>${ok ? 'Correct' : 'Wrong'}</b><span>Solution: F = <code>${K.answerText(b.res, b.n)}</code></span><div class="row"><button class="btn main" type="button" data-n>Next${ic('next')}</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-n]', h).focus({ preventScroll: true }); $('[data-say]', h).scrollIntoView({ block: 'nearest' });
-      };
+      const left = K.pick(b.table, 1).filter(c => !b.groups.flat().includes(c)), show = () => { if (b.at >= 0) map.update({ hl: b.at }); if (b.type === 'uncovered') map.update({ bad: left }); };
+      const real = { small: `The group ${b.terms[b.at]} can be bigger.`, zero: `The group ${b.terms[b.at]} covers a 0.`, uncovered: `The 1 in cell ${left.join(', ')} has no group.`, extra: `The group ${b.terms[b.at]} is not needed.`, label: 'The columns are written 00, 01, 10, 11. Gray code goes 00, 01, 11, 10.', letter: `The term ${b.terms[b.at]} still has a letter that changes inside its group.` }[b.type];
+      spot(h, b, L.MISTAKES, real, `F = ${K.answerText(b.res, b.n)}`, b.type === 'label' ? [] : b.type === 'uncovered' ? [left] : [b.groups[b.at]], show, deal);
     }
     el.addEventListener('click', e => { const b = e.target.closest('[data-act=m]'); if (!b) return; prac.mode = b.dataset.v; deal(); });
     deal();
@@ -652,17 +676,13 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   function qmPractice(el) {
     R = null;
     el.innerHTML = `<div class="wrap"><div class="lhead prac"><h1>QM practice</h1><div class="row"><div data-mode></div><select id="qm2" aria-label="Kind of problem">${caseOpts(qprac.kase, true)}</select><select id="qm3" aria-label="Variables">${[3, 4, 5].map(n => `<option value="${n}" ${n === qprac.n ? 'selected' : ''}>${n} ${phone.matches ? 'vars' : 'variables'}</option>`).join('')}</select></div></div><div data-q></div></div>`;
-    const h = $('[data-q]', el), deal = () => { clearMaps(); $('[data-mode]', el).innerHTML = seg('qm', [['work', ic('hand') + 'Solve'], ['find', ic('search') + 'Mistakes']], qprac.mode, 'Practice mode'); if (qprac.mode === 'find') return find(); askQuestion(h, L.unseen(S, () => L.qmProblem(qprac.kase, qprac.n)), { simple: true, after: deal }); };
+    onLeave(coachOff); const h = $('[data-q]', el), deal = () => { coachOff(); clearMaps(); $('[data-mode]', el).innerHTML = seg('qm', [['work', ic('hand') + 'Solve'], ['find', ic('search') + 'Mistakes']], qprac.mode, 'Practice mode'); if (qprac.mode === 'find') return find(); askQuestion(h, L.unseen(S, () => L.qmProblem(qprac.kase, qprac.n)), { simple: true, coach: true, after: deal }); };
     el.addEventListener('click', e => { const b = e.target.closest('[data-act=qm]'); if (b) { qprac.mode = b.dataset.v; deal(); } });
     el.onchange = e => { if (!/^qm\d$/.test(e.target.id)) return; qprac = { mode: qprac.mode, kase: $('#qm2', el).value, n: +$('#qm3', el).value }; deal(); };
     function find() {
-      const b = L.unseen(S, () => L.qmBroken(qprac.n)), t0 = performance.now(); let done = false;
+      const b = L.unseen(S, () => L.qmBroken(qprac.n));
       h.innerHTML = `<div class="lesson"><div data-m class="fit tall"><div class="mapbox"><div class="qm plain"><p class="qcap"><code>${b.lead}</code></p><p class="qcap">Rows with no tick: <code>${b.listed.map(Q.dash).join(', ')}</code>${b.type === 'join' ? `. Joined: <code>${Q.dash(b.rows[b.rows.length - 1].pattern)}</code> from ${b.rows[b.rows.length - 1].note}` : ''}</p><div class="qbody"><div class="qchart"><table><tr><th></th><th>Term</th>${b.cols.map(c => `<th>${c}</th>`).join('')}</tr>${b.rows.map(w => `<tr><th>${w.name}</th><td class="tm">${w.term}<small>${Q.dash(w.pattern)}</small></td>${b.cols.map(c => `<td class="${w.marks.includes(c) ? 'x' : ''}">${w.marks.includes(c) ? '×' : ''}</td>`).join('')}</tr>`).join('')}</table></div></div></div></div></div><div class="stackv"><p class="ask">Someone wrote F = <code>${b.shown}</code>. What went wrong?</p><div class="opts">${Object.entries(L.QM_FIND).map(([t, v]) => `<button type="button" data-o="${t}">${v[0]}</button>`).join('')}</div><div data-say></div></div></div>`;
-      $('.opts', h).onclick = e => {
-        const x = e.target.closest('[data-o]'); if (!x || done) return; done = true; const ok = x.dataset.o === b.type; L.record(S, b, { right: ok, secs: (performance.now() - t0) / 1000, hints: 0, sure: false }); save();
-        $$('[data-o]', h).forEach(q => { q.disabled = true; if (q.dataset.o === b.type) q.classList.add('right'); else if (q === x) q.classList.add('miss'); });
-        $('[data-say]', h).innerHTML = `<div class="say ${ok ? 'good' : 'bad'}"><b>${ok ? 'Correct' : 'Wrong'}</b><span>Solution: F = <code>${b.right}</code></span><div class="row"><button class="btn main" type="button" data-n>Next${ic('next')}</button></div></div>`; $('[data-n]', h).onclick = deal; $('[data-say]', h).scrollIntoView({ block: 'nearest' });
-      };
+      spot(h, b, L.QM_FIND, `${b.at || L.QM_FIND[b.type][0]}.`, b.right, [], () => {}, deal);
     }
     deal();
   }

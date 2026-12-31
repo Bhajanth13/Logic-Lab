@@ -59,6 +59,7 @@
     spring: d => { const n = many(d, 80); return { legs: 'jump', pace: .4, n, up: bounce(n, heights(n, 20, 34)), size: k => { const q = Math.abs(sin(k * n * PI)); return [1.16 - q * .22, .8 + q * .28]; } }; },
     creep: d => { const n = many(d, 70); return { legs: 'walk', pace: .34, step: 420, size: () => [1.05, .86], ease: k => k - sin(k * 2 * PI * n) / (2 * PI * n) * .9 }; }
   };
+  let coached = null, marks = [], markT = 0, casual = false;
   let bag = [], used = []; const nextMove = () => { if (!bag.length) { bag = Object.keys(MOVES).sort(() => Math.random() - .5); if (bag.length && bag[bag.length - 1] === used[used.length - 1]) bag.reverse(); } const m = bag.pop(); used = [...used, m].slice(-60); return m; };
   const shape = (t, sx, sy) => { body.style.setProperty('--turn', t + 'deg'); body.style.setProperty('--sx', sx); body.style.setProperty('--sy', sy); }, tidy = () => { body.classList.remove('jump', 'walk', 'move'); body.style.setProperty('--lean', '0deg'); shape(0, 1, 1); };
   async function travel(x, y) {
@@ -77,11 +78,12 @@
   const rest = () => { ring.hidden = true; body.classList.remove('point'); look(0, 0); };
   async function goHome() { out = false; rest(); hush(); const h = home(), n = going + 1; await travel(h.x, h.y); if (going <= n) body.classList.toggle('home', !!slot()); }
   /* Stands beside a thing without covering it, turns an arm to it and puts a dotted line round it. */
-  async function pointTo(find, id) {
+  async function pointTo(find, id, area) {
     let r = typeof find === 'function' ? find() : find; if (!r) return false; const s = size(), h = tall(), m = room(), g = 12; if (open) { const c = card.getBoundingClientRect(); if (phone.matches || !(r.x + r.w < c.x || r.x > c.right || r.y + r.h < c.y || r.y > c.bottom)) show(false); }
     out = true; rest(); const cx = r.x + r.w / 2, cy = r.y + r.h / 2, big = r.w > innerWidth * .55 && r.h > innerHeight * .3;
     const spots = big ? [[r.x + r.w - s - 6, r.y + r.h - h - 6]] : [[r.x - s - g, cy - h / 2], [r.x + r.w + g, cy - h / 2], [cx - s / 2, r.y + r.h + g], [cx - s / 2, r.y - h - g], [r.x + r.w + g - 4, r.y + r.h + 4], [r.x - s - g + 4, r.y + r.h + 4]];
-    const hit = (x, y) => Math.max(0, Math.min(x + s, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), low = innerHeight - h - (phone.matches ? 4 : 8);
+    if (area) spots.push([area.r + g, cy - h / 2], [area.x - s - g, cy - h / 2], [cx - s / 2, area.b + g], [area.r - s, area.b + g], [cx - s / 2, area.y - h - g], [area.r + g, (area.y + area.b - h) / 2]);
+    const over = (x, y) => area ? Math.max(0, Math.min(x + s, area.r) - Math.max(x, area.x)) * Math.max(0, Math.min(y + h, area.b) - Math.max(y, area.y)) : 0, hit = (x, y) => over(x, y) + Math.max(0, Math.min(x + s, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)), low = innerHeight - h - (phone.matches ? 4 : 8);
     const at = spots.map(([x, y], i) => { const a = clamp(x, 6, m.r), b = clamp(y, 4, low); return { a, b, c: hit(a, b) * 3 + Math.hypot(a - x, b - y) * 9 + i * 6 + cost(a, b) * 4 + Math.hypot(a - pos.x, b - pos.y) * .05 }; }).sort((p, q) => p.c - q.c)[0];
     await travel(at.a, at.b); if (id !== undefined && id !== run) return false; if (typeof find === 'function') r = find() || r;
     const R = 6; Object.assign(ring.style, { left: r.x - R + 'px', top: r.y - R + 'px', width: r.w + R * 2 + 'px', height: r.h + R * 2 + 'px' }); ring.classList.toggle('small', r.w < 40 && r.h < 40); ring.hidden = false;
@@ -103,7 +105,7 @@
   const big1 = t => t[0].toUpperCase() + t.slice(1), lv = v => v === 1 ? 'HIGH' : v === 0 ? 'LOW' : 'without a level', called = (ex, p) => { const m = /^u(\d+)\.(\d+)$/.exec(p); return m ? `pin ${m[2]} of IC ${m[1]}, the ${ex.chips[m[1] - 1] || 'IC'}` : F.name(ex, p); };
   function screen() {
     seen = new Map(); const L = [], h = X.page(), S = App.state(); L.push(`Page: ${h}. Method: ${S.method === 'qm' ? 'QM' : 'K-map'}. Theme: ${S.settings.theme}. ${phone.matches ? 'Phone' : 'Computer'}.`);
-    if (X.busy()) L.push('A QUIZ OR TEST IS RUNNING. Do not give the answer, even if asked. Explain the idea only.');
+    if (X.busy()) L.push('A QUIZ OR TEST IS RUNNING. Do not give the answer, even if asked. Explain the idea only.'); if (App.coach) L.push(root.KCoach.facts(App.coach));
     if (h === 'solve') { const a = X.answer(); L.push(a.own ? `The student is drawing the groups. Give hints only, unless the answer is asked for. Cells that are 1: ${a.ones.join(',')}. X: ${a.xs.join(',') || 'none'}. Variables: ${a.names.join(',')}. Shortest answer: ${a.text}.` : `Shown now: ${a.n} variables ${a.names.join(',')}, ones ${a.ones.join(',') || 'none'}, don't cares ${a.xs.join(',') || 'none'}, ${a.form.toUpperCase()} answer: ${a.text}. Groups: ${a.groups.map(g => `${g.term} covers ${g.cells.join(',')}`).join('; ') || 'none'}. ${a.gates} gates.`); }
     const k = kitNow(); if (k) { const c = k.st.chips.map((q, i) => q ? `u${i + 1} is ${q}` : '').filter(Boolean).join(', '); L.push(`KIT: ${k.ex.name}. ${k.st.on ? 'On' : 'Off'}. ICs: ${c || 'none'}. Inputs: ${k.ex.in.map((q, i) => `${q[1]}=${k.st.sw[i]} (kit:s${i})`).join(', ')}. Outputs: ${k.ex.out.map((q, i) => q[2] ? '' : `${q[1]}=${k.k.res.led[i]} (kit:l${i})`).filter(Boolean).join(', ')}.`); if (k.f && !k.ended) { const t = F.tell(k.ex, k.f); L.push(`Hidden fault (say it only if the student asks for the solution): ${t.what}. ${t.why}`); if (k.bad) L.push(`Points with a wrong level now: ${k.bad.slice(0, 10).map(q => `kit:${q.p} is ${lv(q.got)}, should be ${lv(q.want)}`).join('; ') || 'none with these switches, so try other switches'}`); } }
     things().slice(0, 70).forEach((e, i) => { const id = 'e' + (i + 1), t = words(e).slice(0, 60); seen.set(id, e); L.push(`${id} ${e.tagName === 'SELECT' ? `menu [${[...e.options].map(o => o.text).join('|').slice(0, 120)}] now ${e.options[e.selectedIndex] ? e.options[e.selectedIndex].text : ''}` : /INPUT|TEXTAREA/.test(e.tagName) ? `box "${(e.getAttribute('aria-label') || '').slice(0, 40)}" has "${e.value.slice(0, 60)}"` : `${e.tagName === 'A' ? 'link' : 'button'} "${t}"`}${e.disabled ? ' (off)' : e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-current') ? ' (chosen)' : ''}`); });
@@ -128,6 +130,28 @@
     const w = norm(at), all = things().map(e => [e, norm(words(e))]).filter(q => q[1]), e = (all.find(q => q[1] === w) || all.find(q => q[1].startsWith(w)) || (w.length > 2 && all.find(q => q[1].includes(w))) || [])[0]; return e ? { e, r: () => rect(e) } : null;
   }
   const settle = async () => { await wait(120); for (let i = 0; i < 14; i++) { const v = $('.kitbox,.viz.sl'); if (!v || $('canvas', v)) break; await wait(120); } await wait(120); };
+
+  /* ---------- Checking an answer in Practice ---------- */
+  const live = () => App && App.coach && App.coach === coached && coached.box && coached.box.isConnected ? coached : null, line3 = () => { const c = live(); return c ? $('[data-cl]', c.box) : null; };
+  function unmark() { clearInterval(markT); marks.forEach(m => m.e.remove()); marks = []; }
+  /* Cells that touch on the screen share one circle. */
+  function blocks(cells) {
+    const r = cells.map(c => X.cell(c)).filter(Boolean), out = []; while (r.length) { const g = [r.pop()]; for (let i = 0; i < g.length; i++) for (let j = r.length - 1; j >= 0; j--) if (Math.hypot(r[j].x - g[i].x, r[j].y - g[i].y) < Math.max(r[j].w, r[j].h) * 1.35) g.push(...r.splice(j, 1)); const box = g => { const x = Math.min(...g.map(q => q.x)), y = Math.min(...g.map(q => q.y)); return { x, y, w: Math.max(...g.map(q => q.x + q.w)) - x, h: Math.max(...g.map(q => q.y + q.h)) - y }; }, B = box(g); /* An L shape would take in cells that are fine. */ out.push(...(Math.round(B.w / g[0].w) * Math.round(B.h / g[0].h) === g.length ? [B] : g)); } return out;
+  }
+  /* The whole map, so that she stands beside it and covers no cell. */
+  function field() { const r = K2(X.cell(0) && App.coach && App.coach.size || 0).map(c => X.cell(c)).filter(Boolean); if (!r.length) return null; const x = Math.min(...r.map(q => q.x)), y = Math.min(...r.map(q => q.y)); return { x, y, r: Math.max(...r.map(q => q.x + q.w)), b: Math.max(...r.map(q => q.y + q.h)) }; }
+  const K2 = n => Array.from({ length: n }, (_, i) => i), rects = s => typeof s === 'string' ? $$(s, $('#main')).filter(solid).slice(0, 1).map(e => { /* only the part that is not scrolled away */ const r = rect(e), b = e.closest('.qbody'), q = b && rect(b); if (!q) return r; const x = Math.max(r.x, q.x), y = Math.max(r.y, q.y), w = Math.min(r.x + r.w, q.x + q.w) - x, h = Math.min(r.y + r.h, q.y + q.h) - y; return w > 8 && h > r.h * .6 ? { x, y, w, h } : null; }).filter(Boolean) : blocks(s);
+  function circle(C) {
+    unmark(); const all = C.issues().slice(0, 5).flatMap(q => q.spots), sig = C.sig(); if (!all.length) return;
+    const e0 = typeof all[0] === 'string' && $(all[0], $('#main')), q0 = e0 && e0.closest('.qbody'); if (q0) { const a = e0.getBoundingClientRect(), b = q0.getBoundingClientRect(), e1 = typeof all[1] === 'string' && $(all[1], q0), z = (e1 || e0).getBoundingClientRect(), top = Math.min(a.top, z.top); if (top < b.top || Math.max(a.bottom, z.bottom) > b.bottom) q0.scrollTop += top - b.top - 6; if (a.left < b.left || a.right > b.right) q0.scrollLeft += a.left - b.left - 40; }
+    const draw = () => { if (live() !== C || C.sig() !== sig || C.over) return unmark(); const R = all.flatMap(rects); while (marks.length > R.length) marks.pop().e.remove(); R.forEach((r, i) => { if (!marks[i]) { const e = doc.createElement('div'); e.className = 'kk-mark'; layer.prepend(e); marks.push({ e }); } Object.assign(marks[i].e.style, { left: r.x - 5 + 'px', top: r.y - 5 + 'px', width: r.w + 10 + 'px', height: r.h + 10 + 'px' }); }); }; draw(); markT = setInterval(draw, 160);
+  }
+  /* The app calls this after Check, after "Show answer", and with nothing when the problem is over. */
+  function coach(C, how) {
+    if (!C) { const was = coached; coached = null; unmark(); if (was) { halt(); if (ear === 'turn') endTurn(); hush(); goHome(); } return; }
+    coached = C; if (!C.box || !C.box.isConnected) { C.host.innerHTML = `<div class="say kk-coach"><p data-cl dir="auto" aria-live="polite"></p><form class="kk-in"><input type="text" autocomplete="off" enterkeyhint="send" maxlength="300" aria-label="Reply to Kiki" placeholder="Reply to Kiki" dir="auto"><button type="button" data-mic aria-label="Speak">${pic('mic')}</button><button type="submit" aria-label="Send">${pic('send')}</button></form></div>`; C.box = C.host.firstChild; const i = $('input', C.box); $('form', C.box).onsubmit = e => { e.preventDefault(); const t = i.value; i.value = ''; i.blur(); ask(t); }; $('[data-mic]', C.box).onclick = micTap; }
+    show(false); hush(); circle(C); C.host.scrollIntoView({ block: 'nearest' }); ask({ right: 'I pressed Check. The answer is right.', wrong: 'I pressed Check. Tell me what is wrong with the first mistake in COACH, why it is wrong and how to correct it, and end with one short question. The place is circled already. Give no steps.', shown: 'I asked to see the answer. It is on the page now. Explain in two short sentences why it is right, using SECRET.' }[how], null, how);
+  }
 
   /* ---------- Doing things ---------- */
   const RISK = /\b(clear|delete|erase|remove|reset|hand in|start again|end test|take .* off)\b/i;
@@ -247,7 +271,7 @@
     const act = () => { clearTimeout(wait4); if (!now || rec !== r && rec) return; const q = now; now = null; from = len; if (q.turn) { if (ear === 'turn' && q.t) { buzz(); heard(q.t); } } else if (q.t) { buzz(); heard(q.t); } else called2(); };
     /* Some phones never answer the start at all: no sound, no error. The question for permission may still be open, so that one is waited for. */
     let up = false; const look = async n => { if (rec !== r || up) return; if (n < 20 && await allowed() === 'prompt') return setTimeout(look, 1000, n + 1); if (rec === r && !up) swap(); }; setTimeout(look, 2000, 0);
-    r.onstart = () => { up = true; ears('Listening. Say “Hey Kiki”.'); };
+    r.onstart = () => { up = true; me.mic = true; ears('Listening. Say “Hey Kiki”.'); };
     r.onresult = e => {
       if (rec !== r) return; up = proved = true; len = e.results.length; if (len <= from) from = 0; const last = e.results[len - 1], all = [...Array(Math.max(1, last.length)).keys()].map(k => joined(e.results, from, k)).filter(Boolean); if (!all.length) return; fails = 0; ears(`Heard: “${all[0].slice(-60)}”`);
       if (ear === 'turn') { const w = B.woken(all[0]); now = { turn: true, t: w === null ? all[0] : w }; if (now.t) hearing(now.t); }
@@ -269,7 +293,7 @@
     if (opening) return; if (!me.key) { ears(NEEDKEY); if (ear === 'turn') { endTurn(); note(NEEDKEY); } return; }
     opening = true; let m = null; try { m = await E.open({ start: () => { speaking = true; if (ear === 'turn') { clearTimeout(turn); body.classList.add('perk'); } }, clip, lost: () => { micOff(); setTimeout(listen, 600); } }, () => ear === 'turn' ? 15 : 8); }
     catch (e) { opening = false; if (e.name === 'NotAllowedError') { denied = true; me.wake = false; ear = 'off'; keep(); paint(); note(BLOCKED); } else if (e.name === 'NotFoundError') { me.wake = false; ear = 'off'; keep(); paint(); note('No microphone was found. You can type to me.'); } else { ears('The microphone is busy. Close other apps that use it.'); if (++fails < 8) setTimeout(listen, 1000 * fails); } return; }
-    opening = false; if (!wants() || mic) return m.close(); mic = m; fails = 0; const tell2 = () => { if (mic === m) ears(m.ctx.state === 'running' ? 'Listening. Say “Hey Kiki”.' : 'Tap anywhere to start listening.'); }; m.ctx.onstatechange = tell2; tell2(); state();
+    opening = false; if (!wants() || mic) return m.close(); mic = m; fails = 0; me.mic = true; const tell2 = () => { if (mic === m) ears(m.ctx.state === 'running' ? 'Listening. Say “Hey Kiki”.' : 'Tap anywhere to start listening.'); }; m.ctx.onstatechange = tell2; tell2(); state();
   }
   /* Noise does not give the turn more time than it had. */
   let till = 0, chatter = 0; const again = () => { if (ear !== 'turn') return; clearTimeout(turn); turn = setTimeout(turnOver, clamp(till - Date.now(), 300, 9000)); };
@@ -289,12 +313,13 @@
   }
   /* Some phones open the microphone only after a tap. */
   addEventListener('pointerup', () => { if (mic) E.wake(); if (me.wake && !rec && !mic && card) setTimeout(listen, 60); }, { passive: true });
-  const hearing = t => { bubbleText(t, true); if (box) box.value = t; };
-  function heard(t, early) { endTurn(); if (box) box.value = ''; const w = String(t).trim(); if (w) { if (!early && !(mark && Date.now() - (mark.text || 0) < 300)) mark = { at: Date.now() }; ask(w, early); } }
+  const hearing = t => { const c = live(); if (c) $('input', c.box).value = t; else bubbleText(t, true); if (box) box.value = t; };
+  function heard(t, early) { endTurn(); if (box) box.value = ''; const w = String(t).trim(), quietly = casual; casual = false; if (w) { if (!early && !(mark && Date.now() - (mark.text || 0) < 300)) mark = { at: Date.now() }; ask(w, early, '', quietly); } }
   function begin(audio) { const stop = new AbortController(), S = site(), p = B.ask({ key: me.key, site: S, history: chat.filter(m => !m.yes).slice(-8), screen: screen(), ask: '', audio, signal: stop.signal }); p.catch(() => 0); return { p, stop }; }
   function endTurn() { clearTimeout(turn); ear = 'off'; body.classList.remove('perk'); state(); }
   function turnOver() { if (ear !== 'turn') return; const deaf = rec && !proved && ++silent > 1 && me.key; endTurn(); if (deaf) return swap(); if (!me.wake) earsStop(); if (!busy && !open) hush(); }
-  function startTurn(ms) { if (!can()) return note('This browser cannot listen. Chrome and Edge can. You can type to me.'); denied = false; ear = 'turn'; till = Date.now() + (ms || 9000); clearTimeout(turn); turn = setTimeout(turnOver, ms || 9000); fails = 0; listen(); state(); }
+  function micTap() { if (busy) { halt(); state(); goHome(); } else if (ear === 'turn') { endTurn(); if (!me.wake) earsStop(); } else startTurn(12000); }
+  function startTurn(ms, s) { if (!can()) return note('This browser cannot listen. Chrome and Edge can. You can type to me.'); denied = false; ear = 'turn'; casual = !!s; till = Date.now() + (ms || 9000); clearTimeout(turn); turn = setTimeout(turnOver, ms || 9000); fails = 0; listen(); state(); }
   const earsStop = () => { micOff(); if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* closed */ } } state(); };
   /* Only her name was called: a tick and "Yes?", and she listens at once. */
   function called2() { halt(); buzz(); bubbleText(B.lang(me.lang).yes); warm(); startTurn(9000); }
@@ -309,29 +334,38 @@
     return { page: X.page(), topics: l.topics.map(q => q.join(' ')).join('; '), decks: l.decks.map(q => q.join(' ')).join('; '), labs: l.labs.map(q => q.join(' ')).join('; '), find: t => { const plain = q => n(q).replace(/s\b/g, '').replace(/[-(),]/g, ' ').replace(/\s+/g, ' ').trim(), w = ' ' + plain(t) + ' '; const names = q => [q.name, q.name.split(/[,:]/)[0], ...(/\bIC (\d+)/.exec(q.name) || [])].map(plain).filter(x => x.length > 2); return all.map(q => [q, Math.max(0, ...names(q).filter(x => w.includes(' ' + x + ' ')).map(x => x.length))]).filter(q => q[1]).sort((a, b) => b[1] - a[1]).map(q => q[0]); } }; };
   const halt = () => { run++; asked = null; lead = null; if (stop) { stop.abort(); stop = null; } quiet(); busy = false; going++; body.classList.remove('think'); tidy(); };
   const WHY = { key: 'Google did not accept the key. Open my settings with the sliders icon and check it.', limit: "Today's free limit is used up, or too many questions came at once. Try again in a minute. I can still open pages, solve K-maps and check circuits.", offline: 'I need the internet for that question. I can still open pages, solve K-maps and check circuits.', busy: 'Google is busy right now. Try again in a moment.', unclear: 'I did not get a clear answer. Please ask in another way.' };
-  async function ask(text, early) {
+  /* `how` is set when the app speaks for the student (Check was pressed). `quietly`: she listened without being called, so other talk gets no answer. */
+  async function ask(text, early, how, quietly) {
     if (early && !early.p) early = null; if (!early && !(mark && Date.now() - (mark.text || mark.at) < 300)) mark = { at: Date.now() }; const drop = () => { if (early) early.stop.abort(); };
-    text = String(text).trim().slice(0, 500); if (!text) return; if (asked && /^(yes|yeah|ok|okay|sure|haan|ha|हाँ|ಹೌದು|ஆம்|అవును|do it)\b/i.test(text)) { const f = asked; drop(); halt(); add(text, true); f(); return; }
-    const past = chat.filter(m => !m.yes).slice(-8); halt(); const id = ++run; busy = true; cur = B.written(text, me.lang) || me.lang; add(text, true, cur); state(); warm();
+    text = String(text).trim().slice(0, 500); if (!text) return; const C = live(), box2 = C && $('input', C.box); if (box2) box2.value = '';
+    if (App.coach && !how) { const go = root.KCoach.intent(text, App.coach); if (go) { drop(); halt(); add(text, true); App.coach[go](); return; } } if (asked && /^(yes|yeah|ok|okay|sure|haan|ha|हाँ|ಹೌದು|ஆம்|అవును|do it)\b/i.test(text)) { const f = asked; drop(); halt(); add(text, true); f(); return; }
+    const past = chat.filter(m => !m.yes).slice(-8); halt(); const id = ++run; busy = true; cur = B.written(text, me.lang) || me.lang; if (!how) add(text, true, cur); state(); warm(); const say3 = line3(); if (say3) { say3.classList.add('wait'); if (how) say3.textContent = '…'; }
+    const first = how === 'wrong' && C.issues()[0], place = first && first.spots[0], walk = place ? pointTo(() => rects(place)[0] || null, id, field()) : null; let talked = '';
     try {
       const S = site(); let a = B.local(text, S, w => { const k = w.toLowerCase(); return ['answer', 'question', 'groups', 'circuit', 'code', 'map'].includes(k) || !!find(w); });
+      /* While an answer is checked, only orders to go somewhere are done without the AI. */
+      if (C && (how || (a && !a.steps.some(s => ['go', 'topic', 'deck', 'lab', 'fault', 'theme'].includes(s.do))))) a = null;
       if (a) { drop(); cur = 'en'; lead = null; if (a.say) { const p = tell(a.say, id); lead = p; } for (const s of a.steps) { if (id !== run) return; if (s.do === 'solve') s.tell = true; if (await step(Object.assign({ at: '', value: '', say: '' }, s), id, []) === 'stop') break; } if (id === run && lead) await lead; }
+      else if (!brain() && C) { if (quietly && !/\d|yes|no|why|how|hint|group|cell|row|remove|bigger|don'?t know/i.test(text)) { chat.pop(); paintList(); } else { talked = root.KCoach.reply(C, how ? '' : text); if (walk) await walk; await tell(talked, id, 'en'); } }
       else if (!brain()) { if (!B.about(text)) await tell(B.lang(cur).no, id); else { await tell('For that I need my AI brain. Let me show you how to get a free key. Without it I can open pages, point, solve K-maps, explain the answer, and check a lab circuit.', id, 'en'); if (id === run) { busy = false; state(); guide(); return; } } }
       else {
         let q = text, did = []; for (let n = 0; n < 3 && id === run; n++) {
           body.classList.add('think'); state(); stop = n === 0 && early ? early.stop : new AbortController(); const T0 = setTimeout(() => stop && stop.abort(), 25000), plain = () => B.ask({ key: me.key, site: S, history: past, screen: screen(), ask: q, signal: stop.signal }); const r = await (n === 0 && early ? early.p.catch(e => { if (e.kind === 'stopped') throw e; return plain(); }) : plain()).finally(() => { clearTimeout(T0); body.classList.remove('think'); }); if (id !== run) return; stop = null; if (mark && !mark.think) mark.think = Date.now(); if (r.model) { me.model = r.model; keep(); }
-          if (r.lang) cur = B.lang(r.lang).id; if (r.other) { await tell(B.lang(cur).no, id); break; } const notes = []; lead = null; if (r.say) { const p = tell(r.say, id, null, r.mood); if (r.steps.length) lead = p; else await p; } let halted = false;
+          if (r.lang) cur = B.lang(r.lang).id; if (r.other && quietly) { chat.splice(chat.findLastIndex(m => m.me), 1); file(); paintList(); break; } if (r.other) { await tell(B.lang(cur).no, id); break; } if (walk) { await walk; if (id !== run) return; } talked = r.say || talked; const notes = []; lead = null; if (r.say) { const p = tell(r.say, id, null, r.mood); if (r.steps.length) lead = p; else await p; } let halted = false;
           for (const s of r.steps) { if (id !== run) return; if (s.do === 'solve' && cur === 'en' && !r.more) s.tell = true; if (await step(s, id, notes) === 'stop') { halted = true; break; } } if (id !== run) return; if (lead) await lead; lead = null; if (id !== run) return;
           if (halted || !(r.more || (r.steps.some(s => s.do === 'solve') && cur !== 'en'))) { if (!r.say && !r.steps.length) await tell(WHY.unclear, id, 'en'); break; } did.push(...notes); q = `${text}\n(You have already done this: ${did.join(' ')} Go on from here, and do not repeat it.)`;
         }
       }
-    } catch (e) { if (id === run) { body.classList.remove('think'); if (e.kind === 'key') pane = 'set'; await tell(WHY[e.kind === 'stopped' ? 'busy' : e.kind] || WHY.unclear, id, 'en'); if (!(e instanceof B.Trouble)) console.error(e); } }
-    if (id !== run) return; busy = false; state(); await wait(out ? 1100 : 200); if (id === run) await goHome();
+    } catch (e) { if (id === run && C) { body.classList.remove('think'); talked = root.KCoach.reply(C, how ? '' : text); await tell(talked, id, 'en'); if (!(e instanceof B.Trouble)) console.error(e); } else if (id === run) { body.classList.remove('think'); if (e.kind === 'key') pane = 'set'; await tell(WHY[e.kind === 'stopped' ? 'busy' : e.kind] || WHY.unclear, id, 'en'); if (!(e instanceof B.Trouble)) console.error(e); } }
+    if (id !== run) return; busy = false; state(); if (say3) say3.classList.remove('wait');
+    /* It is a talk: after her question she listens once, if the student has used the microphone before. */
+    if (C && live() === C && talked && me.mic && me.voice && !doc.hidden) startTurn(9000, true);
+    await wait(out ? 1100 : 200); if (id === run) await goHome();
   }
 
   /* ---------- The bubble and the card ---------- */
   function speechAt() { const s = size(), w = bubble.offsetWidth, h = bubble.offsetHeight, x = clamp(pos.x + s / 2 - w / 2, 8, innerWidth - w - 8), up = pos.y - h - 8, side = pos.x > innerWidth / 2 ? pos.x - w - 10 : pos.x + s + 10, R = ring.hidden ? null : ring.getBoundingClientRect(), hits = (a, b) => R && !(a + w < R.x || a > R.right || b + h < R.y || b > R.bottom), y1 = pos.y + tall() + 8; let a = x, b = up; if (b < 4 || hits(a, b)) { if (y1 + h < innerHeight - 4 && !hits(x, y1)) b = y1; else { a = clamp(side, 8, innerWidth - w - 8); b = clamp(pos.y, 4, innerHeight - h - 8); if (hits(a, b)) { a = x; b = R.y > innerHeight / 2 ? 8 : innerHeight - h - 8; } } } bubble.style.transform = `translate(${a}px,${b}px)`; }
-  function bubbleText(t, mine) { if (open && !out) { bubble.hidden = true; return; } bubble.textContent = t; bubble.classList.toggle('mine', !!mine); bubble.hidden = false; speechAt(); }
+  function bubbleText(t, mine) { const p = line3(); if (p) { if (!mine) { p.textContent = t; p.classList.remove('wait'); p.scrollTop = 0; coached.box.scrollIntoView({ block: 'nearest' }); } else if (t !== '…') $('input', coached.box).value = t; bubble.hidden = true; return; } if (open && !out) { bubble.hidden = true; return; } bubble.textContent = t; bubble.classList.toggle('mine', !!mine); bubble.hidden = false; speechAt(); }
   const hush = () => { bubble.hidden = true; };
   function show(v) { if (open === v) return; open = v; card.hidden = !v; body.setAttribute('aria-expanded', v); if (!busy && !out) setTimeout(goHome); if (v) { if (!out) hush(); paint(); if (!phone.matches && pane === 'chat') box.focus({ preventScroll: true }); } state(); }
   const title = m => 'Gemini ' + m.replace(/^gemini-|-preview$/g, '').split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ').replace('Flash Lite', 'Flash-Lite');
@@ -348,7 +382,7 @@
         : `<div class="kk-list" role="log" aria-live="polite"></div><form class="kk-in" data-ask><input type="text" name="q" autocomplete="off" enterkeyhint="send" maxlength="500" aria-label="Message to Kiki" placeholder="Ask Kiki" dir="auto"><button type="button" data-k="mic" aria-label="Speak">${pic('mic')}</button><button type="submit" aria-label="Send">${pic('send')}</button></form>`}`;
     list = $('.kk-list', card); box = $('[name=q]', card); paintList(); state();
   }
-  function state() { if (!card) return; const s = $('[data-st]', card), m = $('[data-k=mic]', card), hear = ear === 'turn'; body.classList.toggle('ears', me.wake && !denied || hear); body.classList.toggle('listen', hear); if (s) s.textContent = pane === 'set' ? (brain() ? 'AI is ready' : 'AI is not set up') : body.classList.contains('think') ? 'Thinking' : hear ? 'Listening' : busy ? 'Talking' : me.wake && can() ? 'Say “Hey Kiki”' : 'Your guide'; if (m) { m.classList.toggle('on', hear || busy); m.innerHTML = pic(busy ? 'stop' : 'mic'); m.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } }
+  function state() { if (!card) return; const s = $('[data-st]', card), m = $('[data-k=mic]', card), hear = ear === 'turn'; body.classList.toggle('ears', me.wake && !denied || hear); body.classList.toggle('listen', hear); if (s) s.textContent = pane === 'set' ? (brain() ? 'AI is ready' : 'AI is not set up') : body.classList.contains('think') ? 'Thinking' : hear ? 'Listening' : busy ? 'Talking' : me.wake && can() ? 'Say “Hey Kiki”' : 'Your guide'; { const c = live(), q = c && $('[data-mic]', c.box); if (q) { q.classList.toggle('on', hear); q.innerHTML = pic(busy ? 'stop' : 'mic'); q.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } } if (m) { m.classList.toggle('on', hear || busy); m.innerHTML = pic(busy ? 'stop' : 'mic'); m.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } }
 
   /* The key guide: on the first visit, and whenever an answer needs the key. */
   const guide = () => { show(false); root.KikiKey.guide({ dlg: X.dlg, me, keep, face: SVG, point: f => { if (!busy && !phone.matches) pointTo(f); }, closed: () => { if (!busy) goHome(); }, awake: () => { pane = 'chat'; paint(); halt(); const id = ++run; busy = true; cur = 'en'; tell('Thank you! My AI brain is awake. Ask me anything about digital electronics.', id, 'en', 'excited').then(() => { if (id !== run) return; busy = false; state(); goHome(); }); } }); };
@@ -366,12 +400,12 @@
     card.addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'speed') { me.speed = e.target.value; keep(); halt(); const id = ++run; speak(`Hi, I'm Kiki! This is how fast I talk now.`, 'en', id, 'happy'); } if (k === 'lang') { me.lang = cur = e.target.value; keep(); earsStop(); listen(); } if (k === 'wake') { me.wake = e.target.checked; me.ears = 0; earsStop(); denied = false; fails = 0; keep(); ears(me.wake ? 'Starting…' : ''); if (me.wake) { listen(); X.toast('Say “Hey Kiki”, then your question'); } else { ear = 'off'; earsStop(); } state(); } });
     card.addEventListener('click', e => { const t = e.target.closest('[data-try]'); if (t) return ask(t.dataset.try); const w = e.target.closest('[data-who]'); if (w) { me.who = w.dataset.who; me.voice = true; keep(); $$('[data-who]', card).forEach(q => q.setAttribute('aria-checked', q === w)); halt(); hangUp(); resting = 0; const id = ++run, en = me.lang === 'en'; goHome(); speak(en ? `Hi, I'm Kiki! See these four ones, sitting together? They make one big group. Isn't that neat?` : B.lang(me.lang).yes, me.lang, id, 'excited').then(() => { const m = $('[data-live]', card); if (m && me.live) m.textContent = title(me.live); }); return; } const b = e.target.closest('button[data-k]'); if (!b) return; const k = b.dataset.k;
       if (k === 'x') show(false); if (k === 'set' || k === 'back') { pane = k === 'set' ? 'set' : 'chat'; paint(); } if (k === 'hey') { me.wake = true; me.ears = 0; denied = false; fails = 0; keep(); listen(); X.toast('Say “Hey Kiki”, then your question'); paintList(); state(); } if (k === 'voice') { me.voice = !me.voice; keep(); if (!me.voice && synth) synth.cancel(); paint(); } if (k === 'how') guide(); if (k === 'unkey') { me.key = me.model = me.live = ''; hangUp(); keep(); paint(); }
-      if (k === 'mic') { if (busy) { halt(); state(); goHome(); } else if (ear === 'turn') { endTurn(); if (!me.wake) earsStop(); } else startTurn(12000); } if (k === 'yes' && asked) { const f = asked; asked = null; f(); paintList(); goHome(); } if (k === 'no') { asked = null; paintList(); goHome(); } });
+      if (k === 'mic') micTap(); if (k === 'yes' && asked) { const f = asked; asked = null; f(); paintList(); goHome(); } if (k === 'no') { asked = null; paintList(); goHome(); } });
     /* A dialog covers the whole page, so she steps into it. */
     const move = () => { const to = X.dlg.open ? X.dlg : doc.body; if (layer.parentNode !== to) { const f = doc.activeElement === box; to.append(layer); if (f && box) box.focus({ preventScroll: true }); } if (list) list.scrollTop = list.scrollHeight; }; new MutationObserver(move).observe(X.dlg, { attributes: true, attributeFilter: ['open'], childList: true });
     doc.addEventListener('fullscreenchange', () => (doc.fullscreenElement && !X.dlg.open ? doc.fullscreenElement : X.dlg.open ? X.dlg : doc.body).append(layer));
     let t1; const back = ms => { clearTimeout(t1); t1 = setTimeout(() => { if (!busy && !(d && d.on)) goHome(); }, ms); }; addEventListener('hashchange', () => { if (!busy) back(900); if (chat.length < 3) paintList(); }); addEventListener('resize', () => back(200)); doc.addEventListener('click', () => { if (!busy) back(500); }); doc.addEventListener('visibilitychange', () => { if (doc.hidden) earsStop(); else listen(); });
     const enter = () => { const h = home(); put(h.x, h.y); body.classList.toggle('home', !!slot()); layer.classList.add('in'); listen(); setTimeout(() => { if (!me.met && !me.key && !B.RELAY && !X.dlg.open) guide(); else goHome(); }, me.met ? 1600 : 700); }; const sp = $('#splash'); if (sp) { const o = new MutationObserver(() => { if (!$('#splash')) { o.disconnect(); enter(); } }); o.observe(doc.body, { childList: true }); } else setTimeout(enter, 300);
   }
-  root.Kiki = { start, ask, get state() { return { busy, open, out, pos, chat, ear, run, used }; }, find, screen, pointTo, home: goHome, heard, listen, me };
+  root.Kiki = { start, ask, coach, get state() { return { busy, open, out, pos, chat, ear, run, used }; }, find, screen, pointTo, home: goHome, heard, listen, me };
 })(self);

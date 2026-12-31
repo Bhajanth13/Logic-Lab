@@ -120,6 +120,9 @@
         const c = K.check(cubes().map(p => p.cells), flip, n, q.res); if (c.ok) return c;
         return Object.assign(c, { msg: c.type === 'uncovered' ? `Cell ${c.cell} is not covered yet.` : c.type === 'extra' ? `${cubes()[c.group].name} is not needed: its cells are already covered.` : 'This covers everything, but fewer rows or letters are enough.' });
       },
+      /* For the guide: how many rows are missing, two rows that can still be joined, and the rows picked so far. */
+      left: () => missing().length, picked: cubes,
+      nextJoin() { const C = cols(); let best = [], near = 1e9; for (const m of missing()) { const k = Math.log2(m.cells.length) - 1; if (!C[k]) continue; for (const pr of m.from) { const at = pr.map(i => C[k].findIndex(z => key(z) === key(q.cols[k][i]))), d = Math.abs(at[0] - at[1]) + k / 9; if (!at.includes(-1) && d < near) { near = d; best = at.map(i => k + ':' + i); } } } return best; },
       flag() {}, solve() { st.found = all.map(key); st.at = 'chart'; st.pick = q.res.best.map(key); sel = tip = null; save(); draw(); },
       text: () => K.answerText({ constant: null, best: cubes() }, n, names, o.form),
       /* Dotted outline on the next two rows to join, or on the next chart row to pick. */
