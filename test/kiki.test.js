@@ -27,3 +27,7 @@ console.log('ok  only allowed steps get through');
   for (let i = 0; i < 8; i++) x = await call(here, body); assert.strictEqual(x.status, 429);
   console.log('ok  asking, falling back and the relay');
 })().catch(e => { console.error(e); process.exit(1); });
+/* The key guide knows both forms of a key, and asks Google before it keeps one. */
+const G = require('../js/kikikey.js'), key = 'AQ.' + 'Ab8RN6'.repeat(8);
+assert.strictEqual(G.looks(`  ${key}\n`), key); assert.strictEqual(G.looks('AIza' + 'x'.repeat(35)), 'AIza' + 'x'.repeat(35)); for (const t of ['', null, 'hello there', 'https://aistudio.google.com/apikey']) assert.strictEqual(G.looks(t), null);
+(async () => { for (const [status, want] of [[200, 'yes'], [429, 'yes'], [400, 'no'], [403, 'no']]) assert.strictEqual(await G.works(key, async (u, o) => { assert(!u.includes(key)); assert.strictEqual(o.headers['x-goog-api-key'], key); return { ok: status < 400, status }; }), want); assert.strictEqual(await G.works(key, async () => { throw new TypeError(); }), 'offline'); console.log('ok  the key guide'); })().catch(e => { console.error(e); process.exit(1); });

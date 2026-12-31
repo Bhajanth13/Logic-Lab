@@ -42,7 +42,7 @@ A small K-shaped character that walks over the page, points at things and talks.
 
 Her voice is read by a Google live speech model, with four voices and a mood for each line. Without a key she uses the voice of the device. Other questions go to Google Gemini, in English or an Indian language. She answers only about digital electronics and this website. K-map answers always come from the app's own solver. She can use only the steps on a fixed list, and she asks before she clears anything.
 
-- **One key for each person:** open her settings and paste a free key from Google AI Studio. It stays in that browser.
+- **One key for each person:** on the first visit a card shows three pictures of how to make a free key in Google AI Studio, and takes it with one button. It stays in that browser. The card can be skipped.
 - **One key for everyone:** run `server/relay.js` as a Cloudflare Worker, keep the key there as a secret, and put the Worker's address into `RELAY` in `js/kikibrain.js`. Never put a key in this repository.
 
 Google's terms ask that people who use the Gemini API are 18 or over, and on the free plan Google may use the questions to improve its products. Listening needs Chrome or Edge.
@@ -100,7 +100,7 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/draw.js` | Flat map, circuit and picture export |
 | `js/roll.js` | Rolls the map into a pipe and a doughnut |
 | `js/scene.js` | 3D board and folding map (Three.js) |
-| `js/kiki.js`, `js/kikibrain.js` | The guide: her body, voice and actions, and what she knows |
+| `js/kiki.js`, `js/kikibrain.js`, `js/kikikey.js` | The guide: her body, voice and actions, and what she knows |
 | `server/relay.js` | Optional relay that keeps the Gemini key secret |
 | `js/app.js` | Screens, saved data and install button |
 | `sw.js`, `manifest.webmanifest` | Offline use and installation |
