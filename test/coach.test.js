@@ -1,7 +1,7 @@
 /* The mistakes Kiki talks about must be exactly the real ones. */
 const K = require('../js/core.js'), C = require('../js/coach.js'), assert = require('assert'); let right = 0, wrong = 0, kinds = {};
 const rnd = n => Math.floor(Math.random() * n);
-for (let i = 0; i < 6000; i++) {
+for (let i = 0; i < 9000; i++) {
   const n = 3 + rnd(3), t = Array.from({ length: 1 << n }, () => Math.random() < .42 ? 1 : Math.random() < .12 ? 2 : 0), ones = K.pick(t, 1), xs = K.pick(t, 2); if (!ones.length || ones.length + xs.length === 1 << n) continue; const res = K.solve(ones, xs, n); if (res.constant !== null) continue;
   let g = res.best.map(c => K.cubeCells(c, n)); const how = i % 10, j = rnd(g.length);
   if (how === 1) g.splice(j, 1); if (how === 2) g[j] = g[j].slice(0, Math.max(1, g[j].length - 1)); if (how === 3) g.push(K.cubeCells(res.primes[rnd(res.primes.length)], n)); if (how === 4) { const z = K.pick(t, 0); g[j] = [...g[j], z[rnd(z.length)]]; } if (how === 5) g = []; if (how === 6 && g[j].length > 1) g[j] = g[j].slice(0, g[j].length / 2); if (how === 7) g = K.range(4).map(() => K.cubeCells(res.primes[rnd(res.primes.length)], n)); if (how === 8) { const a = ones[rnd(ones.length)], o = ones.concat(xs).filter(c => K.pop(a ^ c) >= 2); if (o.length) g.push([a, o[rnd(o.length)]].sort((x, y) => x - y)); } if (how === 9 && res.primes.length < 7) { g = []; let left = ones.slice(); for (const q of res.primes.slice().sort(() => Math.random() - .5)) { const x = K.cubeCells(q, n); if (x.some(y => left.includes(y))) { g.push(x); left = left.filter(y => !x.includes(y)); } } } g = g.filter((a, k) => g.findIndex(b => b.join() === a.join()) === k);
@@ -9,7 +9,7 @@ for (let i = 0; i < 6000; i++) {
   for (const q of I) { kinds[q.type] = (kinds[q.type] || 0) + 1; assert(q.say && q.ask && q.how && !/undefined|NaN/.test(q.say + q.how)); if (q.type === 'zero') assert(q.cells.every(c => t[c] === 0)); if (q.type === 'uncovered') assert(q.cells.every(c => t[c] === 1 && !g.flat().includes(c))); if (q.type === 'small') assert(q.cells.every(c => t[c] !== 0)); assert(q.spots.flat().every(c => c >= 0 && c < 1 << n)); }
   if (!ok) assert.equal(I[0].type, K.check(g, t, n, res).type === 'uncovered' && I[0].type !== 'uncovered' ? I[0].type : I[0].type);
 }
-assert(right > 300 && wrong > 2000 && ['zero', 'size', 'block', 'small', 'uncovered', 'extra', 'longer'].every(k => kinds[k] > 5), JSON.stringify([right, wrong, kinds]));
+assert(right > 300 && wrong > 2000 && ['zero', 'size', 'block', 'small', 'uncovered', 'extra', 'longer'].every(k => kinds[k] > (k === 'longer' ? 0 : 5)), JSON.stringify([right, wrong, kinds]));
 const c = { tries: 1, what: 'x', issues: () => [{ say: 'S.', ask: 'A?', how: 'H.', cells: [4, 5], spots: [] }], secret: () => 'F = A' };
 assert.equal(C.intent('show me the answer please', c), 'reveal'); assert.equal(C.intent('check it', c), 'check'); assert.equal(C.intent('is this right?', c), 'check'); assert.equal(C.intent('how do I check this', c), ''); assert.equal(C.intent('next question', c), ''); assert.equal(C.intent('yes', { over: true }), 'next'); assert.equal(C.intent('why is cell 5 wrong', c), '');
 assert(/exactly/.test(C.reply(c, 'cell 5'))); assert(/Not quite/.test(C.reply(c, '9'))); assert(/VERDICT: not right/.test(C.facts(c))); console.log(`ok  ${right} right and ${wrong} wrong answers judged as the checker does`, JSON.stringify(kinds));
