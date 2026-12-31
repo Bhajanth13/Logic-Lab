@@ -1,0 +1,4 @@
+/* The name listener: silence, noise and tones must never wake her, at any sample rate, and it must be quick. */
+globalThis.KikiName = require('../js/kikiname.js'); const W = require('../js/kikiwake.js'), assert = require('assert'); let hits = 0, ms = 0;
+for (const rate of [16000, 44100, 48000]) for (const f of [() => 0, () => (Math.random() - .5) * .3, t => .3 * Math.sin(1256 * t), t => .3 * Math.sin(1256 * t) * (Math.sin(20 * t) > 0 ? 1 : 0), t => (t % .4 < .02 ? .5 * (Math.random() - .5) : 0)]) { const s = W.spotter(rate, () => hits++), t0 = Date.now(); for (let i = 0; i < rate * 8 / 1024; i++) s.push(Float32Array.from({ length: 1024 }, (_, j) => f((i * 1024 + j) / rate))); ms += Date.now() - t0; }
+assert.equal(hits, 0); assert(ms / 120000 < .35, 'too slow'); console.log(`ok  nothing but a voice wakes her; ${(ms / 1200).toFixed(1)}% of one processor`);

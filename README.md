@@ -38,7 +38,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 
 ## Kiki, the guide
 
-A small K-shaped character that walks over the page, points at things and talks. Say "Hey Kiki", press the character, or type. She opens pages, topics and lab programs, puts a question into the solver, explains each group, and finds the first wrong point of a lab circuit. These work without the internet when typed. In Practice, and in Solve under "I group", she checks the answer: she circles every mistake, says what is wrong and how to correct it, and talks with the student until the answer is right. The mistakes themselves come from the exact checker in `js/core.js` and `js/coach.js`, so a right answer is never called wrong.
+A small K-shaped character that walks over the page, points at things and talks. Say "Hey Kiki", press the character, or type. On a phone, one press starts listening and a second press opens the chat. She opens pages, topics and lab programs, puts a question into the solver, explains each group, and finds the first wrong point of a lab circuit. These work without the internet when typed. In Practice, and in Solve under "I group", she checks the answer: she circles every mistake, says what is wrong and how to correct it, and talks with the student until the answer is right. The mistakes themselves come from the exact checker in `js/core.js` and `js/coach.js`, so a right answer is never called wrong.
 
 Kiki is also a lab instructor. Ask her to "build a mod 6 counter" or any other circuit made from the ideas of the lab manual, and she puts it on the 3D kit wire by wire, with the reason for each part and a test of every output. `js/maker.js` turns a circuit into ICs, pins and wires and tests it on the simulated kit before it is shown; Gemini plans only the circuits that are not known there. `js/atlas.js` lists every part of the website and of the 3D kit, so she knows what "the blue holder" is and where to find it.
 
@@ -47,7 +47,7 @@ Her voice is read by a Google live speech model, with four voices and a mood for
 - **One key for each person:** on the first visit a card shows three pictures of how to make a free key in Google AI Studio, and takes it with one button. It stays in that browser. The card can be skipped.
 - **One key for everyone:** run `server/relay.js` as a Cloudflare Worker, keep the key there as a secret, and put the Worker's address into `RELAY` in `js/kikibrain.js`. Never put a key in this repository.
 
-Google's terms ask that people who use the Gemini API are 18 or over, and on the free plan Google may use the questions to improve its products. She listens through the speech service of the browser. Where that does not start, as on some phones, she records short clips of speech herself and Gemini writes them down with the same key; silence is never sent.
+Google's terms ask that people who use the Gemini API are 18 or over, and on the free plan Google may use the questions to improve its products. On a computer she listens through the speech service of the browser. On a phone a small neural network in the website (`js/kikiwake.js`, 16 KB of weights in `js/kikiname.js`) hears "Hey Kiki" on the device itself, without the internet. Only what is said after the name is recorded, and Gemini writes it down with the same key. Other talk never leaves the phone.
 
 ## Run it
 
@@ -109,4 +109,4 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 
 ## Third-party parts
 
-Three.js 0.180 (MIT) and the IBM Plex fonts (SIL Open Font License). Their licences are in `js/vendor` and `fonts`.
+Three.js 0.180 (MIT) and the IBM Plex fonts (SIL Open Font License). Their licences are in `js/vendor` and `fonts`. The "Hey Kiki" listener was trained on synthetic speech from Kokoro (Apache 2.0) and eSpeak NG, public domain recordings of the Mycroft community, and the Free Spoken Digit Dataset (CC BY-SA 4.0).

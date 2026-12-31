@@ -8,9 +8,10 @@
   /* ---------- Cutting speech out of the sound ---------- */
   /* Feed it blocks of samples. It calls `start` when speech begins and `clip` with the whole sentence when it ends. */
   function cutter(rate, on) {
-    let floor = .004, pre = [], preLen = 0, buf = null, len = 0, loud = 0, voiced = 0, quiet = 0, skip = false;
-    const reset = () => { pre = []; preLen = 0; buf = null; len = loud = voiced = quiet = 0; };
-    return { reset, push(b, longest) {
+    let floor = .004, pre = [], preLen = 0, buf = null, len = 0, loud = 0, voiced = 0, quiet = 0, skip = false, name = -1;
+    const reset = () => { pre = []; preLen = 0; buf = null; len = loud = voiced = quiet = 0; name = -1; };
+    /* `mark` remembers where in this sentence her name was heard. */
+    return { reset, mark() { name = buf ? len : -1; return !!buf; }, push(b, longest) {
       let s = 0; for (let i = 0; i < b.length; i++) s += b[i] * b[i]; const rms = Math.sqrt(s / b.length), dt = b.length / rate, hot = rms > Math.max(.007, floor * (buf ? 2 : 2.8));
       if (on.level) on.level(rms); floor = Math.min(.05, hot ? floor * (1 + .06 * dt) : floor + (rms - floor) * Math.min(1, dt * 2));
       if (skip) { quiet = hot ? 0 : quiet + dt; if (quiet > .6) { skip = false; quiet = 0; } return; }
@@ -21,7 +22,7 @@
       buf.push(b); len += b.length; if (hot) { voiced += dt; quiet = 0; } else quiet += dt;
       const long = len / rate > (longest || 12); if (quiet < (voiced < .9 ? .45 : .6) && !long) return;
       while (quiet > .2 && buf.length > 1) { const q = buf.pop(); len -= q.length; quiet -= q.length / rate; }
-      const all = new Float32Array(len); let at = 0; for (const q of buf) { all.set(q, at); at += q.length; } const good = voiced > .22; reset(); skip = long; if (long) floor = Math.min(.05, floor * 1.5); on.clip(good ? all : null);
+      const all = new Float32Array(len); let at = 0; for (const q of buf) { all.set(q, at); at += q.length; } const good = voiced > .22, named = name; reset(); skip = long; if (long) floor = Math.min(.05, floor * 1.5); on.clip(good ? all : null, named);
     } };
   }
   /* A voice hums at 75 to 400 Hz. Knocks, fans and rustling do not, and are never sent. */
@@ -72,10 +73,11 @@
     try {
       if (!ctx || ctx.state === 'closed') { ctx = new (root.AudioContext || root.webkitAudioContext)(); ready = null; }
       if (!ready) { const u = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' })); ready = ctx.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); } await ready;
-      const src = ctx.createMediaStreamSource(s), tap = new AudioWorkletNode(ctx, 'kk-tap'), cut = cutter(ctx.sampleRate, on); let live = true;
-      tap.port.onmessage = e => { if (live) cut.push(e.data, longest()); }; src.connect(tap); tap.connect(ctx.destination); if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      const src = ctx.createMediaStreamSource(s), tap = new AudioWorkletNode(ctx, 'kk-tap'), cut = cutter(ctx.sampleRate, on), past = [], /* A knock or a fan is never her name: there must be a voice in the last second. */
+        spot = on.name && root.KikiWake ? root.KikiWake.spotter(ctx.sampleRate, () => { const n = past.reduce((a, q) => a + q.length, 0), x = new Float32Array(n); let at = 0; past.forEach(q => { x.set(q, at); at += q.length; }); if (voice(x, ctx.sampleRate) >= .14 && on.name()) cut.mark(); }) : null; let live = true;
+      tap.port.onmessage = e => { if (!live) return; if (spot && on.wanted()) { past.push(e.data); if (past.length * 1024 > ctx.sampleRate * 1.2) past.shift(); spot.push(e.data); } if (live) cut.push(e.data, longest()); }; src.connect(tap); tap.connect(ctx.destination); if (ctx.state !== 'running') ctx.resume().catch(() => {});
       s.getTracks().forEach(t => { t.onended = () => { if (live && on.lost) on.lost(); }; });
-      return { ctx, rate: ctx.sampleRate, close() { live = false; tap.port.onmessage = null; try { src.disconnect(); tap.disconnect(); } catch (_) { /* already apart */ } end(); } };
+      return { ctx, spot, rate: ctx.sampleRate, close() { live = false; tap.port.onmessage = null; try { src.disconnect(); tap.disconnect(); } catch (_) { /* already apart */ } end(); } };
     } catch (e) { ready = null; end(); throw e; }
   }
   const wake = () => { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); };
