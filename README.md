@@ -45,7 +45,7 @@ Her voice is read by a Google live speech model, with four voices and a mood for
 - **One key for each person:** on the first visit a card shows three pictures of how to make a free key in Google AI Studio, and takes it with one button. It stays in that browser. The card can be skipped.
 - **One key for everyone:** run `server/relay.js` as a Cloudflare Worker, keep the key there as a secret, and put the Worker's address into `RELAY` in `js/kikibrain.js`. Never put a key in this repository.
 
-Google's terms ask that people who use the Gemini API are 18 or over, and on the free plan Google may use the questions to improve its products. Listening needs Chrome or Edge.
+Google's terms ask that people who use the Gemini API are 18 or over, and on the free plan Google may use the questions to improve its products. She listens through the speech service of the browser. Where that does not start, as on some phones, she records short clips of speech herself and Gemini writes them down with the same key; silence is never sent.
 
 ## Run it
 

@@ -166,5 +166,5 @@ Perform it, do not recite it. Talk as you would to one student sitting beside yo
     const fact = !/\b(circuit|draw|table|example|difference|vs|versus|why|how)\b/.test(t) && FACTS.find(([re]) => re.test(t)); if (fact) return ok(fact[1]);
     return null;
   }
-  const api = { RELAY, MODELS, LANGS, PAGES, SPOTS, SCHEMA, lang, written, about, woken, rules, read, body, ask, local, solveOf, flat, Trouble, MOODS, moodOf, LIVE, LIVE_URL, VOICES, voice, setup, line }; root.KikiBrain = api; if (typeof module !== 'undefined') module.exports = api;
+  const api = { API, RELAY, MODELS, LANGS, PAGES, SPOTS, SCHEMA, lang, written, about, woken, rules, read, body, ask, local, solveOf, flat, Trouble, MOODS, moodOf, LIVE, LIVE_URL, VOICES, voice, setup, line }; root.KikiBrain = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

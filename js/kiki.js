@@ -218,37 +218,71 @@
   const quiet = () => { const on = playing.size || (line && line.on); talking++; if (on) hangUp(); if (synth) synth.cancel(); body.classList.remove('talk'); };
 
   /* ---------- Her ears ---------- */
+  const BLOCKED = 'The microphone is blocked. Tap the icon beside the web address, allow the microphone, then turn on Hey Kiki again.';
   const SR = root.SpeechRecognition || root.webkitSpeechRecognition; let rec = null, ear = 'off', shut = 0, turn = 0, fails = 0, denied = false;
-  const wants = () => SR && !denied && !doc.hidden && !shut && (ear === 'turn' || me.wake);
-  function earsShut() { shut = 1; if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* already closed */ } } state(); }
+  /* Two ways to hear: the browser's speech service (`rec`), and her own ears (`mic`, kikiears.js) where that service does not start. */
+  const E = root.KikiEars, WEEK = 6048e5, CLIPS = 200; let mic = null, opening = false, age = 0, speaking = false, queue = [], writing = false, proved = false, silent = 0, nap = 0;
+  const own = () => E.able() && (!SR || Date.now() - (me.ears || 0) < WEEK), can = () => !!SR || E.able(), today = () => new Date().toDateString(), spent = () => me.clips && me.clips.d === today() && me.clips.n >= CLIPS;
+  const wants = () => can() && !denied && !doc.hidden && !shut && (ear === 'turn' || (me.wake && !(own() && spent())));
+  function micOff() { age++; queue = []; speaking = false; if (mic) { mic.close(); mic = null; } }
+  function earsShut() { shut = 1; micOff(); if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* already closed */ } } state(); }
   function earsOpen() { shut = 0; listen(); }
   /* What she hears, in the settings, so that anyone can see whether the microphone works. */
   let line2 = ''; const ears = t => { line2 = t; const e = card && $('[data-heard]', card); if (e) { e.textContent = t; e.hidden = !t || !me.wake; } };
   /* The words of one session as one line. Phones send every guess as a finished result that repeats the words before it, so a longer guess takes the place of the shorter one. */
   function joined(results, from, k) { let out = [], n = results.length; for (let i = from; i < n; i++) { const q = results[i], t = ((i === n - 1 && q[k]) || q[0]).transcript.trim(); if (!t) continue; const low = t.toLowerCase(), last = out.length ? out[out.length - 1].toLowerCase() : ''; if (last && (low.startsWith(last) || (last.startsWith(low.slice(0, Math.max(4, low.length - 4))) && low.length >= last.length - 4))) out[out.length - 1] = t; else out.push(t); } return out.join(' ').slice(-220); }
   function listen() {
-    state(); if (rec || !wants()) return; const r = rec = new SR(), t0 = Date.now(), phoneEars = /android|iphone|ipad/i.test(navigator.userAgent); r.lang = B.lang(me.lang).tag; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
+    state(); if (rec || mic || !wants()) return; if (own()) return listen2(); const r = rec = new SR(), t0 = Date.now(), phoneEars = /android|iphone|ipad/i.test(navigator.userAgent); r.lang = B.lang(me.lang).tag; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
     let from = 0, len = 0, wait4 = 0, now = null, err = '';
     /* The sentence is over when no new words come for a moment. */
     const act = () => { clearTimeout(wait4); if (!now || rec !== r && rec) return; const q = now; now = null; from = len; if (q.turn) { if (ear === 'turn' && q.t) heard(q.t); } else if (q.t) heard(q.t); else called2(); };
-    r.onstart = () => ears('Listening. Say “Hey Kiki”.');
+    /* Some phones never answer the start at all: no sound, no error. The question for permission may still be open, so that one is waited for. */
+    let up = false; const look = async n => { if (rec !== r || up) return; if (n < 20 && await allowed() === 'prompt') return setTimeout(look, 1000, n + 1); if (rec === r && !up) swap(); }; setTimeout(look, 2500, 0);
+    r.onstart = () => { up = true; ears('Listening. Say “Hey Kiki”.'); };
     r.onresult = e => {
-      if (rec !== r) return; len = e.results.length; const last = e.results[len - 1], all = [...Array(Math.max(1, last.length)).keys()].map(k => joined(e.results, from, k)).filter(Boolean); if (!all.length) return; fails = 0; ears(`Heard: “${all[0].slice(-60)}”`);
+      if (rec !== r) return; up = proved = true; len = e.results.length; const last = e.results[len - 1], all = [...Array(Math.max(1, last.length)).keys()].map(k => joined(e.results, from, k)).filter(Boolean); if (!all.length) return; fails = 0; ears(`Heard: “${all[0].slice(-60)}”`);
       if (ear === 'turn') { const w = B.woken(all[0]); now = { turn: true, t: w === null ? all[0] : w }; if (now.t) hearing(now.t); }
       else { const w = all.map(B.woken).find(x => x !== null); if (w === undefined) return; body.classList.add('perk'); now = { t: w }; if (w) hearing(w); }
       clearTimeout(wait4); wait4 = setTimeout(act, phoneEars || !last.isFinal ? (now.t ? 1100 : 900) : now.t ? 250 : 500);
     };
-    r.onerror = e => { err = e.error; if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; me.wake = false; keep(); ear = 'off'; paint(); note('The microphone is blocked. Tap the icon beside the web address, allow the microphone, then turn on Hey Kiki again.'); } else if (err === 'audio-capture') { me.wake = false; ear = 'off'; keep(); paint(); note('No microphone was found. You can type to me.'); } };
-    r.onend = () => { act(); if (rec === r) rec = null; body.classList.remove('perk'); const quick = Date.now() - t0 < 1500 && !len; fails = err === 'network' ? fails + 2 : quick ? fails + 1 : 0; if (fails > 5) ears(err === 'network' ? 'The browser’s speech service does not answer. Check the internet, or use Chrome.' : 'The microphone keeps closing. Close other apps that use it.'); if (wants()) setTimeout(listen, Math.min(8000, 250 + fails * 500)); else state(); };
+    r.onerror = async e => { err = e.error; if (/service-not-allowed|language-not-supported/.test(err) || (err === 'not-allowed' && await allowed() === 'granted')) { if (E.able()) return swap(); } if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; me.wake = false; keep(); ear = 'off'; paint(); note(BLOCKED); } else if (err === 'audio-capture') { me.wake = false; ear = 'off'; keep(); paint(); note('No microphone was found. You can type to me.'); } };
+    r.onend = () => { act(); if (rec === r) rec = null; body.classList.remove('perk'); const quick = Date.now() - t0 < 1500 && !len; fails = err === 'network' ? fails + 2 : quick ? fails + 1 : 0; if (fails > 3 && err !== 'no-speech' && navigator.onLine !== false && E.able() && rec === null && wants()) return swap(); if (fails > 5) ears(err === 'network' ? 'The browser’s speech service does not answer. Check the internet, or use Chrome.' : 'The microphone keeps closing. Close other apps that use it.'); if (wants()) setTimeout(listen, Math.min(8000, 250 + fails * 500)); else state(); };
     try { r.start(); } catch (_) { rec = null; ears('Tap anywhere to start listening.'); }
   }
+  const allowed = async () => { try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch (_) { return ''; } };
+  /* The speech service does not work here, so she uses her own ears from now on, and tries the service again after a week. */
+  function swap() {
+    const r = rec; rec = null; if (r) try { r.abort(); } catch (_) { /* never opened */ } if (!E.able()) return ears('This browser’s speech service does not start. Try Chrome.');
+    me.ears = Date.now(); fails = 0; keep(); if (pane === 'set' && open) paint(); if (ear === 'turn') { const go = !!me.key; endTurn(); if (go) return startTurn(12000); } listen();
+  }
+  const NEEDKEY = 'This browser’s speech service does not start. Add your free AI key and I can listen without it.';
+  async function listen2() {
+    if (opening) return; if (!me.key) { ears(NEEDKEY); if (ear === 'turn') { endTurn(); note(NEEDKEY); } return; }
+    opening = true; let m = null; try { m = await E.open({ start: () => { speaking = true; if (ear === 'turn') { clearTimeout(turn); body.classList.add('perk'); } }, clip, lost: () => { micOff(); setTimeout(listen, 600); } }, () => ear === 'turn' ? 15 : 8); }
+    catch (e) { opening = false; if (e.name === 'NotAllowedError') { denied = true; me.wake = false; ear = 'off'; keep(); paint(); note(BLOCKED); } else if (e.name === 'NotFoundError') { me.wake = false; ear = 'off'; keep(); paint(); note('No microphone was found. You can type to me.'); } else { ears('The microphone is busy. Close other apps that use it.'); if (++fails < 8) setTimeout(listen, 1000 * fails); } return; }
+    opening = false; if (!wants() || mic) return m.close(); mic = m; fails = 0; const tell2 = () => { if (mic === m) ears(m.ctx.state === 'running' ? 'Listening. Say “Hey Kiki”.' : 'Tap anywhere to start listening.'); }; m.ctx.onstatechange = tell2; tell2(); state();
+  }
+  const again = () => { if (ear !== 'turn') return; clearTimeout(turn); turn = setTimeout(turnOver, 7000); };
+  /* One spoken clip. Clips wait in line, so "Hey Kiki" and the order after a short breath both count. */
+  async function clip(x) {
+    speaking = false; body.classList.remove('perk'); if (!x) return again(); queue.push(x); if (queue.length > 3) queue.shift(); if (writing) return; writing = true;
+    try { while (queue.length && mic) {
+      const q = queue.shift(), was = age, asking = ear === 'turn'; if (!asking) { if (Date.now() < nap) continue; if (!me.clips || me.clips.d !== today()) me.clips = { d: today(), n: 0 }; me.clips.n++; keep(); if (spent()) ears('Hey Kiki has reached its limit for today. Use the microphone button.'); }
+      clearTimeout(asking ? turn : 0); if (asking) bubbleText('…', true); const a = await E.write({ key: me.key, data: E.b64(E.wav(q, mic.rate)), lang: B.lang(me.lang).name }); if (was !== age) continue;
+      if (a.why) { const t = WHY[a.why] || WHY.busy; ears(t); if (a.why === 'limit') nap = Date.now() + 60000; if (asking) { endTurn(); if (!me.wake) earsStop(); note(t); } continue; }
+      if (!a.t) { again(); continue; } ears(`Heard: “${a.t.slice(-60)}”`); const w = B.woken(a.t);
+      if (ear === 'turn') { const t = w === null ? a.t : w; if (t) { queue = []; hearing(t); heard(t); } else again(); }
+      else if (w) { queue = []; heard(w); } else if (w === '') { if (queue.length || speaking) { halt(); bubbleText(B.lang(me.lang).yes); startTurn(9000); } else called2(); }
+    } } finally { writing = false; if (!wants()) micOff(); }
+  }
   /* Some phones open the microphone only after a tap. */
-  addEventListener('pointerup', () => { if (me.wake && !rec && card) setTimeout(listen, 60); }, { passive: true });
+  addEventListener('pointerup', () => { if (mic) E.wake(); if (me.wake && !rec && !mic && card) setTimeout(listen, 60); }, { passive: true });
   const hearing = t => { bubbleText(t, true); if (box) box.value = t; };
   function heard(t) { endTurn(); if (box) box.value = ''; const w = String(t).trim(); if (w) ask(w, true); }
   function endTurn() { clearTimeout(turn); ear = 'off'; body.classList.remove('perk'); state(); }
-  function startTurn(ms) { if (!SR) return note('This browser cannot listen. Chrome and Edge can. You can type to me.'); denied = false; ear = 'turn'; clearTimeout(turn); turn = setTimeout(() => { if (ear === 'turn') { endTurn(); if (!me.wake) earsStop(); if (!busy && !open) hush(); } }, ms || 9000); fails = 0; listen(); state(); }
-  const earsStop = () => { if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* closed */ } } state(); };
+  function turnOver() { if (ear !== 'turn') return; const deaf = rec && !proved && ++silent > 1 && me.key; endTurn(); if (deaf) return swap(); if (!me.wake) earsStop(); if (!busy && !open) hush(); }
+  function startTurn(ms) { if (!can()) return note('This browser cannot listen. Chrome and Edge can. You can type to me.'); denied = false; ear = 'turn'; clearTimeout(turn); turn = setTimeout(turnOver, ms || 9000); fails = 0; listen(); state(); }
+  const earsStop = () => { micOff(); if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* closed */ } } state(); };
   async function called2() { halt(); const id = ++run; bubbleText(B.lang(me.lang).yes); await speak(B.lang(me.lang).yes, me.lang, id); if (id === run) startTurn(9000); }
 
   /* ---------- Talking ---------- */
@@ -290,14 +324,14 @@
   function paintList() { if (!list || pane !== 'chat') return; list.innerHTML = (chat.length ? '' : `<div class="kk-hi"><div class="kk-big">${SVG}</div><b>Hi, I am Kiki</b><p>Ask me anything about digital electronics or this website.</p></div>`) + chat.map((m, i) => `<div class="kk-msg ${m.me ? 'me' : ''}" dir="auto"><span>${esc(m.t)}</span><time>${time(m.at)}</time>${m.yes && i === chat.length - 1 && asked ? '<div class="kk-yes"><button type="button" data-k="yes">Yes</button><button type="button" data-k="no">No</button></div>' : ''}</div>`).join('') + (chat.length < 3 ? `<div class="kk-try">${SR && !me.wake ? `<button type="button" class="kk-hey" data-k="hey">${pic('mic')}Turn on “Hey Kiki”</button>` : ''}${(TRY[X.page()] || ['Open the lab', 'What is a K-map?', 'Solve 0, 2, 5, 7']).map(t => `<button type="button" data-try="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''); list.scrollTop = list.scrollHeight; }
   function paint() {
     const set = pane === 'set'; card.innerHTML = `<header>${set ? `<button type="button" class="kk-i" data-k="back" aria-label="Back to the chat">${pic('back')}</button>` : `<span class="kk-av">${SVG}</span>`}<div><b>${set ? 'Kiki’s settings' : 'Kiki'}</b><small data-st></small></div>${set ? '' : `<button type="button" class="kk-i" data-k="voice" aria-pressed="${me.voice}" aria-label="Kiki’s voice" title="Voice">${pic(me.voice ? 'on' : 'off')}</button><button type="button" class="kk-i" data-k="set" aria-label="Kiki’s settings" title="Settings">${pic('gear')}</button>`}<button type="button" class="kk-i" data-k="x" aria-label="Close the chat">${pic('x')}</button></header>
-      ${set ? `<div class="kk-set"><label class="kk-row"><span><b>Listen for “Hey Kiki”</b><small>${SR ? 'The microphone stays on while this website is open. The browser may send the sound to its speech service.' : 'This browser cannot listen. Use Chrome or Edge.'}</small><em class="kk-heard" data-heard ${me.wake && line2 ? '' : 'hidden'}>${esc(line2)}</em></span><input type="checkbox" role="switch" data-k="wake" ${me.wake ? 'checked' : ''} ${SR ? '' : 'disabled'}></label>
+      ${set ? `<div class="kk-set"><label class="kk-row"><span><b>Listen for “Hey Kiki”</b><small>${!can() ? 'This browser cannot listen. Use Chrome or Edge.' : own() ? 'The microphone stays on while this website is open. Short clips of speech near you go to Google to look for “Hey Kiki”.' : 'The microphone stays on while this website is open. The browser may send the sound to its speech service.'}</small><em class="kk-heard" data-heard ${me.wake && line2 ? '' : 'hidden'}>${esc(line2)}</em></span><input type="checkbox" role="switch" data-k="wake" ${me.wake ? 'checked' : ''} ${can() ? '' : 'disabled'}></label>
         <label class="kk-row"><span><b>Language I speak</b><small>Kiki hears and answers in it. You can type in any language.</small></span><select data-k="lang">${B.LANGS.map(l => `<option value="${l.id}" ${l.id === me.lang ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>
         <div class="kk-voices" role="radiogroup" aria-label="Voice"><b>Voice</b><div>${B.VOICES.map(v => `<button type="button" role="radio" data-who="${v.id}" aria-checked="${v.id === me.who}"><span>${pic('on')}</span><b>${v.name}</b><small>${v.kind}, ${v.man ? 'male' : 'female'}</small></button>`).join('')}</div>${me.key ? '' : '<small>Add the key below for the natural voices. Without it, the voice of this device is used.</small>'}</div>
         ${B.RELAY ? '<p class="kk-fine">Questions are answered by Google Gemini. Do not write private things here.</p>' : `<form class="kk-key" data-key><b>AI brain: Google Gemini, free</b>${me.key ? `<div class="kk-has"><span>Your key is saved on this device</span><button type="button" data-k="unkey">Remove</button></div><dl class="kk-models"><dt>Answers</dt><dd data-model>${title(me.model || B.MODELS[0])}</dd><dt>Voice</dt><dd data-live>${title(me.live || B.LIVE[0])}</dd></dl>` : `<button type="button" class="kk-how" data-k="how">Show me how to get a key</button><div class="kk-in"><input type="password" name="kk" autocomplete="off" spellcheck="false" aria-label="Google Gemini key" placeholder="Paste the key"><button type="submit">Save</button></div>`}<p class="kk-fine">For ages 18 and over. The key stays in this browser and goes only to Google. On the free plan Google may read questions to improve its products, so do not write private things.</p></form>`}</div>`
         : `<div class="kk-list" role="log" aria-live="polite"></div><form class="kk-in" data-ask><input type="text" name="q" autocomplete="off" enterkeyhint="send" maxlength="500" aria-label="Message to Kiki" placeholder="Ask Kiki" dir="auto"><button type="button" data-k="mic" aria-label="Speak">${pic('mic')}</button><button type="submit" aria-label="Send">${pic('send')}</button></form>`}`;
     list = $('.kk-list', card); box = $('[name=q]', card); paintList(); state();
   }
-  function state() { if (!card) return; const s = $('[data-st]', card), m = $('[data-k=mic]', card), hear = ear === 'turn'; body.classList.toggle('ears', me.wake && !denied || hear); body.classList.toggle('listen', hear); if (s) s.textContent = pane === 'set' ? (brain() ? 'AI is ready' : 'AI is not set up') : body.classList.contains('think') ? 'Thinking' : hear ? 'Listening' : busy ? 'Talking' : me.wake && SR ? 'Say “Hey Kiki”' : 'Your guide'; if (m) { m.classList.toggle('on', hear || busy); m.innerHTML = pic(busy ? 'stop' : 'mic'); m.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } }
+  function state() { if (!card) return; const s = $('[data-st]', card), m = $('[data-k=mic]', card), hear = ear === 'turn'; body.classList.toggle('ears', me.wake && !denied || hear); body.classList.toggle('listen', hear); if (s) s.textContent = pane === 'set' ? (brain() ? 'AI is ready' : 'AI is not set up') : body.classList.contains('think') ? 'Thinking' : hear ? 'Listening' : busy ? 'Talking' : me.wake && can() ? 'Say “Hey Kiki”' : 'Your guide'; if (m) { m.classList.toggle('on', hear || busy); m.innerHTML = pic(busy ? 'stop' : 'mic'); m.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } }
 
   /* The key guide: on the first visit, and whenever an answer needs the key. */
   const guide = () => { show(false); root.KikiKey.guide({ dlg: X.dlg, me, keep, face: SVG, point: f => { if (!busy && !phone.matches) pointTo(f); }, closed: () => { if (!busy) goHome(); }, awake: () => { pane = 'chat'; paint(); halt(); const id = ++run; busy = true; cur = 'en'; tell('Thank you! My AI brain is awake. Ask me anything about digital electronics.', id, 'en', 'excited').then(() => { if (id !== run) return; busy = false; state(); goHome(); }); } }); };
