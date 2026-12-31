@@ -24,6 +24,16 @@
       const all = new Float32Array(len); let at = 0; for (const q of buf) { all.set(q, at); at += q.length; } const good = voiced > .22; reset(); skip = long; if (long) floor = Math.min(.05, floor * 1.5); on.clip(good ? all : null);
     } };
   }
+  /* A voice hums at 75 to 400 Hz. Knocks, fans and rustling do not, and are never sent. */
+  function voice(x, rate) {
+    const k = Math.max(1, Math.round(rate / 8000)), n = Math.floor(x.length / k), y = new Float32Array(n), hz = rate / k; for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < k; j++) s += x[i * k + j]; y[i] = s / k; }
+    const W = Math.round(hz * .03), lo = Math.floor(hz / 400), hi = Math.ceil(hz / 75); let good = 0;
+    for (let a = 0; a + W + hi < n; a += Math.round(hz * .02)) { let e = 0; for (let i = 0; i < W; i++) e += y[a + i] ** 2; if (Math.sqrt(e / W) < .006) continue; let top = 0; for (let L = lo; L <= hi; L++) { let m = 0, f = 1e-9; for (let i = 0; i < W; i++) { m += y[a + i] * y[a + i + L]; f += y[a + i + L] ** 2; } const r = m / Math.sqrt(e * f); if (r > top) top = r; } if (top > .72) good++; }
+    return good * .02;
+  }
+  /* Words that cannot have been said: more than a mouth can say in the time, or her own last line coming back. */
+  const words = t => String(t).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+  function real(t, seconds, own) { const w = words(t); if (!w.length || t.length > 12 + seconds * 26 || /write down|recording/i.test(t)) return false; if (own && w.length > 2) { const o = new Set(words(own)); if (w.filter(q => o.has(q)).length / w.length > .8) return false; } return true; }
   /* 16-bit mono sound at 16 kHz with its file header. */
   function wav(x, rate) {
     const k = rate / RATE, n = Math.floor(x.length / k), v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -35,7 +45,7 @@
   const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
 
   /* ---------- Writing it down ---------- */
-  const RULE = 'You write down speech. Reply with only the words that are spoken in the recording, in the language and script of the speaker, and nothing else. Never answer, translate or explain. The speaker may call a helper named Kiki by saying "Hey Kiki", and may talk about digital electronics: K-map, minterm, prime implicant, NAND, NOR, multiplexer, lab. Write such a word only if it is really spoken. If no words are spoken, reply with a single hyphen.';
+  const RULE = 'You write down speech. Reply with only the words that are spoken in the recording, in the language and script of the speaker, and nothing else. Never answer, translate or explain. Never guess: write only what you clearly hear. If there is only noise, music, breathing, a far voice, or nothing you can make out, reply with a single hyphen.';
   const body = (data, lang) => ({ systemInstruction: { parts: [{ text: RULE }] }, contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data } }, { text: `Write down the words. The speaker most likely uses ${lang} or English.` }] }], generationConfig: { temperature: 0, maxOutputTokens: 600 } });
   const clean = t => { t = String(t || '').replace(/\s+/g, ' ').replace(/^["“'\s]+|["”'\s]+$/g, '').trim(); return /[\p{L}\p{N}]/u.test(t) ? t.slice(0, 300) : ''; };
   let good = '';
@@ -69,5 +79,5 @@
     } catch (e) { ready = null; end(); throw e; }
   }
   const wake = () => { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); };
-  const api = { able, open, write, cutter, wav, b64, body, clean, wake }; root.KikiEars = api; if (typeof module !== 'undefined') module.exports = api;
+  const api = { able, open, write, cutter, voice, real, wav, b64, body, clean, wake }; root.KikiEars = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -7,7 +7,9 @@
     const n = re => (String(t).match(re) || []).length, latin = n(/\p{Script=Latin}/gu), arab = n(/\p{Script=Arabic}/gu), num = n(/\p{Nd}/gu), rest = n(/[\p{L}\p{M}]/gu) - latin - arab;
     return latin / 13 + arab / 9 + Math.max(0, rest) / 11.5 + num * .32 + n(/[.!?।,]\s/g) * .16;
   }
-  const MOST = 1.35, rateFor = slow => Math.max(1, Math.min(MOST, slow || 1));
+  const MOST = 1.8, SPEED = { normal: 1, fast: 1.2, max: 1.42 };
+  /* `slow` is how slowly she talks by herself. Before that is known, a little slow is assumed. */
+  const rateFor = (slow, speed) => Math.max(1, Math.min(MOST, Math.max(.9, slow || 1.15) * (SPEED[speed] || 1)));
   /* The next rate, from how long the last line really took. One odd line does not change much. */
   const learn = (old, text, seconds) => { const w = normal(text); if (w < 1.6 || !(seconds > 0)) return old || 1; const now = Math.max(.7, Math.min(1.8, seconds / w)); return old ? old * .5 + now * .5 : now; };
 
@@ -31,5 +33,5 @@
     }
     return { push(x) { buf = join(buf, gaps(x)); return run(false); }, end() { buf = join(buf, gaps(new Float32Array(0), true)); return run(true); }, get seconds() { return heard / hz; } };
   }
-  const api = { normal, rateFor, learn, pacer }; root.KikiPace = api; if (typeof module !== 'undefined') module.exports = api;
+  const api = { SPEED, normal, rateFor, learn, pacer }; root.KikiPace = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);
