@@ -187,6 +187,11 @@
       ws.binaryType = 'arraybuffer'; ws.onmessage = e => { let m; try { m = JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data)); } catch (_) { return; } if (m.setupComplete) { clearTimeout(T0); ok(); } if (m.goAway) l.turns = 99; if (m.serverContent && l.on) l.on(m.serverContent); }; });
     l.ready.catch(() => { if (line === l) { line = null; nth++; } try { ws.close(); } catch (_) { /* closed */ } }); return l.ready.then(() => l);
   }
+  /* Opens the line while the answer is still being made, so that her voice starts sooner. */
+  const warm = () => { if (!(me.voice && me.key && navigator.onLine !== false && Date.now() > resting && root.WebSocket)) return; call().then(l => { if (!l.on && !l.turns) { clearTimeout(l.idle); l.idle = setTimeout(() => { if (line === l && !l.on) hangUp(); }, 90000); } }).catch(() => 0); };
+  /* "I heard you": a tiny buzz on phones that can, a soft tick elsewhere. */
+  const TICK = /android/i.test(navigator.userAgent) && !!navigator.vibrate;
+  function buzz() { try { if (TICK) return navigator.vibrate(30); if (!me.voice || !ac || ac.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.setValueAtTime(880, t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .09); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .1); } catch (_) { /* only a signal */ } }
   /* True when the whole line was heard. Otherwise the voice of the device takes over. */
   async function perform(t, mood, mine) {
     const a = wake(); if (!a) return false; if (a.state !== 'running') await Promise.race([a.resume().catch(() => 0), wait(300)]); if (a.state !== 'running') return false;
@@ -235,15 +240,15 @@
     state(); if (rec || mic || !wants()) return; if (own()) return listen2(); const r = rec = new SR(), t0 = Date.now(), phoneEars = /android|iphone|ipad/i.test(navigator.userAgent); r.lang = B.lang(me.lang).tag; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
     let from = 0, len = 0, wait4 = 0, now = null, err = '';
     /* The sentence is over when no new words come for a moment. */
-    const act = () => { clearTimeout(wait4); if (!now || rec !== r && rec) return; const q = now; now = null; from = len; if (q.turn) { if (ear === 'turn' && q.t) heard(q.t); } else if (q.t) heard(q.t); else called2(); };
+    const act = () => { clearTimeout(wait4); if (!now || rec !== r && rec) return; const q = now; now = null; from = len; if (q.turn) { if (ear === 'turn' && q.t) { buzz(); heard(q.t); } } else if (q.t) { buzz(); heard(q.t); } else called2(); };
     /* Some phones never answer the start at all: no sound, no error. The question for permission may still be open, so that one is waited for. */
     let up = false; const look = async n => { if (rec !== r || up) return; if (n < 20 && await allowed() === 'prompt') return setTimeout(look, 1000, n + 1); if (rec === r && !up) swap(); }; setTimeout(look, 2500, 0);
     r.onstart = () => { up = true; ears('Listening. Say “Hey Kiki”.'); };
     r.onresult = e => {
-      if (rec !== r) return; up = proved = true; len = e.results.length; const last = e.results[len - 1], all = [...Array(Math.max(1, last.length)).keys()].map(k => joined(e.results, from, k)).filter(Boolean); if (!all.length) return; fails = 0; ears(`Heard: “${all[0].slice(-60)}”`);
+      if (rec !== r) return; up = proved = true; len = e.results.length; if (len <= from) from = 0; const last = e.results[len - 1], all = [...Array(Math.max(1, last.length)).keys()].map(k => joined(e.results, from, k)).filter(Boolean); if (!all.length) return; fails = 0; ears(`Heard: “${all[0].slice(-60)}”`);
       if (ear === 'turn') { const w = B.woken(all[0]); now = { turn: true, t: w === null ? all[0] : w }; if (now.t) hearing(now.t); }
       else { const w = all.map(B.woken).find(x => x !== null); if (w === undefined) return; body.classList.add('perk'); now = { t: w }; if (w) hearing(w); }
-      clearTimeout(wait4); wait4 = setTimeout(act, phoneEars || !last.isFinal ? (now.t ? 1100 : 900) : now.t ? 250 : 500);
+      clearTimeout(wait4); wait4 = setTimeout(act, phoneEars || !last.isFinal ? (now.t ? 850 : 600) : now.t ? 250 : 400);
     };
     r.onerror = async e => { err = e.error; if (/service-not-allowed|language-not-supported/.test(err) || (err === 'not-allowed' && await allowed() === 'granted')) { if (E.able()) return swap(); } if (err === 'not-allowed' || err === 'service-not-allowed') { denied = true; me.wake = false; keep(); ear = 'off'; paint(); note(BLOCKED); } else if (err === 'audio-capture') { me.wake = false; ear = 'off'; keep(); paint(); note('No microphone was found. You can type to me.'); } };
     r.onend = () => { act(); if (rec === r) rec = null; body.classList.remove('perk'); const quick = Date.now() - t0 < 1500 && !len; fails = err === 'network' ? fails + 2 : quick ? fails + 1 : 0; if (fails > 3 && err !== 'no-speech' && navigator.onLine !== false && E.able() && rec === null && wants()) return swap(); if (fails > 5) ears(err === 'network' ? 'The browser’s speech service does not answer. Check the internet, or use Chrome.' : 'The microphone keeps closing. Close other apps that use it.'); if (wants()) setTimeout(listen, Math.min(8000, 250 + fails * 500)); else state(); };
@@ -268,11 +273,11 @@
     speaking = false; body.classList.remove('perk'); if (!x) return again(); queue.push(x); if (queue.length > 3) queue.shift(); if (writing) return; writing = true;
     try { while (queue.length && mic) {
       const q = queue.shift(), was = age, asking = ear === 'turn'; if (!asking) { if (Date.now() < nap) continue; if (!me.clips || me.clips.d !== today()) me.clips = { d: today(), n: 0 }; me.clips.n++; keep(); if (spent()) ears('Hey Kiki has reached its limit for today. Use the microphone button.'); }
-      clearTimeout(asking ? turn : 0); if (asking) bubbleText('…', true); const a = await E.write({ key: me.key, data: E.b64(E.wav(q, mic.rate)), lang: B.lang(me.lang).name }); if (was !== age) continue;
+      clearTimeout(asking ? turn : 0); if (asking) { buzz(); bubbleText('…', true); warm(); } const a = await E.write({ key: me.key, data: E.b64(E.wav(q, mic.rate)), lang: B.lang(me.lang).name }); if (was !== age) continue;
       if (a.why) { const t = WHY[a.why] || WHY.busy; ears(t); if (a.why === 'limit') nap = Date.now() + 60000; if (asking) { endTurn(); if (!me.wake) earsStop(); note(t); } continue; }
       if (!a.t) { again(); continue; } ears(`Heard: “${a.t.slice(-60)}”`); const w = B.woken(a.t);
       if (ear === 'turn') { const t = w === null ? a.t : w; if (t) { queue = []; hearing(t); heard(t); } else again(); }
-      else if (w) { queue = []; heard(w); } else if (w === '') { if (queue.length || speaking) { halt(); bubbleText(B.lang(me.lang).yes); startTurn(9000); } else called2(); }
+      else if (w) { queue = []; buzz(); heard(w); } else if (w === '') called2();
     } } finally { writing = false; if (!wants()) micOff(); }
   }
   /* Some phones open the microphone only after a tap. */
@@ -283,29 +288,31 @@
   function turnOver() { if (ear !== 'turn') return; const deaf = rec && !proved && ++silent > 1 && me.key; endTurn(); if (deaf) return swap(); if (!me.wake) earsStop(); if (!busy && !open) hush(); }
   function startTurn(ms) { if (!can()) return note('This browser cannot listen. Chrome and Edge can. You can type to me.'); denied = false; ear = 'turn'; clearTimeout(turn); turn = setTimeout(turnOver, ms || 9000); fails = 0; listen(); state(); }
   const earsStop = () => { micOff(); if (rec) { const r = rec; rec = null; try { r.abort(); } catch (_) { /* closed */ } } state(); };
-  async function called2() { halt(); const id = ++run; bubbleText(B.lang(me.lang).yes); await speak(B.lang(me.lang).yes, me.lang, id); if (id === run) startTurn(9000); }
+  /* Only her name was called: a tick and "Yes?", and she listens at once. */
+  function called2() { halt(); buzz(); bubbleText(B.lang(me.lang).yes); warm(); startTurn(9000); }
 
   /* ---------- Talking ---------- */
   function add(t, mine, l, more) { chat.push(Object.assign({ me: !!mine, t, l: l || me.lang, at: Date.now() }, more)); file(); paintList(); }
   const say2 = (t, more) => { if (pane !== 'chat') { pane = 'chat'; paint(); } add(t, false, 'en', more); bubbleText(t); show(true); };
   const note = t => { add(t, false, 'en'); if (!open) { bubbleText(t); setTimeout(() => { if (!busy) hush(); }, 5000); } };
-  let cur = me.lang; async function tell(t, id, l, mood) { if (id !== run || !t) return; add(t, false, l || cur); bubbleText(t); await speak(t, l || cur, id, mood); }
+  /* She acts while she says her first line. `lead` is that line, and the next one waits for it. */
+  let cur = me.lang, lead = null; async function tell(t, id, l, mood) { if (id !== run || !t) return; if (lead) { await lead; if (id !== run) return; } add(t, false, l || cur); bubbleText(t); await speak(t, l || cur, id, mood); }
   const site = () => { const l = X.list(), n = q => B.flat(q).trim(); const all = [...l.labs.map(([id, name]) => ({ kind: 'lab', id, name })), ...l.topics.map(([id, name]) => ({ kind: 'topic', id, name })), ...l.decks.map(([id, name]) => ({ kind: 'deck', id, name }))];
     return { page: X.page(), topics: l.topics.map(q => q.join(' ')).join('; '), decks: l.decks.map(q => q.join(' ')).join('; '), labs: l.labs.map(q => q.join(' ')).join('; '), find: t => { const plain = q => n(q).replace(/s\b/g, '').replace(/[-(),]/g, ' ').replace(/\s+/g, ' ').trim(), w = ' ' + plain(t) + ' '; const names = q => [q.name, q.name.split(/[,:]/)[0], ...(/\bIC (\d+)/.exec(q.name) || [])].map(plain).filter(x => x.length > 2); return all.map(q => [q, Math.max(0, ...names(q).filter(x => w.includes(' ' + x + ' ')).map(x => x.length))]).filter(q => q[1]).sort((a, b) => b[1] - a[1]).map(q => q[0]); } }; };
-  const halt = () => { run++; asked = null; if (stop) { stop.abort(); stop = null; } quiet(); busy = false; going++; body.classList.remove('think'); tidy(); };
+  const halt = () => { run++; asked = null; lead = null; if (stop) { stop.abort(); stop = null; } quiet(); busy = false; going++; body.classList.remove('think'); tidy(); };
   const WHY = { key: 'Google did not accept the key. Open my settings with the sliders icon and check it.', limit: "Today's free limit is used up, or too many questions came at once. Try again in a minute. I can still open pages, solve K-maps and check circuits.", offline: 'I need the internet for that question. I can still open pages, solve K-maps and check circuits.', busy: 'Google is busy right now. Try again in a moment.', unclear: 'I did not get a clear answer. Please ask in another way.' };
   async function ask(text, byVoice) {
     text = String(text).trim().slice(0, 500); if (!text) return; if (asked && /^(yes|yeah|ok|okay|sure|haan|ha|हाँ|ಹೌದು|ஆம்|అవును|do it)\b/i.test(text)) { const f = asked; halt(); add(text, true); f(); return; }
-    const past = chat.filter(m => !m.yes).slice(-8); halt(); const id = ++run; busy = true; cur = B.written(text, me.lang) || me.lang; add(text, true, cur); state();
+    const past = chat.filter(m => !m.yes).slice(-8); halt(); const id = ++run; busy = true; cur = B.written(text, me.lang) || me.lang; add(text, true, cur); state(); warm();
     try {
       const S = site(); let a = B.local(text, S, w => { const k = w.toLowerCase(); return ['answer', 'question', 'groups', 'circuit', 'code', 'map'].includes(k) || !!find(w); });
-      if (a) { cur = 'en'; if (a.say) await tell(a.say, id); for (const s of a.steps) { if (id !== run) return; if (s.do === 'solve') s.tell = true; if (await step(Object.assign({ at: '', value: '', say: '' }, s), id, []) === 'stop') break; } }
+      if (a) { cur = 'en'; lead = null; if (a.say) { const p = tell(a.say, id); lead = p; } for (const s of a.steps) { if (id !== run) return; if (s.do === 'solve') s.tell = true; if (await step(Object.assign({ at: '', value: '', say: '' }, s), id, []) === 'stop') break; } if (id === run && lead) await lead; }
       else if (!brain()) { if (!B.about(text)) await tell(B.lang(cur).no, id); else { await tell('For that I need my AI brain. Let me show you how to get a free key. Without it I can open pages, point, solve K-maps, explain the answer, and check a lab circuit.', id, 'en'); if (id === run) { busy = false; state(); guide(); return; } } }
       else {
         let q = text, did = []; for (let n = 0; n < 3 && id === run; n++) {
           body.classList.add('think'); state(); stop = new AbortController(); const T0 = setTimeout(() => stop && stop.abort(), 25000); const r = await B.ask({ key: me.key, site: S, history: past, screen: screen(), ask: q, signal: stop.signal }).finally(() => { clearTimeout(T0); body.classList.remove('think'); }); if (id !== run) return; stop = null; if (r.model) { me.model = r.model; keep(); }
-          if (r.lang) cur = B.lang(r.lang).id; if (r.other) { await tell(B.lang(cur).no, id); break; } const notes = []; if (r.say) await tell(r.say, id, null, r.mood); let halted = false;
-          for (const s of r.steps) { if (id !== run) return; if (s.do === 'solve' && cur === 'en' && !r.more) s.tell = true; if (await step(s, id, notes) === 'stop') { halted = true; break; } }
+          if (r.lang) cur = B.lang(r.lang).id; if (r.other) { await tell(B.lang(cur).no, id); break; } const notes = []; lead = null; if (r.say) { const p = tell(r.say, id, null, r.mood); if (r.steps.length) lead = p; else await p; } let halted = false;
+          for (const s of r.steps) { if (id !== run) return; if (s.do === 'solve' && cur === 'en' && !r.more) s.tell = true; if (await step(s, id, notes) === 'stop') { halted = true; break; } } if (id !== run) return; if (lead) await lead; lead = null; if (id !== run) return;
           if (halted || !(r.more || (r.steps.some(s => s.do === 'solve') && cur !== 'en'))) { if (!r.say && !r.steps.length) await tell(WHY.unclear, id, 'en'); break; } did.push(...notes); q = `${text}\n(You have already done this: ${did.join(' ')} Go on from here, and do not repeat it.)`;
         }
       }

@@ -15,11 +15,12 @@
       if (on.level) on.level(rms); floor = Math.min(.05, hot ? floor * (1 + .06 * dt) : floor + (rms - floor) * Math.min(1, dt * 2));
       if (skip) { quiet = hot ? 0 : quiet + dt; if (quiet > .6) { skip = false; quiet = 0; } return; }
       if (!buf) {
-        pre.push(b); preLen += b.length; while (preLen - pre[0].length > rate * .5) preLen -= pre.shift().length;
+        pre.push(b); preLen += b.length; while (preLen - pre[0].length > rate * .35) preLen -= pre.shift().length;
         loud = hot ? loud + dt : 0; if (loud < .06) return; buf = pre; len = preLen; pre = []; preLen = 0; voiced = loud; quiet = loud = 0; if (on.start) on.start(); return;
       }
       buf.push(b); len += b.length; if (hot) { voiced += dt; quiet = 0; } else quiet += dt;
-      const long = len / rate > (longest || 12); if (quiet < .75 && !long) return;
+      const long = len / rate > (longest || 12); if (quiet < (voiced < .9 ? .45 : .6) && !long) return;
+      while (quiet > .2 && buf.length > 1) { const q = buf.pop(); len -= q.length; quiet -= q.length / rate; }
       const all = new Float32Array(len); let at = 0; for (const q of buf) { all.set(q, at); at += q.length; } const good = voiced > .22; reset(); skip = long; if (long) floor = Math.min(.05, floor * 1.5); on.clip(good ? all : null);
     } };
   }
