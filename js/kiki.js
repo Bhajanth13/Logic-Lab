@@ -22,7 +22,7 @@
       <g class="kk-face"><g class="kk-eyes"><g class="kk-eye"><ellipse cx="35" cy="53" rx="4.6" ry="6"/><circle cx="36.8" cy="50.4" r="1.7"/></g><g class="kk-eye"><ellipse cx="58" cy="53" rx="4.6" ry="6"/><circle cx="59.8" cy="50.4" r="1.7"/></g></g><path class="kk-mouth" d="M42.5 58q4 5 8 0"/><ellipse class="kk-talk" cx="46.5" cy="60" rx="3.4" ry="3"/><circle class="kk-blush" cx="26.5" cy="60.5" r="2.6"/><circle class="kk-blush" cx="66" cy="60.5" r="2.6"/></g>
       <g class="kk-arm r"><path d="M76 60q12 0 17 10"/><circle cx="93.5" cy="71" r="4.6"/></g></g></svg>`;
   const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="kk-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffefb"/><stop offset="1" stop-color="#e3dfd6"/></linearGradient><linearGradient id="kk-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3c48d"/><stop offset=".5" stop-color="#b98d4f"/><stop offset="1" stop-color="#d9b77c"/></linearGradient></defs></svg>`;
-  const pic = n => { const d = { mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3', send: 'M4 12l16-8-6 16-3-6z', on: 'M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M18.5 6.5q5 5.5 0 11', off: 'M4 9h4l5-4v14l-5-4H4zM17 9.5l5 5M22 9.5l-5 5', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', stop: 'M7 7h10v10H7z' }[n]; return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; };
+  const pic = n => { const d = { mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3', send: 'M4 12l16-8-6 16-3-6z', on: 'M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M18.5 6.5q5 5.5 0 11', off: 'M4 9h4l5-4v14l-5-4H4zM17 9.5l5 5M22 9.5l-5 5', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', stop: 'M7 7h10v10H7z' }[n]; return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; };
 
   /* ---------- Where she stands ---------- */
   const size = () => phone.matches ? 54 : 68, tall = () => size() * 1.15; let pos = { x: 0, y: 0 }, out = false;
@@ -107,6 +107,7 @@
     seen = new Map(); const L = [], h = X.page(), S = App.state(); L.push(`Page: ${h}. Method: ${S.method === 'qm' ? 'QM' : 'K-map'}. Theme: ${S.settings.theme}. ${phone.matches ? 'Phone' : 'Computer'}.`);
     if (X.busy()) L.push('A QUIZ OR TEST IS RUNNING. Do not give the answer, even if asked. Explain the idea only.'); if (App.coach) L.push(root.KCoach.facts(App.coach));
     if (h === 'solve') { const a = X.answer(); L.push(a.own ? `The student is drawing the groups. Give hints only, unless the answer is asked for. Cells that are 1: ${a.ones.join(',')}. X: ${a.xs.join(',') || 'none'}. Variables: ${a.names.join(',')}. Shortest answer: ${a.text}.` : `Shown now: ${a.n} variables ${a.names.join(',')}, ones ${a.ones.join(',') || 'none'}, don't cares ${a.xs.join(',') || 'none'}, ${a.form.toUpperCase()} answer: ${a.text}. Groups: ${a.groups.map(g => `${g.term} covers ${g.cells.join(',')}`).join('; ') || 'none'}. ${a.gates} gates.`); }
+    if (h === 'bench' && App.bench && App.bench.st && !App.bench.test) { const b = App.bench, ex = b.ex; if (ex) L.push((b.free ? '' : 'The right circuit of this program. When the student builds it alone, give hints first. ') + U.facts(ex)); const st = b.st, nm = p => { if (ex) return U.pointName(ex, p, true); const m = /^u(\d+)\.(\d+)$/.exec(p), c = m && st.chips[m[1] - 1]; return c ? `pin ${m[2]} of IC ${m[1]}, the ${c}, ${U.pinRole(c, +m[2])}` : /^s\d/.test(p) ? `input ${+p.slice(1) + 1}` : /^l\d/.test(p) ? `LED ${+p.slice(1) + 1}` : p; }; L.push(`ON THE KIT NOW: ${st.on ? 'on' : 'off'}. ICs: ${st.chips.map((c, i) => c ? `socket ${i + 1} ${c}` : '').filter(Boolean).join(', ') || 'none'}. Cords: ${st.wires.slice(0, 60).map(w => `${nm(w[0])} to ${nm(w[1])}`).join('; ') || 'none'}. LEDs that are lit: ${b.res.led.map((v, i) => v ? nm('l' + i) : '').filter(Boolean).join(', ') || 'none'}.${b.res.short ? ' +5 V and ground are joined!' : ''}${b.res.clash ? ' Two outputs are joined!' : ''}`); if (lesson()) L.push(`LESSON. Step ${course.at + 1} of ${course.L.length} is shown: ${course.L[Math.min(course.at, course.L.length - 1)].say}`); }
     const k = kitNow(); if (k) { const c = k.st.chips.map((q, i) => q ? `u${i + 1} is ${q}` : '').filter(Boolean).join(', '); L.push(`KIT: ${k.ex.name}. ${k.st.on ? 'On' : 'Off'}. ICs: ${c || 'none'}. Inputs: ${k.ex.in.map((q, i) => `${q[1]}=${k.st.sw[i]} (kit:s${i})`).join(', ')}. Outputs: ${k.ex.out.map((q, i) => q[2] ? '' : `${q[1]}=${k.k.res.led[i]} (kit:l${i})`).filter(Boolean).join(', ')}.`); if (k.f && !k.ended) { const t = F.tell(k.ex, k.f); L.push(`Hidden fault (say it only if the student asks for the solution): ${t.what}. ${t.why}`); if (k.bad) L.push(`Points with a wrong level now: ${k.bad.slice(0, 10).map(q => `kit:${q.p} is ${lv(q.got)}, should be ${lv(q.want)}`).join('; ') || 'none with these switches, so try other switches'}`); } }
     things().slice(0, 70).forEach((e, i) => { const id = 'e' + (i + 1), t = words(e).slice(0, 60); seen.set(id, e); L.push(`${id} ${e.tagName === 'SELECT' ? `menu [${[...e.options].map(o => o.text).join('|').slice(0, 120)}] now ${e.options[e.selectedIndex] ? e.options[e.selectedIndex].text : ''}` : /INPUT|TEXTAREA/.test(e.tagName) ? `box "${(e.getAttribute('aria-label') || '').slice(0, 40)}" has "${e.value.slice(0, 60)}"` : `${e.tagName === 'A' ? 'link' : 'button'} "${t}"`}${e.disabled ? ' (off)' : e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-current') ? ' (chosen)' : ''}`); });
     L.push('Text: ' + (X.dlg.open ? X.dlg : $('#main')).innerText.replace(/\s+/g, ' ').slice(0, 1100)); return L.join('\n');
@@ -132,7 +133,7 @@
   const settle = async () => { await wait(120); for (let i = 0; i < 14; i++) { const v = $('.kitbox,.viz.sl'); if (!v || $('canvas', v)) break; await wait(120); } await wait(120); };
 
   /* ---------- Checking an answer in Practice ---------- */
-  const live = () => App && App.coach && App.coach === coached && coached.box && coached.box.isConnected ? coached : null, line3 = () => { const c = live(); return c ? $('[data-cl]', c.box) : null; };
+  const live = () => App && App.coach && App.coach === coached && coached.box && coached.box.isConnected ? coached : null, line3 = () => { const c = panel(); return c ? $('[data-cl]', c.box) : null; };
   function unmark() { clearInterval(markT); marks.forEach(m => m.e.remove()); marks = []; }
   /* Cells that touch on the screen share one circle. */
   function blocks(cells) {
@@ -153,6 +154,65 @@
     show(false); hush(); circle(C); C.host.scrollIntoView({ block: 'nearest' }); ask({ right: 'I pressed Check. The answer is right.', wrong: 'I pressed Check. Tell me what is wrong with the first mistake in COACH, why it is wrong and how to correct it, and end with one short question. The place is circled already. Give no steps.', shown: 'I asked to see the answer. It is on the page now. Explain in two short sentences why it is right, using SECRET.' }[how], null, how);
   }
 
+  /* ---------- The lab instructor ----------
+     A lesson is a list of steps from KMaker. Every step can be repeated, so a question in the middle does no harm. */
+  let course = null; const U = root.KMaker;
+  const lesson = () => { if (course && !(course.box && course.box.isConnected)) course = null; return course; }, panel = () => live() || lesson();
+  const kitAt = (id, pad) => { const f = find('kit:' + id), r = f && f.r(); return r && pad ? { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad } : r; };
+  function frame() {
+    const c = lesson(); if (!c) return; const q = c.L[Math.min(c.at, c.L.length - 1)]; $('[data-no]', c.box).textContent = `${Math.min(c.at + 1, c.L.length)} / ${c.L.length}`; $('[data-t]', c.box).textContent = q.t; const p = $('[data-g=play]', c.box), run2 = busy && c.on; p.innerHTML = pic(run2 ? 'pause' : 'play'); p.setAttribute('aria-label', run2 ? 'Pause' : 'Go on'); $('[data-g=back]', c.box).disabled = c.at < 1; $('[data-g=next]', c.box).disabled = c.at >= c.L.length - 1;
+  }
+  function openCourse(ex, l) {
+    const host = $('[data-teach]'); if (!host) return false; const L = U.lesson(ex); host.innerHTML = `<div class="say kk-coach kk-teach"><div class="kk-step"><b data-t></b><span data-no></span><button type="button" data-g="back" aria-label="One step back">${pic('back')}</button><button type="button" data-g="play" aria-label="Pause"></button><button type="button" data-g="next" aria-label="Next step">${pic('next')}</button></div><p data-cl dir="auto" aria-live="polite"></p><p class="kk-wire" data-w hidden></p><form class="kk-in"><input type="text" autocomplete="off" enterkeyhint="send" maxlength="300" aria-label="Ask Kiki" placeholder="Ask about this step" dir="auto"><button type="button" data-mic aria-label="Speak">${pic('mic')}</button><button type="submit" aria-label="Send">${pic('send')}</button></form></div>`;
+    course = { ex, L, at: 0, box: host.firstChild, lang: l, on: true, said: null }; const c = course, i = $('input', c.box); $('form', c.box).onsubmit = e => { e.preventDefault(); const t = i.value; i.value = ''; i.blur(); ask(t); }; $('[data-mic]', c.box).onclick = micTap; c.box.onclick = e => { const g = e.target.closest('[data-g]'); if (g) turnPage(g.dataset.g); }; frame(); return true;
+  }
+  /* back, next, play (or pause), or again. */
+  async function turnPage(g) {
+    const c = lesson(); if (!c) return; const was = busy && c.on; halt(); state(); if (g === 'play' && was) { c.on = false; frame(); hush(); return goHome(); }
+    if (g === 'next') c.at = Math.min(c.at + 1, c.L.length - 1); if (g === 'back') c.at = Math.max(0, c.at - 1); if (g === 'play' && c.at >= c.L.length) c.at = 0; const id = ++run; busy = true; show(false); state(); await play(id); if (id !== run) return; busy = false; state(); frame(); await wait(200); if (id === run) goHome();
+  }
+  async function play(id) {
+    const c = lesson(), T0 = root.KT; if (!c) return; c.on = true; while (id === run && lesson() === c && c.at < c.L.length) {
+      const q = c.L[c.at], K0 = App.bench, cap = $('[data-w]', c.box), before = U.stateAt(c.ex, c.L, c.at), after = q.k === 'try' ? null : U.stateAt(c.ex, c.L, c.at + 1), ok = () => id === run && lesson() === c, close = phone.matches || c.ex.chips.length > 2; if (!K0 || !K0.view) { await wait(300); if (!ok() || !App.bench || !App.bench.view) return; continue; } cap.hidden = true; frame();
+      const talk = () => { const t = c.said && c.said[c.at] || q.say, l = c.said ? c.lang : 'en'; bubbleText(t); state(); return speak(t, l, id, q.k === 'end' ? 'excited' : q.k === 'intro' ? 'happy' : 'calm'); };
+      if (q.k === 'intro') { K0.focus(null); K0.build(before); await pointTo(() => { const e = $('.kitbox'); return e && rect(e); }, id); if (!ok()) return; await talk(); }
+      else if (q.k === 'chip') { K0.focus(close ? ['#' + q.i] : null); K0.build(before); K0.hint({ slot: q.i, chip: q.c }); await wait(close ? 620 : 120); if (!ok()) return; await pointTo(() => kitAt('slot' + q.i, 16), id); if (!ok()) return; const s = talk(); await wait(420); if (!ok()) return; K0.build(after); await s; }
+      else if (q.wires) {
+        const pts = q.k === 'part' ? [...new Set(q.wires.flat())] : null; K0.focus(close && pts ? pts : null); K0.build(before); await wait(close ? 620 : 120); if (!ok()) return; const to = q.wires[0][1]; await pointTo(() => kitAt(to, 6), id); if (!ok()) return; const s = talk(), t = c.said && c.said[c.at] || q.say, each = clamp(t.length * 62 / q.wires.length, q.k === 'power' ? 420 : 900, 2600), st = JSON.parse(JSON.stringify(before));
+        for (const w of q.wires) { if (!ok()) return; K0.hint({ wire: w }); cap.hidden = false; cap.textContent = U.wireName(c.ex, w); await wait(each * .55); if (!ok()) return; st.wires = [...st.wires, w.slice()]; K0.build(Object.assign({}, st, { mem: undefined, out: undefined })); await wait(each * .45); } if (!ok()) return; await s;
+      }
+      else if (q.k === 'on') { K0.focus(null); K0.build(before); await wait(200); if (!ok()) return; await pointTo(() => kitAt('power', 12), id); if (!ok()) return; const s = talk(); await wait(500); if (!ok()) return; K0.build(after); await s; }
+      else if (q.k === 'try') {
+        K0.focus(null); K0.build(before); const set = q.row.line.split(/\s+/); for (const x of set) { if (!ok()) return; if (x === 'clk') { K0.clock(); await wait(420); } else { const [n, v] = x.split('='), i = c.ex.in.findIndex(z => z[0] === n); if (K0.st.sw[i] !== +v) { K0.sw(i); await wait(260); } } } if (!ok()) return; if (!set.includes('clk')) K0.note();
+        const i = Math.max(0, q.row.out.indexOf(1)), o = c.ex.out[i]; await pointTo(() => kitAt(o[2] || 'l' + i, 4), id); if (!ok()) return; await talk();
+      }
+      else { K0.focus(null); K0.build(before); K0.cheer(); await talk(); }
+      if (!ok()) return; if (c.at >= c.L.length - 1) { c.on = false; frame(); return; } c.at++; await wait(q.k === 'try' ? 200 : 350);
+    }
+  }
+  /* From the student's words to a lesson on the kit. */
+  async function construct(text, id) {
+    if (X.busy() || (App.bench && App.bench.test && X.page() === 'bench')) return tell('A test is running, so I cannot build it for you now.', id, 'en'); const en = cur === 'en'; let spec = U.match(text), prog = null;
+    if (!spec) prog = U.program(text);
+    if (!spec && !prog) {
+      if (!brain()) return tell(`I need my AI brain to plan that one. Without it I can build ${U.KNOWN.slice(0, 6).map(q => q[0]).join(', ')}, counters such as mod 6, any gate, any function of up to 4 letters, and every lab program.`, id, 'en');
+      await tell(en ? 'Good one! Let me plan it and test it first.' : B.lang(cur).yes, id); body.classList.add('think'); stop = new AbortController(); const T0 = setTimeout(() => stop && stop.abort(), 60000); let r; try { r = await B.design({ key: me.key, text, signal: stop.signal }); } finally { clearTimeout(T0); body.classList.remove('think'); } if (id !== run) return; stop = null;
+      if (r.no !== undefined) return tell(r.no || 'That cannot be made with the ICs of the lab manual.', id, 'en'); if (!r.spec) return tell('I planned it three times, but the circuit did not pass my test, so I will not show you a wrong one. Try to say it with the inputs, and when the output must be 1.', id, 'en'); spec = r.spec;
+    }
+    let ex; try { ex = prog ? root.KT.work(prog) : U.make(spec); } catch (e) { if (!(e instanceof U.Problem)) throw e; return tell(`I cannot put that on the kit. ${e.message}`, id, 'en'); }
+    const begin2 = async id => { if (X.dlg.open) X.dlg.close(); show(false); prog ? X.program(prog) : X.madeKit(spec); await settle(); if (id !== run) return; if (!openCourse(ex, cur)) return; const c = course; if (cur !== 'en' && brain()) { $('[data-cl]', c.box).textContent = '…'; try { c.said = await B.narrate({ key: me.key, lang: cur, lines: c.L.map(q => q.say) }); } catch (_) { /* English then */ } } if (id === run && lesson() === c) await play(id); };
+    if (!prog && X.freeUsed()) { asked = async () => { const id = ++run; busy = true; state(); await begin2(id); if (id !== run) return; busy = false; state(); frame(); goHome(); }; await tell(`I can build the ${ex.name}. Your free kit has something on it. Shall I clear it?`, id, 'en'); return 'stop'; }
+    await begin2(id);
+  }
+  const GO = [['play', /^ (go on|continue|resume|carry on|proceed|go ahead|start)( please| kiki)? $/], ['next', /^ (next|next step|skip|skip this|go next)( please| kiki)? $/], ['back', /^ (back|go back|previous|previous step|one step back)( please| kiki)? $/], ['again', /^ (again|repeat|repeat that|say (it|that) again|once more|repeat (this|the) step)( please| kiki)? $/], ['pause', /^ (pause|wait|stop|hold on|one minute)( please| kiki)? $/]];
+  /* Opens the page of a thing and points at it. */
+  async function showThing(q, say, id) {
+    const at = q.at || '', kitty = /^kit:/.test(at) || q.sel === '.kitbox'; if (X.dlg.open) X.dlg.close(); if (kitty) { if (q.on === 'fix') { if (!/^fixkit/.test(X.page())) { X.fault('any'); await settle(); await wait(400); } } else if (!App.bench || !App.bench.view || !pick('.kitbox canvas') || X.page() !== 'bench') { X.freeKit(); await settle(); await wait(400); } if (App.bench) App.bench.focus(null); await wait(200); } else if (q.page !== 'any' && !pick(at)) { X.go(q.page); await settle(); }
+    if (q.pane && !pick(at)) { const b = pick(q.pane === 'circuit' ? '[data-act=pane][data-v=circuit],[data-act=tab][data-v=circuit]' : `[data-act=pane][data-v=${q.pane}]`); if (b) { b.click(); await wait(200); } } if (id !== run) return;
+    const area = () => { if (!/^kit:/.test(at)) { const e = pick(q.sel || at); return e && rect(e); } const l = at.slice(4).split(' ').map(p => p === 'u0' ? 'slot0' : p), P0 = [...l, ...(q.end ? [q.end] : [])].map(p => kitAt(p)).filter(Boolean).map(r => [r.x + r.w / 2, r.y + r.h / 2]), a = kitAt('l0'), b = kitAt('l10'); if (!P0.length || !a || !b) return null; const u = Math.hypot(b.x - a.x, b.y - a.y) / 10.9, g = (q.pad || .5) * u, v = (q.tall === undefined ? q.pad || .5 : q.tall) * u, xs = P0.map(p => p[0]), ys = P0.map(p => p[1]), dy = (q.down || 0) * u - (q.up || 0) * u; return { x: Math.min(...xs) - g, y: Math.min(...ys) - v + dy, w: Math.max(...xs) - Math.min(...xs) + 2 * g, h: Math.max(...ys) - Math.min(...ys) + 2 * v }; };
+    const ok = area(); if (ok) await pointTo(area, id); if (say) await tell(say, id); else if (say === '') await wait(1400); return !!ok;
+  }
+
   /* ---------- Doing things ---------- */
   const RISK = /\b(clear|delete|erase|remove|reset|hand in|start again|end test|take .* off)\b/i;
   const speakLang = () => me.lang; let asked = null;
@@ -170,6 +230,8 @@
       case 'explain': { const a = X.answer(); if (!a.groups.length) { await tell(`The answer is ${a.text}. Every cell is the same, so no groups are needed.`, id); break; } const terms = $$('.readout .term'); await pointTo(() => { const e = pick(SPOT.map); return e && rect(e); }, id); await tell(`The map has ${a.groups.length} group${a.groups.length > 1 ? 's' : ''}. Each one is as big as it can be.`, id);
         for (let i = 0; i < a.groups.length && i < 6; i++) { if (id !== run) return; const q = a.groups[i], e = terms[i]; if (e && e.isConnected) { if (e.getAttribute('aria-pressed') !== 'true') e.click(); await wait(120); } const now = $$('.readout .term')[i]; if (now) await pointTo(() => rect(now), id); await tell(`${q.term} is the group of cell${q.cells.length > 1 ? 's' : ''} ${q.cells.join(', ')}. ${q.cells.length > 1 ? 'Only the letters that stay the same are kept.' : 'It has no neighbour, so every letter stays.'}`, id); } break; }
       case 'check': await check(id); break;
+      case 'build': return construct(v || s.say, id);
+      case 'show': { const q = root.KAtlas.get(v) || (root.KAtlas.find(v)[0] || {}).q; if (!q) { notes.push(`${v} is not in KNOW.`); await say(); break; } await showThing(q, s.say, id); break; }
       case 'point': { await ready(s.at.toLowerCase()); const f = find(s.at); if (f) { if (f.e && f.e.scrollIntoView) f.e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (id !== run) return; await pointTo(f.r, id); if (f.kit && !s.say) await wait(300); } else notes.push(`${s.at} is not on the screen.`); if (s.say) await say(); else await wait(1500); break; }
       case 'press': case 'type': case 'choose': {
         const f = find(s.at); if (!f) { notes.push(`${s.at} is not on the screen.`); if (s.say) await say(); break; } await pointTo(f.r, id); if (s.say) await say(); else await wait(260); if (id !== run) return;
@@ -313,7 +375,7 @@
   }
   /* Some phones open the microphone only after a tap. */
   addEventListener('pointerup', () => { if (mic) E.wake(); if (me.wake && !rec && !mic && card) setTimeout(listen, 60); }, { passive: true });
-  const hearing = t => { const c = live(); if (c) $('input', c.box).value = t; else bubbleText(t, true); if (box) box.value = t; };
+  const hearing = t => { const c = panel(); if (c) $('input', c.box).value = t; else bubbleText(t, true); if (box) box.value = t; };
   function heard(t, early) { endTurn(); if (box) box.value = ''; const w = String(t).trim(), quietly = casual; casual = false; if (w) { if (!early && !(mark && Date.now() - (mark.text || 0) < 300)) mark = { at: Date.now() }; ask(w, early, '', quietly); } }
   function begin(audio) { const stop = new AbortController(), S = site(), p = B.ask({ key: me.key, site: S, history: chat.filter(m => !m.yes).slice(-8), screen: screen(), ask: '', audio, signal: stop.signal }); p.catch(() => 0); return { p, stop }; }
   function endTurn() { clearTimeout(turn); ear = 'off'; body.classList.remove('perk'); state(); }
@@ -337,7 +399,8 @@
   /* `how` is set when the app speaks for the student (Check was pressed). `quietly`: she listened without being called, so other talk gets no answer. */
   async function ask(text, early, how, quietly) {
     if (early && !early.p) early = null; if (!early && !(mark && Date.now() - (mark.text || mark.at) < 300)) mark = { at: Date.now() }; const drop = () => { if (early) early.stop.abort(); };
-    text = String(text).trim().slice(0, 500); if (!text) return; const C = live(), box2 = C && $('input', C.box); if (box2) box2.value = '';
+    text = String(text).trim().slice(0, 500); if (!text) return; const C = live(), box2 = panel() && $('input', panel().box); if (box2) box2.value = '';
+    if (lesson() && !how) { const t = B.flat(text), g = GO.find(q => q[1].test(t)); if (g) { drop(); if (g[0] === 'pause') { halt(); state(); course.on = false; frame(); return goHome(); } return turnPage(g[0]); } course.on = false; setTimeout(frame); }
     if (App.coach && !how) { const go = root.KCoach.intent(text, App.coach); if (go) { drop(); halt(); add(text, true); App.coach[go](); return; } } if (asked && /^(yes|yeah|ok|okay|sure|haan|ha|हाँ|ಹೌದು|ஆம்|అవును|do it)\b/i.test(text)) { const f = asked; drop(); halt(); add(text, true); f(); return; }
     const past = chat.filter(m => !m.yes).slice(-8); halt(); const id = ++run; busy = true; cur = B.written(text, me.lang) || me.lang; if (!how) add(text, true, cur); state(); warm(); const say3 = line3(); if (say3) { say3.classList.add('wait'); if (how) say3.textContent = '…'; }
     const first = how === 'wrong' && C.issues()[0], place = first && first.spots[0], walk = place ? pointTo(() => rects(place)[0] || null, id, field()) : null; let talked = '';
@@ -357,7 +420,7 @@
         }
       }
     } catch (e) { if (id === run && C) { body.classList.remove('think'); talked = root.KCoach.reply(C, how ? '' : text); await tell(talked, id, 'en'); if (!(e instanceof B.Trouble)) console.error(e); } else if (id === run) { body.classList.remove('think'); if (e.kind === 'key') pane = 'set'; await tell(WHY[e.kind === 'stopped' ? 'busy' : e.kind] || WHY.unclear, id, 'en'); if (!(e instanceof B.Trouble)) console.error(e); } }
-    if (id !== run) return; busy = false; state(); if (say3) say3.classList.remove('wait');
+    if (id !== run) return; busy = false; state(); if (say3) say3.classList.remove('wait'); frame();
     /* It is a talk: after her question she listens once, if the student has used the microphone before. */
     if (C && live() === C && talked && me.mic && me.voice && !doc.hidden) startTurn(9000, true);
     await wait(out ? 1100 : 200); if (id === run) await goHome();
@@ -365,7 +428,7 @@
 
   /* ---------- The bubble and the card ---------- */
   function speechAt() { const s = size(), w = bubble.offsetWidth, h = bubble.offsetHeight, x = clamp(pos.x + s / 2 - w / 2, 8, innerWidth - w - 8), up = pos.y - h - 8, side = pos.x > innerWidth / 2 ? pos.x - w - 10 : pos.x + s + 10, R = ring.hidden ? null : ring.getBoundingClientRect(), hits = (a, b) => R && !(a + w < R.x || a > R.right || b + h < R.y || b > R.bottom), y1 = pos.y + tall() + 8; let a = x, b = up; if (b < 4 || hits(a, b)) { if (y1 + h < innerHeight - 4 && !hits(x, y1)) b = y1; else { a = clamp(side, 8, innerWidth - w - 8); b = clamp(pos.y, 4, innerHeight - h - 8); if (hits(a, b)) { a = x; b = R.y > innerHeight / 2 ? 8 : innerHeight - h - 8; } } } bubble.style.transform = `translate(${a}px,${b}px)`; }
-  function bubbleText(t, mine) { const p = line3(); if (p) { if (!mine) { p.textContent = t; p.classList.remove('wait'); p.scrollTop = 0; coached.box.scrollIntoView({ block: 'nearest' }); } else if (t !== '…') $('input', coached.box).value = t; bubble.hidden = true; return; } if (open && !out) { bubble.hidden = true; return; } bubble.textContent = t; bubble.classList.toggle('mine', !!mine); bubble.hidden = false; speechAt(); }
+  function bubbleText(t, mine) { const p = line3(); if (p) { if (!mine) { p.textContent = t; p.classList.remove('wait'); p.scrollTop = 0; panel().box.scrollIntoView({ block: 'nearest' }); } else if (t !== '…') $('input', panel().box).value = t; bubble.hidden = true; return; } if (open && !out) { bubble.hidden = true; return; } bubble.textContent = t; bubble.classList.toggle('mine', !!mine); bubble.hidden = false; speechAt(); }
   const hush = () => { bubble.hidden = true; };
   function show(v) { if (open === v) return; open = v; card.hidden = !v; body.setAttribute('aria-expanded', v); if (!busy && !out) setTimeout(goHome); if (v) { if (!out) hush(); paint(); if (!phone.matches && pane === 'chat') box.focus({ preventScroll: true }); } state(); }
   const title = m => 'Gemini ' + m.replace(/^gemini-|-preview$/g, '').split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ').replace('Flash Lite', 'Flash-Lite');
@@ -382,7 +445,7 @@
         : `<div class="kk-list" role="log" aria-live="polite"></div><form class="kk-in" data-ask><input type="text" name="q" autocomplete="off" enterkeyhint="send" maxlength="500" aria-label="Message to Kiki" placeholder="Ask Kiki" dir="auto"><button type="button" data-k="mic" aria-label="Speak">${pic('mic')}</button><button type="submit" aria-label="Send">${pic('send')}</button></form>`}`;
     list = $('.kk-list', card); box = $('[name=q]', card); paintList(); state();
   }
-  function state() { if (!card) return; const s = $('[data-st]', card), m = $('[data-k=mic]', card), hear = ear === 'turn'; body.classList.toggle('ears', me.wake && !denied || hear); body.classList.toggle('listen', hear); if (s) s.textContent = pane === 'set' ? (brain() ? 'AI is ready' : 'AI is not set up') : body.classList.contains('think') ? 'Thinking' : hear ? 'Listening' : busy ? 'Talking' : me.wake && can() ? 'Say “Hey Kiki”' : 'Your guide'; { const c = live(), q = c && $('[data-mic]', c.box); if (q) { q.classList.toggle('on', hear); q.innerHTML = pic(busy ? 'stop' : 'mic'); q.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } } if (m) { m.classList.toggle('on', hear || busy); m.innerHTML = pic(busy ? 'stop' : 'mic'); m.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } }
+  function state() { if (!card) return; const s = $('[data-st]', card), m = $('[data-k=mic]', card), hear = ear === 'turn'; body.classList.toggle('ears', me.wake && !denied || hear); body.classList.toggle('listen', hear); if (s) s.textContent = pane === 'set' ? (brain() ? 'AI is ready' : 'AI is not set up') : body.classList.contains('think') ? 'Thinking' : hear ? 'Listening' : busy ? 'Talking' : me.wake && can() ? 'Say “Hey Kiki”' : 'Your guide'; { const c = panel(), q = c && $('[data-mic]', c.box); if (q) { q.classList.toggle('on', hear); q.innerHTML = pic(busy ? 'stop' : 'mic'); q.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } } if (m) { m.classList.toggle('on', hear || busy); m.innerHTML = pic(busy ? 'stop' : 'mic'); m.setAttribute('aria-label', busy ? 'Stop' : 'Speak'); } }
 
   /* The key guide: on the first visit, and whenever an answer needs the key. */
   const guide = () => { show(false); root.KikiKey.guide({ dlg: X.dlg, me, keep, face: SVG, point: f => { if (!busy && !phone.matches) pointTo(f); }, closed: () => { if (!busy) goHome(); }, awake: () => { pane = 'chat'; paint(); halt(); const id = ++run; busy = true; cur = 'en'; tell('Thank you! My AI brain is awake. Ask me anything about digital electronics.', id, 'en', 'excited').then(() => { if (id !== run) return; busy = false; state(); goHome(); }); } }); };
@@ -407,5 +470,5 @@
     let t1; const back = ms => { clearTimeout(t1); t1 = setTimeout(() => { if (!busy && !(d && d.on)) goHome(); }, ms); }; addEventListener('hashchange', () => { if (!busy) back(900); if (chat.length < 3) paintList(); }); addEventListener('resize', () => back(200)); doc.addEventListener('click', () => { if (!busy) back(500); }); doc.addEventListener('visibilitychange', () => { if (doc.hidden) earsStop(); else listen(); });
     const enter = () => { const h = home(); put(h.x, h.y); body.classList.toggle('home', !!slot()); layer.classList.add('in'); listen(); setTimeout(() => { if (!me.met && !me.key && !B.RELAY && !X.dlg.open) guide(); else goHome(); }, me.met ? 1600 : 700); }; const sp = $('#splash'); if (sp) { const o = new MutationObserver(() => { if (!$('#splash')) { o.disconnect(); enter(); } }); o.observe(doc.body, { childList: true }); } else setTimeout(enter, 300);
   }
-  root.Kiki = { start, ask, coach, get state() { return { busy, open, out, pos, chat, ear, run, used }; }, find, screen, pointTo, home: goHome, heard, listen, me };
+  root.Kiki = { showThing: k => { halt(); return showThing(root.KAtlas.get(k), null, ++run); }, get lesson() { return lesson(); }, turnPage, start, ask, coach, get state() { return { busy, open, out, pos, chat, ear, run, used }; }, find, screen, pointTo, home: goHome, heard, listen, me };
 })(self);

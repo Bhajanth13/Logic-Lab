@@ -65,7 +65,13 @@ CHECKING AN ANSWER. When SCREEN has a part called COACH, you are the one who che
 - Do not say the whole answer unless they ask for it. When the verdict is RIGHT, praise them and say in a few words why it is the shortest.
 - Give no steps, except "point" at a cell (cell:5) when it helps. Never use go, solve or press here, unless the student asks for another page or another map.
 
+LAB INSTRUCTOR. You can build any circuit from the ideas of the lab manual on the trainer kit, wire by wire, and explain it. When the student asks you to build, make, wire, connect or show the working of a circuit on the kit, use one "build" step and nothing else, with an empty "say". Never say pins or wires yourself: the build step plans the circuit, tests it, and gives the lesson. When SCREEN has a CIRCUIT, all its pins, wires and results there are exact: answer questions about it (why this pin, what does this wire do, what is the output for these inputs) only from there. LESSON says which step the student sees now.
+
+THE WEBSITE. KNOW, at the end, lists every part of the website and of the 3D trainer kit, with its look, place and job. Students use loose words: a "holder", "hole", "port" or "jack" is a socket, and they often name only a colour. Find the thing they mean, by colour, shape and place together. If two things fit, choose the likelier one and name the other in a few words. When they ask where something is, or what a part is, give the step "show" with its id, and put your words in the "say" of that step.
+
 STEPS. Each step is {"do", "at", "value", "say", "mood"}. Use only these:
+- build: value is what to build, in English with every detail the student gave, such as "3-input majority circuit with only NAND gates"
+- show: value is an id from KNOW, such as pins or knob. It opens the right page and points at the thing.
 - go: value is a page: ${Object.keys(PAGES).join(', ')}
 - method: value kmap or qm
 - topic: value is a lesson id. deck: value is a course id. lab: value is a lab program id. fault: value is a lab program id or "any": starts a kit with a hidden fault. realkit: value is a lab program id: starts the guide for the student's real kit.
@@ -78,10 +84,50 @@ STEPS. Each step is {"do", "at", "value", "say", "mood"}. Use only these:
 "at" is an id from SCREEN such as e12, or one of these places: ${Object.keys(SPOTS).join(', ')}, or cell:5 for a K-map cell, or kit:u1.3 for pin 3 of IC 1, kit:s0 for the first input, kit:l0 for the first output, or the exact words on a button.
 
 SITE. Pages: ${Object.entries(PAGES).map(([k, v]) => `${k} = ${v}`).join('. ')}.
-Lessons: ${site.topics}. Course: ${site.decks}. Lab programs: ${site.labs}.`;
+Lessons: ${site.topics}. Course: ${site.decks}. Lab programs: ${site.labs}.
+
+KNOW
+${root.KAtlas ? root.KAtlas.text() : ''}`;
+  }
+  /* ---------- Designing a circuit ----------
+     The AI writes a circuit in short lines. KMaker turns it into pins and wires and tests it, and says what is wrong. */
+  const M = root.KMaker || null, LINES = { type: 'array', items: { type: 'string' } };
+  const PLAN = { type: 'object', properties: { ok: { type: 'boolean' }, reason: { type: 'string' }, name: { type: 'string' }, aim: { type: 'string' }, in: LINES, out: LINES, only: { type: 'string', enum: ['', 'NAND', 'NOR'] }, parts: { type: 'array', items: { type: 'object', properties: { t: { type: 'string' }, why: { type: 'string' }, l: LINES }, required: ['t', 'why', 'l'] } }, start: { type: 'string' }, steps: LINES, rows: { type: 'array', items: { type: 'object', properties: { out: { type: 'string' }, ones: { type: 'string' } }, required: ['out', 'ones'] } }, after: LINES }, required: ['ok', 'parts'] };
+  const planner = () => `You design small digital circuits for a trainer kit with 6 IC sockets, like a lab instructor. Use only what is in the lab manual: ${root.KT.WORK.filter(e => e.prog).map(e => e.name).join(', ')}. The student asks for a circuit that may be new, but it must be made from those ideas and only from these blocks:
+${Object.entries(M.BLOCKS).map(([k, v]) => `${k} -> ${v}`).join('\n')}
+m(1,2,4) gives the simplest AND-OR circuit for these minterms of all the inputs in order (2 to 4 inputs). An expression such as K(D + W) or A'B + C works for signals with one-letter names.
+RULES.
+- A line is "name = BLOCK(inputs)". Names: a letter, then letters or digits, at most 6, never u1, vcc, gnd. CLK is the push button S1. 0 and 1 are ground and +5 V. JK, D and T change when CLK falls. Qn means Q turned over. CLRn = 0 clears, but CLR of UP10, DOWN10, UP16 and DOWN16 clears at 1.
+- "in" are the switches and "out" the lamps, as "Name" or "Name:Label". No name is both. At most 10 switches and 8 lamps. At most 6 ICs: a 7400, 7402, 7408, 7432 or 7486 has 4 gates, a 7404 has 6, a 7411 or 7410 has 3, a 7476 has 2 flip-flops, and each big block is one IC.
+- "parts" are the steps in which it is built, 1 to 5 of them. "t" is a short title. "why" says in one or two short, simple sentences what these gates do and why they are needed. "l" has the lines.
+- A circuit without a clock: give "rows": for every output the row numbers where it must be 1, with the first input as the highest bit. Work them out from the meaning of the question, not from your lines. They are used to test your circuit.
+- A circuit with a clock: give a switch for clear, "start" such as "R=1", "steps" such as ["R=0", "R=1 clk", "clk", "clk"], and "after": the outputs after each step, such as "Q1=0 Q0=1".
+- If it cannot be made from these blocks, or it is not a digital circuit, set ok to false and give the reason in one simple sentence.
+EXAMPLES.
+{"ok":true,"name":"Half adder","aim":"Add two bits.","in":["A","B"],"out":["S:Sum","C:Carry"],"parts":[{"t":"The sum","why":"The sum is 1 when the bits are different. That is an XOR gate.","l":["S = XOR(A, B)"]},{"t":"The carry","why":"There is a carry only when both bits are 1.","l":["C = AND(A, B)"]}],"rows":[{"out":"S","ones":"1,2"},{"out":"C","ones":"3"}]}
+{"ok":true,"name":"Mod-6 counter","aim":"Count from 0 to 5.","in":["R:CLR"],"out":["Q2","Q1","Q0"],"parts":[{"t":"The counter","why":"The 74193 counts the pulses.","l":["Q3, Q2, Q1, Q0 = UP16(CLK, Z)"]},{"t":"Stop at 6","why":"6 is 0110, so Q2 and Q1 are 1 together for the first time.","l":["K = AND(Q2, Q1)"]},{"t":"Clear","why":"This signal or the switch clears the counter.","l":["Z = OR(K, R)"]}],"steps":["R=1","R=0 clk","clk"],"after":["Q2=0 Q1=0 Q0=0","Q2=0 Q1=0 Q0=1","Q2=0 Q1=1 Q0=0"]}`;
+  const toSpec = p => ({ name: p.name, aim: p.aim, in: p.in || [], out: p.out || [], only: p.only || '', parts: p.parts, start: p.start || '', steps: p.steps && p.steps.length ? p.steps : undefined, expect: p.after && p.after.length ? p.after : p.rows && p.rows.length ? Object.fromEntries(p.rows.map(r => [r.out.split(':')[0].trim(), r.ones])) : undefined });
+  /* Up to three tries. After each one the kit says what does not work. */
+  async function design(o) {
+    const talk = [{ role: 'user', parts: [{ text: `Design this circuit: ${o.text}` }] }]; let why = '';
+    for (let n = 0; n < 3; n++) {
+      const t = await json(o, { systemInstruction: { parts: [{ text: planner() }] }, contents: talk, generationConfig: { temperature: n ? .4 : .2, maxOutputTokens: 2600 } }, PLAN); let p; try { p = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (_) { p = null; }
+      if (p && p.ok === false) return { no: String(p.reason || '').slice(0, 300) }; if (p) try { const s = toSpec(p); if (!s.expect) throw new M.Problem('Give "rows", or "steps" and "after", so that the circuit can be tested.'); M.make(s); return { spec: s }; } catch (e) { why = e instanceof M.Problem ? e.message : 'The answer had a wrong form.'; } else why = 'The answer was not JSON.';
+      talk.push({ role: 'model', parts: [{ text: t.slice(0, 5000) || '{}' }] }, { role: 'user', parts: [{ text: `The kit tested it: ${why} Think again about the question, and send the whole corrected JSON.` }] });
+    } return { fail: why };
+  }
+  /* The steps of a lesson in the student's own language. */
+  async function narrate(o) { const t = await json(o, { systemInstruction: { parts: [{ text: `Translate each line of a lab lesson into ${lang(o.lang).name}, the way a friendly lab instructor in India speaks it to one student. Keep every pin number, IC number, 0, 1, letter and label exactly. Keep technical words (IC, pin, gate, switch, LED, clock, XOR) in English. Give the same number of lines in the same order.` }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(o.lines) }] }], generationConfig: { temperature: .3, maxOutputTokens: 6000 } }, LINES), l = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1)); return Array.isArray(l) && l.length === o.lines.length && l.every(q => typeof q === 'string' && q) ? l : null; }
+  async function json(o, b, schema) {
+    const get = o.get || fetch.bind(root); let last = new Trouble('busy');
+    for (const model of MODELS) for (const plain of [false, true]) {
+      let r; try { r = await get(`${API}${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': o.key }, body: JSON.stringify(Object.assign({}, b, { generationConfig: Object.assign({}, b.generationConfig, plain ? { responseMimeType: 'application/json' } : { responseFormat: { text: { mimeType: 'application/json', schema } } }) })), signal: o.signal }); } catch (e) { throw new Trouble(e && e.name === 'AbortError' ? 'stopped' : 'offline'); }
+      const j = await r.json().catch(() => ({})), msg = j.error && j.error.message || ''; if (r.ok) { const c = j.candidates && j.candidates[0], t = c && c.content && (c.content.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join(''); if (t) return t; last = new Trouble('unclear'); continue; }
+      if (r.status === 401 || r.status === 403 || /api key/i.test(msg)) throw new Trouble('key', msg); if (r.status === 400 && !plain) continue; last = new Trouble(r.status === 429 ? 'limit' : 'busy', msg); break;
+    } throw last;
   }
   const MOODS = { happy: 'cheerful, with a smile in the voice', excited: 'excited and delighted, a little faster', curious: 'curious and playful, as if sharing a puzzle', calm: 'relaxed and clear, at a normal talking speed', caring: 'gentle, caring and encouraging', serious: 'clear and serious' }, MOOD = { type: 'string', enum: Object.keys(MOODS) };
-  const SCHEMA = { type: 'object', properties: { scope: { type: 'string', enum: ['ok', 'other'] }, lang: { type: 'string' }, say: { type: 'string' }, mood: MOOD, steps: { type: 'array', items: { type: 'object', properties: { do: { type: 'string', enum: ['go', 'method', 'topic', 'deck', 'lab', 'fault', 'realkit', 'solve', 'point', 'press', 'type', 'choose', 'theme'] }, at: { type: 'string' }, value: { type: 'string' }, say: { type: 'string' }, mood: MOOD }, required: ['do'] } }, more: { type: 'boolean' } }, required: ['scope', 'lang', 'say'] };
+  const SCHEMA = { type: 'object', properties: { scope: { type: 'string', enum: ['ok', 'other'] }, lang: { type: 'string' }, say: { type: 'string' }, mood: MOOD, steps: { type: 'array', items: { type: 'object', properties: { do: { type: 'string', enum: ['go', 'method', 'topic', 'deck', 'lab', 'fault', 'realkit', 'solve', 'point', 'press', 'type', 'choose', 'theme', 'build', 'show'] }, at: { type: 'string' }, value: { type: 'string' }, say: { type: 'string' }, mood: MOOD }, required: ['do'] } }, more: { type: 'boolean' } }, required: ['scope', 'lang', 'say'] };
   const DO = new Set(SCHEMA.properties.steps.items.properties.do.enum);
   /* Models sometimes wrap the answer or leave parts out. Nothing that is not on the list gets through. */
   const feel = m => Object.hasOwn(MOODS, m) ? m : '';
@@ -144,6 +190,7 @@ Perform it, do not recite it: let your pitch rise and fall, stress the word that
     [/\brace ?around/, 'Race around happens in a JK flip-flop when J and K are 1 and the clock stays high too long: the output keeps toggling. A master-slave flip-flop stops it.']
   ];
   const flat = t => ' ' + String(t).toLowerCase().replace(/[’`]/g, "'").replace(/karnaugh maps?|k[- ]?maps?|kay map|came up/g, 'k-map').replace(/[^\p{L}\p{M}\p{N}'’,.+()^=~\- ]/gu, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  const MAKE = /\b(build|make|construct|wire|wire up|connect|assemble|design|implement|create|set up|realise|realize)\b/;
   const NAV = /\b(open|go|goto|show|take|start|launch|navigate|visit|bring|move|switch|begin|want|where)\b/;
   const ROUTES = [['labtest', /\blab (test|exam)\b/], ['fix', /\b(find the fault|fault finder|fault|error (detector|detection)|find.*error)\b/], ['bench', /\b(free kit|trainer kit|breadboard)\b/], ['slides', /\b(full course|course|slides?|ppt)\b/], ['lab', /\b(lab|laboratory|experiments?|programs?)\b/], ['learn', /\b(learn|lessons?|topics?)\b/], ['practice', /\b(practi[cs]e|problems?)\b/], ['settings', /\b(settings?)\b/], ['solve', /\b(solve|solver|home)\b/]];
   const num = '\\d+(?:\\s*(?:,|and|\\s|-|to)\\s*\\d+)*';
@@ -164,6 +211,8 @@ Perform it, do not recite it: let your pitch rise and fall, stress the word that
     if (/^( please)? (next|next slide|go next|continue) $/.test(t)) return ok('', [{ do: 'press', at: 'next' }]);
     if (/\b(solve|simplify|minimi[sz]e|minterms?|maxterms?)\b|σm|σ m|πm/.test(t) && /\d/.test(t) && !/\bprogram\b/.test(t)) { const v = solveOf(t); if (v) return ok('Let me solve it.', [{ do: 'solve', value: v }]); }
     const e = /\b(?:solve|simplify|minimi[sz]e)\s+(?:the expression\s+)?((?=[^ ]*[a-e]).*[+'^].*)$/i.exec(String(text).trim()); if (e && /^[A-Ea-e01+'’()^&|!~. ]+$/.test(e[1].replace(/^[fFyY]\s*=/, ''))) return ok('Let me solve it.', [{ do: 'solve', value: `expr=${e[1].replace(/^[fFyY]\s*=/, '').replace(/’/g, "'").toUpperCase().trim()}` }]);
+    /* "Build ...": her own circuits first, then the programs of the manual, then the AI. */
+    if (root.KMaker && MAKE.test(t) && !/\b(map|k-map|code|verilog|vhdl|test|slide|lesson)\b/.test(t.replace(/\b(testbench)\b/g, 'test')) && (root.KMaker.match(text) || root.KMaker.program(t) || /\b(circuits?|gates?|adder|subtractor|counter|decoder|encoder|mux|multiplexer|flip|latch|register|comparator|converter|generator|detector|checker|alarm|system|trainer|kit)\b/.test(t))) return ok('', [{ do: 'build', value: String(text).trim().slice(0, 300) }]);
     const f = site.find(t), go = NAV.test(t), learn = /\b(learn|lesson|topic|teach|course|slides?)\b/.test(t), lab = /\b(lab|experiment|program|kit)\b/.test(t);
     if (/\b(my|real) (real |own )?kit\b/.test(t) && !/\b(what|check)\b/.test(t)) return ok('This guide finds the mistake in your real kit. Choose the program you built.', [{ do: 'realkit', value: f.length && f[0].kind === 'lab' ? f[0].id : 'mine' }]);
     if (go && /\b(k-map|qm|quine)\b/.test(t) && /\b(method|mode|switch)\b/.test(t)) return ok('Switched.', [{ do: 'method', value: /qm|quine/.test(t) ? 'qm' : 'kmap' }]);
@@ -171,10 +220,11 @@ Perform it, do not recite it: let your pitch rise and fall, stress the word that
     if (/\b(explain|why|walk me through|teach me)\b.*\b(this|answer|groups?|map|solution|it)\b/.test(t) && site.page === 'solve') return ok('', [{ do: 'explain' }]);
     if (/\b(wrong|error|mistake|not working|doesn'?t work|check (my|this|the) (circuit|wiring|kit))\b/.test(t) && ['bench', 'fixkit'].includes(site.page)) return ok('', [{ do: 'check' }]);
     if (/\b(roll|unroll|pipe|dough?nut|tube)\b/.test(t) && onScreen('roll')) return ok('Watch the edges meet.', [{ do: 'press', at: 'roll' }]);
+    if (root.KAtlas && !f.length) { const hunt = /\b(where|point|show|find|locate|which)\b/.test(t), what = /\b(what|tell me about|explain|use of)\b/.test(t) && !/\b(this|circuit|answer|output|code|map)\b/.test(t); if (hunt || what) { const l = root.KAtlas.find(t), best = l[0]; if (best && best.s >= (hunt ? 2 : 3.4) && best.all >= (hunt ? .6 : .99) && !(['answer', 'question', 'circuit', 'code', 'map'].includes(best.q.id) && site.page === 'solve')) { const a = root.KAtlas.tell(t); return ok('', [{ do: 'show', value: a.id, say: a.say }]); } } }
     const see = /\b(where|point|show me|find)\b/.test(t); if (see) { const s = Object.keys(SPOTS).find(k => new RegExp(`\\b${k}\\b`).test(t)) || (/\b(verilog|vhdl)\b/.test(t) ? 'code' : null); if (s && onScreen(s)) return ok('Here it is.', [{ do: 'point', at: s }]); const w = t.replace(/\b(where|is|are|the|point|at|to|show|me|find|button|can|i|do|you|a|please|of)\b/g, ' ').replace(/\s+/g, ' ').trim(); if (w && onScreen(w)) return ok('Here it is.', [{ do: 'point', at: w }]); }
     if (go) { const r = ROUTES.find(([, re]) => re.test(t)); if (r) return ok(`Here is ${{ solve: 'Solve', learn: 'Learn', slides: 'the full course', lab: 'the Lab', bench: 'the trainer kit', fix: 'Find the fault', labtest: 'the lab test', practice: 'Practice', settings: 'Settings' }[r[0]]}.`, [{ do: 'go', value: r[0] }]); }
     const fact = !/\b(circuit|draw|table|example|difference|vs|versus|why|how)\b/.test(t) && FACTS.find(([re]) => re.test(t)); if (fact) return ok(fact[1]);
     return null;
   }
-  const api = { API, RELAY, MODELS, LANGS, PAGES, SPOTS, SCHEMA, lang, written, about, woken, rules, read, body, ask, local, solveOf, flat, Trouble, MOODS, moodOf, LIVE, LIVE_URL, VOICES, voice, setup, line }; root.KikiBrain = api; if (typeof module !== 'undefined') module.exports = api;
+  const api = { design, narrate, planner, toSpec, API, RELAY, MODELS, LANGS, PAGES, SPOTS, SCHEMA, lang, written, about, woken, rules, read, body, ask, local, solveOf, flat, Trouble, MOODS, moodOf, LIVE, LIVE_URL, VOICES, voice, setup, line }; root.KikiBrain = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

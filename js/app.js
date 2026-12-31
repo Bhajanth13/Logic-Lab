@@ -781,7 +781,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     deck(id) { const i = rank(id); if (i < 0) return false; if (i <= reach()) { openDeck(id); return true; } mod = CS[i].m; go('slides'); return 'locked'; },
     lab(id) { if (!KT.work(id)) return false; S.lab.seen[id] && id !== 'kit' ? Lab.bench({ mode: 'practice', id }) : Lab.openDeck({ id }); return true; },
     fault(id) { const ok = KF.usable().some(e => e.id === id); Lab.fix.hidden(ok ? id : undefined); return true; },
-    guide(id) { if (id === 'mine' || !KF.usable().some(e => e.id === id)) { Lab.fix.choose('mine'); return 'choose'; } Lab.fix.guide(id); return true; }, freeKit() { Lab.bench({ mode: 'free' }); },
+    guide(id) { if (id === 'mine' || !KF.usable().some(e => e.id === id)) { Lab.fix.choose('mine'); return 'choose'; } Lab.fix.guide(id); return true; }, freeKit() { Lab.bench({ mode: 'free' }); }, freeUsed: () => { const f = S.lab.free; return !!f && (f.wires.length > 0 || f.chips.some(Boolean) || (f.bb || []).length > 0); }, madeKit(spec) { Lab.madeKit(spec); }, program(id) { S.lab.seen[id] = 1; Lab.bench({ mode: 'practice', id }); },
     /* Puts a question into Solve. The numbers come from the solver, never from the guide. */
     solve(q) {
       const P = S.solve; let n, names, table; if (q.expr) { const r = K.exprTable(q.expr, 0, P.names); ({ n, names, table } = r); } else {
