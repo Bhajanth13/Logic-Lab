@@ -84,12 +84,12 @@
       try { const m = await scene(); if (dead || me !== asked || !want3d()) return; live.forEach(q => q !== api && q.pause()); stage.innerHTML = ''; b = m.board(stage, full()); tools(); } catch (_) { sceneBad = true; drop(); flat(); tools(); }
     }
     function tools() {
-const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? round(`data-act="view" data-v="${v3 ? 'flat' : '3d'}"`, v3 ? 'flat' : 'cube', v3 ? 'Show it flat' : 'Show it in 3D') : '') + (b ? round('data-m="reset"', 'reset', 'Reset the view') : '') + (b && o.n > 4 ? round('data-m="stack"', 'layers', b.stacked ? 'Lay the maps side by side' : 'Stack the maps') : '');
+const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? round(`data-act="view" data-v="${v3 ? 'flat' : '3d'}"`, v3 ? 'flat' : 'cube', v3 ? 'Show it flat' : 'Show it in 3D') : '') + (b ? round('data-m="reset"', 'reset', 'Reset the view') : '') + (b && o.n > 2 ? (([i, t]) => round('data-m="roll"', i, t))(b.rolled === 0 ? ['pipe', 'Roll into a pipe'] : b.rolled === 1 && o.n > 3 ? ['donut', 'Roll into a doughnut'] : ['unroll', 'Unroll the map']) : '') + (b && o.n > 4 ? round('data-m="stack"', 'layers', b.stacked ? 'Lay the maps side by side' : 'Stack the maps', b.rolled ? 'disabled' : '') : '');
     }
     host.onclick = e => {
       const c = e.target.closest('[data-cell]'); if (c && o.tap) return o.tap(+c.dataset.cell);
       const v = e.target.closest('[data-act=view]'); if (v) { e.stopPropagation(); S.settings.view = v.dataset.v; save(); return show(); }
-      const m = e.target.closest('[data-m]'); if (m && b) { if (m.dataset.m === 'stack') { b.stack(); tools(); } else b[m.dataset.m](); }
+      const m = e.target.closest('[data-m]'); if (m && b) { if (m.dataset.m === 'stack') { b.stack(); tools(); } else if (m.dataset.m === 'roll') { b.roll(); tools(); } else b[m.dataset.m](); }
     };
     host.onkeydown = e => {
       const c = e.target.closest && e.target.closest('[data-pos]'); if (!c) return;

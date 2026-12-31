@@ -2,6 +2,7 @@
    One renderer is shared, and a frame is drawn only when something moves. */
 import * as T from './vendor/three.module.min.js';
 import { sketch, ink } from './vector.js';
+import { roller } from './roll.js';
 const K = self.KM, D = self.KD;
 
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -108,8 +109,8 @@ function roundRect(x0, y0, x1, y1, r) {
   s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0); s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2);
   s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI); s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5); return s;
 }
-function slab(shape, h, bevel) {
-  const g = new T.ExtrudeGeometry(shape, { depth: Math.max(.001, h - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 8 });
+function slab(shape, h, bevel, steps = 3, curve = 8) {
+  const g = new T.ExtrudeGeometry(shape, { depth: Math.max(.001, h - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: steps, curveSegments: curve });
   g.translate(0, 0, bevel); g.rotateX(-Math.PI / 2); return g;           // now lies flat, with its foot at y = 0
 }
 let tileGeo; const tile = () => { if (!tileGeo) { tileGeo = slab(roundRect(-.47, -.47, .47, .47, .1), 1, .035); tileGeo.shared = true; } return tileGeo; };
@@ -135,11 +136,11 @@ const TALL = { 0: .14, 1: .4, 2: .27, null: .14 };
 const GAP = 1.5;
 
 export function board(host, o) {
-  let V, L, tiles = [], groups = [], dress = [], stacked = false, cur = null, mats = null, theme = '', built = '', hot = -1, spots = [];
+  let rolled = 0, now = 0, skin = null, V, L, tiles = [], groups = [], dress = [], stacked = false, cur = null, mats = null, theme = '', built = '', hot = -1, spots = [];
   V = new View(host, { phi: 0, label: 'K-map in 3D, seen from above. Drag to turn it. Use the flat view for keyboard and screen readers.', ratio: w => ratio(w) });
   // It starts exactly from above, from so far away that no tile leans. Turning it brings the depth back.
   V.free = true; V.canvas.style.touchAction = 'none'; V.cam.near = 1; V.cam.far = 1000; const place = V.place;
-  V.place = function () { this.cam.fov = mix(3, 26, clamp(this.phi / .4, 0, 1)); this.cam.updateProjectionMatrix(); place.call(this); };
+  V.place = function () { this.cam.fov = mix(3, 26, clamp(this.phi / .4, 0, 1)); this.cam.updateProjectionMatrix(); place.call(this); if (skin) skin.turn(); };
 
   function ratio(w) { if (stacked) return wide(w) ? .85 : 1.15; const e = extent(w); return clamp((e[3] - e[2]) / (e[1] - e[0]), .5, 1.7); }
   function wide(w) { if (host.closest('.fit') && host.clientHeight) return host.clientWidth / host.clientHeight > 1.1; return (w || (V && V.w) || host.clientWidth) > 560; }
@@ -168,7 +169,7 @@ export function board(host, o) {
   function build() {
     const names = o.names || K.LETTERS; L = D.layoutFor(o); materials();
     const key = [o.n, names.join(), JSON.stringify(o.layout), o.badCols, theme].join('|'); if (key === built) return false;
-    built = key; V.scene.children.filter(c => c.isGroup).forEach(c => V.scene.remove(c)); tiles = []; groups = []; spots = [];
+    built = key; V.scene.children.filter(c => c.isGroup && !c.userData.roll && c.userData.sign === undefined).forEach(c => V.scene.remove(c)); tiles = []; groups = []; spots = [];
     const R = L.rows.length, Q = L.cols.length, dark = css('--ink');
     L.maps.forEach((m, mi) => {
       const g = new T.Group(); g.position.set(...slot(mi)); g.userData.map = mi; V.scene.add(g); spots.push(g);
@@ -203,7 +204,7 @@ export function board(host, o) {
       q.f.geometry = dark ? face(v, c, '#ffffff', '#ffffff') : face(v, c, v === 1 ? css('--on1') : text, soft);
       height(q, TALL[v === undefined ? null : v] + (sel.has(c) ? .1 : 0), fresh ? c * 9 : 0);
     });
-    paintGroups(); fit();
+    paintGroups(); if (now > 0) dressRoll(); else fit();
   }
   function paintGroups() {
     const key = JSON.stringify((o.groups || []).map(g => [g.cells, g.color])) + built;
@@ -258,7 +259,7 @@ export function board(host, o) {
   }
   function shade() {
     const h = o.hl === undefined || o.hl === null ? -1 : o.hl;
-    groups.forEach((ps, i) => ps.forEach(({ m, solid }) => { const f = m.userData.fade === undefined ? 1 : m.userData.fade; m.material.opacity = f * (h < 0 ? (solid ? 1 : .2) : h === i ? (solid ? 1 : .3) : (solid ? .18 : .03)); m.castShadow = solid && (h < 0 || h === i); }));
+    (skin ? skin.parts : groups).forEach((ps, i) => ps.forEach(({ m, solid }) => { const f = m.userData.fade === undefined ? 1 : m.userData.fade; m.material.opacity = f * (h < 0 ? (solid ? 1 : .2) : h === i ? (solid ? 1 : .3) : (solid ? .18 : .03)); m.castShadow = solid && (h < 0 || h === i); }));
   }
   function posts() {
     dress.forEach(m => { if (!m.userData.post) return; const ys = m.userData.post.map(i => spots[i].position.y), lo = Math.min(...ys), hi = Math.max(...ys); m.visible = stacked && hi - lo > .3; m.scale.y = Math.max(.01, hi - lo); m.position.y = (lo + hi) / 2 - spots[m.userData.post[0]].position.y + .3; });
@@ -270,23 +271,38 @@ export function board(host, o) {
     const a = spots.map(g => g.position.clone()), b = spots.map((g, i) => new T.Vector3(...slot(i))), p0 = V.phi, p1 = stacked ? 1 : V.home.phi, t0 = V.theta, t1 = stacked ? .5 : 0;
     V.moving = true; V.tween(800, t => { spots.forEach((g, i) => g.position.lerpVectors(a[i], b[i], t)); V.box = to.map((v, i) => mix(from[i], v, t)); V.phi = mix(p0, p1, t); V.theta = mix(t0, t1, t); posts(); }, () => { V.moving = false; });
   }
-  V.resized = () => { if (!spots.length || V.moving) return; spots.forEach((g, i) => g.position.set(...slot(i))); fit(); };
-  const cellAt = e => { const hit = V.ray(e).intersectObjects(tiles.map(q => q.t), false)[0]; return hit ? hit.object.userData.cell : -1; };
+  /* ---------- Rolling: flat, pipe, doughnut, flat again ---------- */
+  function dressRoll() {
+    if (skin) skin.destroy(); const hint = [], R = L.rows.length, Q = L.cols.length;
+    if (o.hint) L.maps.forEach((m, mi) => (D.pieces(o.hint, m, o.n) || []).forEach(({ r, q }) => { const x0 = q.a - Q / 2 + (q.lo ? -.15 : .05), x1 = q.b + 1 - Q / 2 + (q.hi ? .15 : -.05), z0 = r.a - R / 2 + (r.lo ? -.15 : .05), z1 = r.b + 1 - R / 2 + (r.hi ? .15 : -.05), sh = roundRect(x0, -z1, x1, -z0, .2); hint.push({ mi, colour: css(`--g${(o.groups || []).length % D.COLORS}`), pts: sh.getSpacedPoints(Math.round(sh.getLength() / .19)).slice(0, -1).filter(p => !((q.lo && p.x < x0 + .19) || (q.hi && p.x > x1 - .19) || (r.lo && -p.y < z0 + .19) || (r.hi && -p.y > z1 - .19))).map(p => new T.Vector3(p.x, 0, -p.y)) }); }));
+    skin = roller({ V, L, tiles, mats, hint, spots: i => slot(i), groups: o.groups || [], pieces: (c, m) => D.pieces(c, m, o.n), round: roundRect, slab, ink, colour: (g, i) => css(`--g${(g.color === undefined ? i : g.color) % D.COLORS}`), sign: m => { const p = new T.Mesh(label(D.mapTitle(m, o.names || K.LETTERS), css('--ink'), 64, 512), ink()); p.scale.set(2.2, 1, .55); return p; } });
+    spots.forEach(g => { g.visible = false; }); skin.pose(now); shade(); if (!V.moving) V.box = skin.box(now) || V.box; V.draw();
+  }
+  function flatAgain() { if (skin) skin.destroy(); skin = null; rolled = now = 0; spots.forEach((g, i) => { g.visible = true; g.position.set(...slot(i)); }); posts(); shade(); }
+  function roll() {
+    if (o.n < 3 || V.moving) return rolled; if (!skin) { now = 1e-3; dressRoll(); } rolled = rolled >= skin.last ? 0 : rolled + 1;
+    const a = now, z = rolled, from = V.box.slice(), to = z ? skin.box(z) : extent(), p0 = V.phi, t0 = V.theta, [t1, p1] = z ? skin.view(z) : stacked ? [.5, 1] : [0, V.home.phi], s = 9, cam = V.sun.shadow.camera;
+    Object.assign(cam, { left: -s, right: s, top: s, bottom: -s, near: .5, far: 60 }); cam.updateProjectionMatrix(); V.moving = true;
+    V.tween(z ? 1500 : 1900, t => { now = mix(a, z, t); if (skin) skin.pose(Math.max(now, 1e-3)); V.box = to.map((v, i) => mix(from[i], v, t)); V.phi = mix(p0, p1, t); V.theta = mix(t0, t1, t); }, () => { V.moving = false; if (!z) { flatAgain(); fit(); } });
+    return rolled;
+  }
+  V.resized = () => { if (!spots.length || V.moving || skin) return; spots.forEach((g, i) => g.position.set(...slot(i))); fit(); };
+  const cellAt = e => { if (skin) return skin.at(e); const hit = V.ray(e).intersectObjects(tiles.map(q => q.t), false)[0]; return hit ? hit.object.userData.cell : -1; };
   V.tap = e => { const c = cellAt(e); if (c >= 0 && o.tap) o.tap(c); };
   V.hover = e => { const c = o.tap ? cellAt(e) : -1; V.canvas.style.cursor = c >= 0 ? 'pointer' : 'grab'; if (c === hot) return; if (tiles[hot]) lift(hot, 0); hot = c; if (c >= 0) lift(c, .07); };
   V.leave = () => { if (tiles[hot]) lift(hot, 0); hot = -1; };
-  const lift = (c, y) => { const q = tiles[c], a = q.t.position.y; if (q.up) V.tweens.delete(q.up); q.up = V.tween(130, t => { q.t.position.y = mix(a, y, t); seat(q); }); };
+  const lift = (c, y) => { if (skin) return; const q = tiles[c], a = q.t.position.y; if (q.up) V.tweens.delete(q.up); q.up = V.tween(130, t => { q.t.position.y = mix(a, y, t); seat(q); }); };
   const mq = matchMedia('(prefers-color-scheme: dark)'), re = () => { paintGroups.key = ''; paintHint.key = null; paint(); }; mq.addEventListener('change', re);
   const mo = new MutationObserver(re); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   paintHint.key = ''; paintGroups.key = ''; paintGroups.sigs = []; V.box = extent(); paint(); V.w = 0; V.size();
   return {
-    update(next) { const n = o.n; o = next; if (n !== o.n) { stacked = false; V.theta = 0; V.phi = V.home.phi; paintGroups.sigs = []; L = null; } paint(); if (n !== o.n) { V.w = 0; V.size(); } },
-    reset() { V.reset(stacked ? 1 : undefined); },
+    update(next) { const n = o.n; o = next; if (skin && n !== o.n) { V.tweens.clear(); V.moving = false; flatAgain(); } if (n !== o.n) { stacked = false; V.theta = 0; V.phi = V.home.phi; paintGroups.sigs = []; L = null; } paint(); if (n !== o.n) { V.w = 0; V.size(); } },
+    reset() { if (!skin) return V.reset(stacked ? 1 : undefined); const [a, b] = skin.view(rolled), p = V.phi, q = V.theta; V.tween(450, t => { V.theta = mix(q, a, t); V.phi = mix(p, b, t); }); }, roll, get rolled() { return rolled; },
     /* Where a cell is on the screen. */
-    screen(c) { const q = tiles[c]; if (!q) return null; const v = q.t.position.clone(); v.y += .2; q.t.parent.localToWorld(v).project(V.cam); const r = V.canvas.getBoundingClientRect(); return [(v.x + 1) / 2 * r.width + r.left, (1 - v.y) / 2 * r.height + r.top]; },
+    screen(c) { const q = tiles[c]; if (!q) return null; let v; if (skin) v = skin.point(c); else { v = q.t.position.clone(); v.y += .2; q.t.parent.localToWorld(v); } v.project(V.cam); const r = V.canvas.getBoundingClientRect(); return [(v.x + 1) / 2 * r.width + r.left, (1 - v.y) / 2 * r.height + r.top]; },
     top() { V.reset(.02); }, get stacked() { return stacked; },
-    stack() { stacked = !stacked; fit(true); V.w = 0; V.size(); return stacked; },
+    stack() { if (skin) return stacked; stacked = !stacked; fit(true); V.w = 0; V.size(); return stacked; },
     destroy() { mq.removeEventListener('change', re); mo.disconnect(); V.destroy(); }
   };
 }

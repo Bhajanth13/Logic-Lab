@@ -98,6 +98,7 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/qm.js` | QM tables, chart and work pad |
 | `js/learn.js` | Skills, questions, scoring, reviews |
 | `js/draw.js` | Flat map, circuit and picture export |
+| `js/roll.js` | Rolls the map into a pipe and a doughnut |
 | `js/scene.js` | 3D board and folding map (Three.js) |
 | `js/kiki.js`, `js/kikibrain.js` | The guide: her body, voice and actions, and what she knows |
 | `server/relay.js` | Optional relay that keeps the Gemini key secret |
