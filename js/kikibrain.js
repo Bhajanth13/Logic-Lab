@@ -30,9 +30,9 @@
 
   /* ---------- "Hey Kiki" ---------- */
   const HEY = '(?:hey|hay|hei|hi|hello|ok|okay|a|he|हे|है|हाय|हेलो|हैलो|अरे|ಹೇ|ಹಾಯ್|ಹಲೋ|ஹே|ஹாய்|ஹலோ|హే|హాయ్|హలో|ഹേ|ഹായ്|ഹലോ|হে|হাই|হ্যালো|હે|હાય|હેલો|ਹੇ|ਹਾਏ|ਹੈਲੋ|ہے|ہائے|ہیلو)';
-  const SURE = '(?:kiki|kikki|keeki|keekee|ki ki|kee kee|कि\\s?कि|की\\s?की|कीकि|किकी|ಕಿ\\s?ಕಿ|ಕೀ\\s?ಕೀ|ಕಿಕೀ|ಕೀಕಿ|கி\\s?கி|கீ\\s?கீ|கிக்கி|కి\\s?కి|కీ\\s?కీ|కికీ|కీకి|കി\\s?കി|കിക്കി|കീ\\s?കീ|কি\\s?কি|কিকী|কী\\s?কী|કિ\\s?કિ|કીકી|કિકી|ਕਿ\\s?ਕਿ|ਕੀਕੀ|ਕਿਕੀ|کی\\s?کی|ککی)';
-  const MAYBE = '(?:kicky|kiky|kick he|key key|keke|cookie|quickie|kitty|vicky|ricky|nikki)', END = '(?=$|[\\s,.!?।])';
-  const WAKE = [new RegExp(`(?:^|\\s)(?:${HEY}[\\s,]+)?${SURE}${END}[\\s,.!?।]*`, 'i'), new RegExp(`(?:^|\\s)(?:hey|hay|hi|hello|ok|okay)[\\s,]+${MAYBE}${END}[\\s,.!?।]*`, 'i')];
+  const SURE = '(?:(?:hey|hay|hai|hi|ha|he|a|e|o)?k(?:i|ee|ea|e|hi)[\\s-]?k{1,2}(?:i|ee|ie|ey|y|hi)|कि\\s?कि|की\\s?की|कीकि|किकी|ಕಿ\\s?ಕಿ|ಕೀ\\s?ಕೀ|ಕಿಕೀ|ಕೀಕಿ|கி\\s?கி|கீ\\s?கீ|கிக்கி|కి\\s?కి|కీ\\s?కీ|కికీ|కీకి|കി\\s?കി|കിക്കി|കീ\\s?കീ|কি\\s?কি|কিকী|কী\\s?কী|કિ\\s?કિ|કીકી|કિકી|ਕਿ\\s?ਕਿ|ਕੀਕੀ|ਕਿਕੀ|کی\\s?کی|ککی)';
+  const MAYBE = '(?:kicky|kicki|kiky|kick he|kick it|kick e|key key|ki key|key ki|keke|kiwi|k k|kk|cookie|quickie|kitty|vicky|ricky|nikki|mickey|micky|picky|tiki|geeky|gigi|khaki|kinky|becky|chiki|chicky)', END = '(?=$|[\\s,.!?।])';
+  const WAKE = [new RegExp(`(?:^|\\s)(?:${HEY}[\\s,]+)?${SURE}${END}[\\s,.!?।]*`, 'i'), new RegExp(`(?:^|\\s)(?:hey|hay|hi|hai|he|hello|ok|okay|they|hate)[\\s,]+${MAYBE}${END}[\\s,.!?।]*`, 'i')];
   /* null when she was not called, or what was said after her name. */
   function woken(t) { t = String(t).replace(/[।.!?]+\s*$/, ''); for (const re of WAKE) { const m = re.exec(t); if (m) return t.slice(m.index + m[0].length).trim(); } return null; }
 

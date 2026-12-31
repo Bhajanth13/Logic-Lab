@@ -1,8 +1,8 @@
 /* Kiki's wake word, plain commands, limits and the way she asks. */
 const assert = require('assert'), B = require('../js/kikibrain.js');
-const hey = { 'hey kiki open the lab': 'open the lab', 'Hey, Kiki. solve 1 2 3': 'solve 1 2 3', 'kiki': '', 'हे किकी लैब खोलो': 'लैब खोलो', 'ಹೇ ಕಿಕಿ ಲ್ಯಾಬ್ ತೆರೆ': 'ಲ್ಯಾಬ್ ತೆರೆ', 'ஹே கிகி': '', 'hey cookie where is the map': 'where is the map' };
+const hey = { 'hey kiki open the lab': 'open the lab', 'Hey, Kiki. solve 1 2 3': 'solve 1 2 3', 'kiki': '', 'हे किकी लैब खोलो': 'लैब खोलो', 'ಹೇ ಕಿಕಿ ಲ್ಯಾಬ್ ತೆರೆ': 'ಲ್ಯಾಬ್ ತೆರೆ', 'ஹே கிகி': '', 'hey cookie where is the map': 'where is the map', 'heykiki open the lab': 'open the lab', 'hi kicky': '', 'Hikiki': '', 'hey ki ki solve this': 'solve this', 'hey Mickey next': 'next', 'he kiwi': '' };
 for (const [t, w] of Object.entries(hey)) assert.strictEqual(B.woken(t), w, t);
-for (const t of ['okay', 'the key to this', 'give me a cookie', 'what is a minterm', 'kicking']) assert.strictEqual(B.woken(t), null, t);
+for (const t of ['okay', 'the key to this', 'give me a cookie', 'what is a minterm', 'kicking', 'mickey mouse', 'the keypad', 'take it', 'hey can you hear me']) assert.strictEqual(B.woken(t), null, t);
 console.log('ok  wake word');
 
 const site = { page: 'solve', find: t => /full adder/.test(t) ? [{ kind: 'lab', id: 'fa', name: 'Full adder' }] : [] }, does = t => { const a = B.local(t, site, () => true); return a && a.steps[0] ? `${a.steps[0].do}:${a.steps[0].value || a.steps[0].at || ''}` : a ? 'say' : null; };
