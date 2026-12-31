@@ -344,7 +344,7 @@
     try {
       const S = site(); let a = B.local(text, S, w => { const k = w.toLowerCase(); return ['answer', 'question', 'groups', 'circuit', 'code', 'map'].includes(k) || !!find(w); });
       /* While an answer is checked, only orders to go somewhere are done without the AI. */
-      if (C && (how || (a && !a.steps.some(s => ['go', 'topic', 'deck', 'lab', 'fault', 'theme'].includes(s.do))))) a = null;
+      if (C && (how || (a && !a.steps.some(s => ['go', 'topic', 'deck', 'lab', 'fault', 'theme', ...(C.free ? ['solve', 'method'] : [])].includes(s.do))))) a = null;
       if (a) { drop(); cur = 'en'; lead = null; if (a.say) { const p = tell(a.say, id); lead = p; } for (const s of a.steps) { if (id !== run) return; if (s.do === 'solve') s.tell = true; if (await step(Object.assign({ at: '', value: '', say: '' }, s), id, []) === 'stop') break; } if (id === run && lead) await lead; }
       else if (!brain() && C) { if (quietly && !/\d|yes|no|why|how|hint|group|cell|row|remove|bigger|don'?t know/i.test(text)) { chat.pop(); paintList(); } else { talked = root.KCoach.reply(C, how ? '' : text); if (walk) await walk; await tell(talked, id, 'en'); } }
       else if (!brain()) { if (!B.about(text)) await tell(B.lang(cur).no, id); else { await tell('For that I need my AI brain. Let me show you how to get a free key. Without it I can open pages, point, solve K-maps, explain the answer, and check a lab circuit.', id, 'en'); if (id === run) { busy = false; state(); guide(); return; } } }

@@ -171,7 +171,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   const PRESETS = [['Worked example', 4, '0,2,5,7,8,10,13,14', '3,11,15'], ['Full adder, sum', 3, '1,2,4,7', ''], ['Full adder, carry', 3, '3,5,6,7', ''], ['Majority of 5', 5, '7,11,13,14,15,19,21,22,23,25-31', ''], ['7-segment display, segment a', 4, '0,2,3,5-9', '10-15'], ['Even parity checker', 4, '0,3,5,6,9,10,12,15', ''], ['Two equal answers', 3, '0,1,2,5,6,7', '']];
   const undo = [], redo = [];
   views.solve = el => {
-    const P = S.solve; let pane = isQM() && phone.matches ? 'none' : S.solve.mode === 'try' ? 'why' : 'ask', res = {}, pick = 0, hl = null, lit = null, map = null, pad = null, verdict = null, texts = null, error = null;
+    const P = S.solve; let pane = isQM() && phone.matches ? 'none' : S.solve.mode === 'try' ? 'why' : 'ask', res = {}, pick = 0, hl = null, lit = null, map = null, pad = null, texts = null, error = null;
     el.innerHTML = `<div class="work"><section class="readout"><div class="wrap"><div data-r="form"></div><div class="answer" data-r="answer" aria-live="polite"></div><div class="meta" data-r="meta"></div></div></section>
       <div class="wrap bench" data-pane="${pane}"><h1 class="skip">Solve a K-map</h1><div class="b-map fit">${isQM() ? '<button class="qline" type="button" data-act="pane" data-v="ask" data-r="qline"></button>' : ''}<div data-r="map"></div></div><div class="b-tabs" data-r="ptabs"></div><div class="b-in"><div class="controls" data-r="ctl"></div><div data-r="input"></div><div class="row" data-r="acts"></div><div data-r="why"></div></div><div class="b-out"><div data-r="tabs"></div><div data-r="out"></div></div></div></div>`;
     const part = k => $(`[data-r=${k}]`, el);
@@ -185,7 +185,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     const groupsFor = () => res.constant === null || (res.constant === 1) ? (res.best || []).map((g, i) => ({ cells: K.cubeCells(g, P.n), color: i })) : [];
     function change(next, keep) {
       undo.push({ n: P.n, names: P.names, table: P.table }); if (undo.length > 100) undo.shift(); redo.length = 0; Object.assign(P, next); P.names = P.names.slice(0, P.n); if (next.n && !next.names) P.names = K.LETTERS.slice(0, P.n);
-      pick = 0; hl = null; verdict = null; if (!keep) { texts = null; error = null; } all(!keep);
+      pick = 0; hl = null; if (!keep) { texts = null; error = null; } all(!keep);
     }
     function travel(from, to) { if (!from.length) return; to.push({ n: P.n, names: P.names, table: P.table }); Object.assign(P, from.pop()); pick = 0; hl = null; lit = null; texts = null; error = null; all(true); }
     function tap(c) {
@@ -258,7 +258,8 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
       const key = [P.mode, mine() ? P.n + P.names.join() + P.table.join('') : ''].join('|');
       if (key !== boardFor) {
         boardFor = key; if (map) map.destroy(); if (pad) pad.map.destroy(); map = pad = null; const h = document.createElement('div'); part('map').replaceChildren(h);
-        if (mine()) { pad = mountPad(h, { n: P.n, names: P.names, table: P.table, change: () => { verdict = null; if (pad) { hl = null; live2(); } } }); return; }
+        if (mine()) { pad = mountPad(h, { n: P.n, names: P.names, table: P.table, change: () => { if (pad) { hl = null; if (coach) coach.moved(); live2(); } } }); newCoach(); return; }
+        newCoach();
         map = mountMap(h, { n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit, tap });
       } else if (map) map.update({ n: P.n, names: P.names, table: P.table, groups: groupsFor(), hl, lit });
     }
@@ -282,11 +283,28 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
       const ok = s.cubes.filter(Boolean), g = s.constant === null ? K.gates(ok, P.n, form) : { total: 0 }, c = K.costOf(ok);
       part('meta').innerHTML = (s.constant !== null ? 'Always the same value' : `<b>${g.total} gate${g.total === 1 ? '' : 's'}</b><span class="xtra"><br>${c.groups} group${c.groups === 1 ? '' : 's'}, ${c.letters} letters</span>`);
     }
+    /* "I group": Kiki checks the student's own map, as in Practice. The talk has its own box, so drawing a group does not wipe it. */
+    const talkBox = document.createElement('div'); talkBox.className = 'talkbox'; let coach = null; onLeave(coachOff);
+    function newCoach() {
+      if (coach) coachOff(); coach = null; talkBox.innerHTML = ''; if (!mine()) return;
+      const best = K.solveTable(P.table, P.n, 'sop'), ones = K.pick(P.table, 1), xs = K.pick(P.table, 2), t = c => K.termText(c, P.n, P.names, 'sop'), sig = () => JSON.stringify(pad ? pad.groups : []);
+      const sum = () => !pad || !pad.groups.length ? (ones.length ? 'nothing drawn yet' : `${outName()} = 0, with no group`) : `${outName()} = ` + pad.groups.map(g => { const c = K.cellsToCube(g, P.n); return c ? t(c) : `(cells ${g.join(',')}, not a block)`; }).join(' + ');
+      const C = coach = { free: true, size: 1 << P.n, over: false, tries: 0, host: talkBox, again: 'Shall we try a new map?', done: '', sig, drawn: sum,
+        what: `The student entered this K-map (variables ${P.names.join(', ')}) on the Solve page and draws the groups on it. The shortest SOP answer is wanted. When it is right, a new random map can come next.`,
+        given: `ones ${ones.join(',') || 'none'}; Xs ${xs.join(',') || 'none'}; every other cell is 0.`,
+        secret: () => `${outName()} = ${K.answerText(best, P.n, P.names, 'sop')}` + (best.best && best.best.length ? `, made of ${best.best.map(g => `${t(g)} (cells ${K.cubeCells(g, P.n).join(',')})`).join(', ')}` : ', and no group is needed'),
+        issues: () => C.over || !pad ? [] : KCoach.review(pad.groups, P.table, P.n, best),
+        check() { if (pad.pending) return toast('Add the selected cells as a group first'); show('why'); const ok = K.check(pad.groups, P.table, P.n, best).ok; C.tries++; C.over = false; C.shown = false; if (ok) C.done = sig(); why(); Kiki.coach(C, ok ? 'right' : 'wrong'); if (ok) { C.over = true; why(); } },
+        reveal() { show('why'); pad.set((best.best || []).filter(() => ones.length).map(g => K.cubeCells(g, P.n))); C.over = C.shown = true; C.done = sig(); C.tries++; why(); Kiki.coach(C, 'shown'); }, next() { run('random'); },
+        /* The student changed the groups after the end: the answer is open again. */
+        moved() { if (C.over && sig() !== C.done) C.over = C.shown = false; } };
+      App.coach = C;
+    }
     function lessonFor(c) { const cells = K.cubeCells(c, P.n); return cells.some(x => P.table[x] === 2) ? 'dontcare' : L.spans(c, P.n) ? 'map' + P.n : P.n === 4 && cells.join() === '0,2,8,10' ? 'map4' : L.wraps(c, P.n) ? 'map3' : 'map' + P.n; }
     const teach = (id, t) => `<button class="btn bare" type="button" data-act="teach" data-v="${id}">${ic('book')}${t || L.skill(id).name}</button>`;
     function why() {
       const s = shown(), form = mine() ? 'sop' : P.form; let h = '';
-      if (mine()) { h = `<div class="row"><button class="btn main" type="button" data-act="check">${ic('check')}Check</button>${round('data-act="tip"', 'bulb', 'Hint')}</div>`; if (verdict) h += `<div class="say ${verdict.ok ? 'good' : ''}" style="margin-top:12px"><b>${verdict.ok ? 'Correct' : 'Not yet'}</b><span>${verdict.ok ? 'This is one of the shortest answers.' + (verdict.others ? ' There is another answer just as short.' : '') : verdict.msg}</span></div>`; }
+      if (mine()) { h = `<div class="row"><button class="btn main" type="button" data-act="check">${ic('check')}Check</button>${round('data-act="tip"', 'bulb', 'Hint')}${coach && coach.over ? `<button class="btn" type="button" data-act="random">${ic('dice')}New map</button>` : coach && coach.tries ? '<button class="btn" type="button" data-act="reveal">Show answer</button>' : ''}</div><div data-talk></div>`; }
       const c = hl !== null ? s.cubes[hl] : null;
       if (c) {
         const cells = K.cubeCells(c, P.n);
@@ -296,7 +314,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
         h = `<p class="mute">Tap a term in the answer to see why it works.${diff.length ? ` The X in cell${diff.length > 1 ? 's' : ''} ${diff.join(', ')} counts differently in SOP and POS. Both answers are right, because an X can be either value.` : ''}</p>`;
         if (!qmOn && res.answers.length > 1) h += `<div class="row"><button class="btn" type="button" data-act="other">${ic('swap')}Another answer</button><span class="mute small">${pick + 1} of ${res.answers.length}${res.more ? '+' : ''}, all just as short</span></div>`;
       } else if (!mine()) h = `<p class="mute">Every ${s.constant ? '1 and X fills the map' : 'cell can be 0'}, so no groups are needed.</p>`;
-      part('why').innerHTML = h;
+      part('why').innerHTML = h; const at = $('[data-talk]', el); if (at) at.replaceWith(talkBox);
     }
     function outs() { return [['circuit', ic('gate') + 'Circuit'], [P.tab === 'vhdl' ? 'vhdl' : 'verilog', ic('code') + 'Code']]; }
     function tabs() { ptabs(); part('tabs').innerHTML = seg('tab', outs(), P.tab, 'Result'); }
@@ -330,7 +348,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
       if (v === 'without' && P.table.includes(2)) return change({ table: P.table.map(x => x === 2 ? 0 : x) });
       all(false); if (v === 'with' && !P.table.includes(2)) { if (P.input !== 'ask') { P.input = 'ask'; texts = null; controls(); inputs(); } show('ask'); const x = $('#qx', el); x && x.focus(); toast("Type the don't cares in d( )"); }
     }
-    function setMode(v) { P.mode = v; hl = null; lit = null; verdict = null; if (v === 'try') P.form = 'sop'; all(true); show(v === 'try' ? 'why' : 'ask'); }
+    function setMode(v) { P.mode = v; hl = null; lit = null; if (v === 'try') P.form = 'sop'; all(true); show(v === 'try' ? 'why' : 'ask'); }
     function setHl(i) { hl = i; if (map) map.update({ hl }); else if (pad) pad.map.update({ hl }); light(); why(); if (i !== null) { show('why'); const t = $$('.term', el)[i], a = part('answer'); if (phone.matches && t) a.scrollTo({ left: t.offsetLeft - a.offsetLeft - (a.clientWidth - t.offsetWidth) / 2, behavior: S.settings.calm ? 'auto' : 'smooth' }); } }
     el.addEventListener('change', e => {
       const v = e.target.value;
@@ -353,7 +371,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
       if (a === 'copycode') { copy(hdlFor(P.tab), P.tab === 'verilog' ? 'Verilog' : 'VHDL'); const t = $('span', b); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1600); }
       if (a === 'dlcode') saveFile(fileName(P.tab), hdlFor(P.tab));
       if (a === 'tip' && !pad.hint(K.solveTable(P.table, P.n, 'sop'))) toast(pad.groups.length ? 'Every group you need is drawn. Remove any extra one.' : 'This map needs no groups');
-      if (a === 'check') { if (pad.pending) toast('Add the selected cells as a group first'); else { verdict = K.check(pad.groups, P.table, P.n); pad.flag(verdict.ok ? null : verdict); verdict = K.check(pad.groups, P.table, P.n); why(); } }
+      if (a === 'check') coach.check(); if (a === 'reveal') coach.reveal();
       if (a === 'more') more(); if (a === 'undo') travel(undo, redo); else run(a);
     });
     async function run(a) {

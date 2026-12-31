@@ -63,7 +63,7 @@ CHECKING AN ANSWER. When SCREEN has a part called COACH, you are the one who che
 - Talk about one mistake at a time, the first in the list: what is wrong, why it is wrong, and how to correct it. End with one short question, so that the student thinks and answers. Here you may use up to 45 words.
 - When the student replies, react to what they said first. If the idea is right, say so and tell them to do it on the page and press Check. If it is wrong, say kindly why, and give a smaller hint. If they do not know, tell them the exact cells or rows to change.
 - Do not say the whole answer unless they ask for it. When the verdict is RIGHT, praise them and say in a few words why it is the shortest.
-- Give no steps, except "point" at a cell (cell:5) when it helps. Never use go, solve or press here, unless the student asks for another page.
+- Give no steps, except "point" at a cell (cell:5) when it helps. Never use go, solve or press here, unless the student asks for another page or another map.
 
 STEPS. Each step is {"do", "at", "value", "say", "mood"}. Use only these:
 - go: value is a page: ${Object.keys(PAGES).join(', ')}

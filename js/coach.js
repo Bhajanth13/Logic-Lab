@@ -43,7 +43,7 @@
   }
   /* Her part of the talk without the AI. `t` is what the student said, or nothing right after Check. */
   function reply(c, t) {
-    const I = c.issues(), q = I[0]; if (c.shown && !t) return `Here is the answer. ${c.secret()} Look at it for a moment, and then we do the next one.`; if (c.over || !q) return t ? 'This one is finished. Shall we do the next one?' : `Well done, that is right! ${c.praise ? c.praise() : `${c.drawn ? c.drawn() + ' is' : 'It is'} the shortest answer.`} Shall we do the next one?`;
+    const I = c.issues(), q = I[0], next = c.again || 'Shall we do the next one?'; if (c.shown && !t) return `Here is the answer. ${c.secret()} Look at it for a moment. ${c.again || 'Then we do the next one.'}`; if (c.over || !q) return t ? 'This one is finished. ' + next : `Well done, that is right! ${c.praise ? c.praise() : `${c.drawn ? c.drawn() + ' is' : 'It is'} the shortest answer.`} ${next}`;
     if (!t) return `${q.say} ${I.length > 1 ? 'I circled what else is wrong too, but let us fix this one first. ' : ''}${q.ask}`;
     const said = (String(t).match(/\d+/g) || []).map(Number); if (said.length && q.cells.length) return said.every(x => q.cells.includes(x)) ? `Yes, exactly! ${q.how} Then press Check.` : `Not quite. ${q.how}`;
     return q.how + ' Then press Check, and we look again.';

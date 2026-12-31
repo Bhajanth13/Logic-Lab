@@ -38,7 +38,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 
 ## Kiki, the guide
 
-A small K-shaped character that walks over the page, points at things and talks. Say "Hey Kiki", press the character, or type. She opens pages, topics and lab programs, puts a question into the solver, explains each group, and finds the first wrong point of a lab circuit. These work without the internet when typed. In Practice she checks the answer: she circles every mistake, says what is wrong and how to correct it, and talks with the student until the answer is right. The mistakes themselves come from the exact checker in `js/core.js` and `js/coach.js`, so a right answer is never called wrong.
+A small K-shaped character that walks over the page, points at things and talks. Say "Hey Kiki", press the character, or type. She opens pages, topics and lab programs, puts a question into the solver, explains each group, and finds the first wrong point of a lab circuit. These work without the internet when typed. In Practice, and in Solve under "I group", she checks the answer: she circles every mistake, says what is wrong and how to correct it, and talks with the student until the answer is right. The mistakes themselves come from the exact checker in `js/core.js` and `js/coach.js`, so a right answer is never called wrong.
 
 Her voice is read by a Google live speech model, with four voices and a mood for each line. Without a key she uses the voice of the device. Other questions go to Google Gemini, in English or an Indian language. She answers only about digital electronics and this website. K-map answers always come from the app's own solver. She can use only the steps on a fixed list, and she asks before she clears anything.
 
