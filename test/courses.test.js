@@ -22,3 +22,9 @@ console.log(`ok  ${D.chapters.length} modules, ${D.chapters.reduce((t, c) => t +
 
 /* A lesson shows the pictures of its own module, and each one is there. */
 for (const c of D.chapters) (function walk(o) { if (o && typeof o === 'object') { if (typeof o.pic === 'string') assert(D.pictures[o.pic] && o.pic.startsWith(c.id + '.'), `module ${c.id}: picture ${o.pic}`); Object.values(o).forEach(walk); } })(c);
+
+/* Every lesson number named in the text, and in the recap table of 15.7, is a lesson that exists. */
+const ids = new Set(D.chapters.flatMap(c => c.lessons.map(l => l.id)));
+const recap = D.chapters[14].lessons[6].blocks.find(b => b.type === 'table');
+const named = [...JSON.stringify(D.chapters).matchAll(/lessons? (\d+\.\d+)/gi)].map(m => m[1]).concat(recap.rows.flatMap(r => r[2].match(/\d+\.\d+/g)));
+assert.deepStrictEqual(named.filter(n => !ids.has(n)), []);

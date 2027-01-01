@@ -87,6 +87,8 @@
 
   /* ---------- One question ----------
      In a lesson there are hints and as many tries as wanted. In a test there is one try. */
+  const mate = mood => root.KClass ? root.KClass.mate(mood) : '';
+
   function mountQ(host, q, o) {
     const box = (label, extra) => `<input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${label}" ${extra || ''}>`;
     const ones = new Set();
@@ -101,7 +103,7 @@
       : (q.type === 'kmap' ? mapHtml({ vars: q.vars, ones: q.ones, xs: q.xs }) : '') + box('Your answer', q.type === 'number' ? (q.answer < 0 ? '' : 'inputmode="decimal"') : q.type === 'kmap' || q.type === 'qm' || q.type === 'expression' ? 'placeholder="for example A\'B + C"' : '');
     host.innerHTML = `<div class="cq"><div class="ask">${prompt}</div>${q.picture ? visual(q.picture) : ''}${field}
       <div class="row">${q.type === 'choice' ? '' : '<button type="button" class="btn main" data-check>Check</button>'}${o.test ? '' : '<button type="button" class="btn" data-hint>Hint</button><button type="button" class="btn bare" data-show>Show answer</button>'}</div><div class="cfb" role="status"></div></div>`;
-    const el = host.firstElementChild, fb = el.querySelector('.cfb'), say = (cls, html) => { fb.className = `cfb ${cls}`; fb.innerHTML = html; };
+    const el = host.firstElementChild, fb = el.querySelector('.cfb'), say = (cls, html) => { fb.className = `cfb ${cls}`; fb.innerHTML = html && mate(cls === 'good' ? 'jump' : cls === 'no' ? 'think' : '') + html; };
     if (!(q.hints || []).length && !o.test) el.querySelector('[data-hint]').remove();
     const given = () => q.type === 'fillMap' ? [...ones] : q.type === 'fillBlanks' || q.type === 'fillTable' ? [...el.querySelectorAll('input')].map(i => i.value) : el.querySelector('input').value;
     function mark(value, button) {
@@ -113,6 +115,7 @@
       el.classList.toggle('right', r.ok);
       say(r.ok ? 'good' : 'no', r.ok ? `<b>Right.</b> ${why()}` : o.test ? `<b>Not right.</b> The answer is <code>${esc(answerOf(q))}</code>. ${why()}` : `<b>Not yet.</b> ${r.note ? fmt(r.note) : 'Look again, or take a hint.'}`);
       if (over && o.done) o.done(r.ok);
+      if (o.marked) o.marked(r.ok);
     }
     el.onclick = e => {
       const c = e.target.closest('[data-cell]');
@@ -137,6 +140,10 @@
   const tile = (href, sign, name, line, done) => `<li${done ? ' class="done"' : ''}><button type="button" class="tile" data-go="${href}">${sign}<b>${esc(name)}</b><span class="small">${line}</span>${done ? '<em aria-label="done">✓</em>' : ''}</button></li>`;
   const head = (back, name, title) => `<div><a class="small" href="#${back}">${name}</a><h1>${esc(title)}</h1></div>`;
 
+  /* Modules that also have a full class on video. */
+  const VIDEOS = { 7: 'The full class on video: 4-variable K-maps (10 minutes)' };
+  const video = n => VIDEOS[n] ? `<figure class="cvideo"><video controls playsinline preload="none" poster="video/module-${n}.jpg" src="video/module-${n}.mp4"></video><figcaption>${VIDEOS[n]}</figcaption></figure>` : '';
+
   /* part: '' for the modules, '5' for a module, '5-2' for its second lesson, '5-test' for its test.
      o: {saved, save, go, mark} */
   function view(el, part, o) {
@@ -148,18 +155,21 @@
     const readIn = ch => ch.lessons.filter(l => saved.read[l.id]).length;
     el.onclick = e => { const b = e.target.closest('[data-go]'); if (b) o.go(b.dataset.go); };
     if (!c) {
-      el.innerHTML = `<div class="wrap lhome courses"><div class="lhead"><h1>Courses</h1><p class="mute">${chapters.length} modules, ${chapters.reduce((t, x) => t + x.lessons.length, 0)} lessons</p></div><ol class="path tiles">${chapters.map((x, i) => tile(`courses-${i + 1}`, o.mark(String(i + 1)), x.title, readIn(x) ? `${readIn(x)} of ${x.lessons.length} lessons` : `${x.lessons.length} lessons`, saved.best[i + 1] >= PASS)).join('')}</ol></div>`;
+      el.innerHTML = `<div class="wrap lhome courses"><div class="lhead">${mate('wave')}<h1>Courses</h1><p class="mute">${chapters.length} modules, ${chapters.reduce((t, x) => t + x.lessons.length, 0)} lessons</p></div><ol class="path tiles">${chapters.map((x, i) => tile(`courses-${i + 1}`, o.mark(String(i + 1)), x.title, readIn(x) ? `${readIn(x)} of ${x.lessons.length} lessons` : `${x.lessons.length} lessons`, saved.best[i + 1] >= PASS)).join('')}</ol></div>`;
       return;
     }
     if (sub === 'test') return test(el, c, o);
     const l = sub && c.lessons[sub - 1];
     if (!l) {
-      el.innerHTML = `<div class="wrap lhome courses">${head('courses', 'Courses', `${c.id}. ${c.title}`)}<p>${fmt(c.intro)}</p>${note('After this module you can', items('ul', c.goals.map(fmt)))}<ol class="path tiles">${c.lessons.map((x, i) => tile(`courses-${n}-${i + 1}`, o.mark(x.id), x.title, '', saved.read[x.id])).join('')}</ol><div class="row"><button type="button" class="btn main" data-go="courses-${n}-test">Module test</button><span class="mute">${saved.best[n] === undefined ? `${c.test.length} questions, ${PASS}% to pass` : `Your best: ${saved.best[n]}%`}</span></div></div>`;
+      el.innerHTML = `<div class="wrap lhome courses">${head('courses', 'Courses', `${c.id}. ${c.title}`)}<div class="hello">${mate('wave')}<p>${fmt(c.intro)}</p></div>${video(n)}${note('After this module you can', items('ul', c.goals.map(fmt)))}<div data-play></div><ol class="path tiles">${c.lessons.map((x, i) => tile(`courses-${n}-${i + 1}`, o.mark(x.id), x.title, '', saved.read[x.id])).join('')}</ol><div class="row"><button type="button" class="btn main" data-go="courses-${n}-test">Module test</button><span class="mute">${saved.best[n] === undefined ? `${c.test.length} questions, ${PASS}% to pass` : `Your best: ${saved.best[n]}%`}</span></div></div>`;
+      if (root.KPlay) root.KPlay.mount(el.querySelector('[data-play]'), +n);
       return;
     }
     const qs = [], body = l.blocks.map(b => block(b, qs)).join(''), last = +sub === c.lessons.length;
-    el.innerHTML = `<div class="wrap course">${head(`courses-${n}`, `${c.id}. ${esc(c.title)}`, l.title)}<p class="mute">${fmt(l.goal)}</p>${body}<div class="row"><button type="button" class="btn main" data-end>${last ? 'Finish, and take the module test' : 'Finish, and go to the next lesson'}</button></div></div>`;
+    el.innerHTML = `<div class="wrap course">${head(`courses-${n}`, `${c.id}. ${esc(c.title)}`, l.title)}<p class="mute">${fmt(l.goal)}</p>${root.KClass ? '<div data-class></div>' : ''}${body}<div data-play></div><div class="row"><button type="button" class="btn main" data-end>${last ? 'Finish, and take the module test' : 'Finish, and go to the next lesson'}</button></div></div>`;
     el.querySelectorAll('[data-cq]').forEach(h => mountQ(h, qs[+h.dataset.cq], {}));
+    if (root.KClass) root.KClass.mount(el.querySelector('[data-class]'), c, l);
+    if (root.KPlay) root.KPlay.mount(el.querySelector('[data-play]'), +n);
     el.querySelector('[data-end]').onclick = () => { saved.read[l.id] = 1; o.save(); o.go(`courses-${n}-${last ? 'test' : +sub + 1}`); };
   }
   function test(el, c, o) {
@@ -171,7 +181,7 @@
       if (at === c.test.length) {
         const score = Math.round(right * 100 / c.test.length);
         o.saved.best[c.id] = Math.max(score, o.saved.best[c.id] || 0); o.save();
-        count.textContent = ''; host.innerHTML = note(score >= PASS ? 'Passed' : 'Not yet', `<p>${right} of ${c.test.length} right, which is ${score}%. ${PASS}% passes.</p>`, score < PASS);
+        count.textContent = ''; host.innerHTML = note(score >= PASS ? 'Passed' : 'Not yet', `${mate(score >= PASS ? 'jump' : 'think')}<p>${right} of ${c.test.length} right, which is ${score}%. ${PASS}% passes.</p>`, score < PASS);
         next.innerHTML = `<button type="button" class="btn main" data-go="courses">All modules</button><button type="button" class="btn" data-again>Take it again</button>`;
         next.querySelector('[data-again]').onclick = () => { at = right = 0; ask(); };
         return;
@@ -182,5 +192,5 @@
     ask();
   }
 
-  const api = { PASS, view, block, check, answerOf }; root.KCourses = api; if (node) module.exports = api;
+  const api = { PASS, view, block, check, answerOf, fmt, visual, mountQ }; root.KCourses = api; if (node) module.exports = api;
 })(typeof self !== 'undefined' ? self : globalThis);

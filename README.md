@@ -1,4 +1,4 @@
-# K-map Studio
+# LogicLab
 
 Solve and learn Karnaugh maps in 3D and the Quine-McCluskey (QM) method, for 2 to 5 variables. It runs in the browser, installs like an app and works offline.
 
@@ -37,6 +37,8 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 - "My function" and "Build in lab" turn any function that fits into a circuit of 74-series ICs.
 
 - **Courses.** 15 modules with 121 short lessons, from binary digits to registers and counters. The lessons have pictures, maps and questions that are checked, and every module ends with a test.
+- **Animated classes.** Every lesson has a class: a teacher explains it on a board, with captions and a recorded voice, and stops for you to answer the questions. Module 7 also has a full class on video.
+- **Hands-on activities.** Each module has something to try: switches, gates, maps to fill in, an adder, flip-flops and counters.
 
 ## Kiki, the guide
 
@@ -108,8 +110,13 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `server/relay.js` | Optional relay that keeps the Gemini key secret |
 | `js/app.js` | Screens, saved data and install button |
 | `js/courses.js`, `js/lessons.js` | The Courses tab, and the words and pictures of its lessons |
+| `js/classes.js`, `js/playground.js` | The animated classes, and the activities of each module |
+| `voice/class/`, `video/` | The recorded lines of the classes, and the class video |
+| `tools/class-voice.py` | Records the lines of the classes again after a lesson changes |
 | `sw.js`, `manifest.webmanifest` | Offline use and installation |
 
 ## Third-party parts
+
+The voice of the classes was recorded with Kokoro-82M (Apache 2.0).
 
 Three.js 0.180 (MIT) and the IBM Plex fonts (SIL Open Font License). Their licences are in `js/vendor` and `fonts`. The "Hey Kiki" listener was trained on synthetic speech from Kokoro (Apache 2.0) and eSpeak NG, public domain recordings of the Mycroft community, and the Free Spoken Digit Dataset (CC BY-SA 4.0).

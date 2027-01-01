@@ -540,3 +540,55 @@ dialog.kg{width:min(860px,calc(100vw - 24px));max-height:min(96dvh,760px)}.kg-ca
 .course table code,.cqm code{white-space:nowrap}.course td .lit{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:var(--onblue)}.cqm p.cut{border-top:1px solid var(--line);padding-top:6px}
 /* The screen behind the QR code */
 .getapp{display:grid;justify-items:center;gap:16px;text-align:center}.getapp img{border-radius:24px}.getapp p{margin:0;font-size:18px;max-width:28ch}.getapp [data-get]{width:100%}.getapp .btn.main{width:100%;min-height:56px;font-size:19px;display:flex;align-items:center;justify-content:center;background:#1d5fc4;border-color:#1d5fc4;color:#fff}.getapp .btn.main:disabled{opacity:.7}.getapp .steps{text-align:left}dialog.get{width:min(400px,calc(100vw - 28px))}
+
+/* Animated classes, in the colours of the site, light or dark. */
+.cls{color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:8px;display:grid;gap:8px}
+.cls-screen{position:relative;height:clamp(440px,62vw,540px);overflow:hidden;border-radius:12px;background:var(--bg)}
+.cls-top{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;gap:8px;padding:8px 12px;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.cls-brand{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--ink);font-size:15px}.cls-brand img{width:20px;height:20px}
+.cls-board{position:absolute;inset:40px 23% 96px 10px;overflow:auto;padding:12px 14px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);display:flex;flex-direction:column;gap:10px}
+.cls-board>*{flex:none}
+.cls-head{font-size:15px;color:var(--blue)}.cls-big{font-size:20px;font-weight:700}.cls-words{font-size:18px;line-height:1.6}
+.cls-body{display:grid;gap:10px;align-content:start}.cls-body.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.cls-list{margin:0;padding-left:22px;display:grid;gap:8px;font-size:17px}
+.cls .cls-vis figure{margin:0 auto;max-width:330px;width:100%}.cls .cmaps figure{max-width:200px}.cls figcaption{color:var(--mute);font-size:14px}
+.cls .cpic{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px;--ink:#13203c;--mute:#5b667d}.cls .cpic svg{display:block;width:100%;height:auto;margin:auto}
+.cls .cls-vis .cell.one rect{fill:var(--blue);animation:cls-light .45s both;animation-delay:calc(var(--n,0) * 90ms)}.cls .cls-vis .cell.one text{fill:var(--onblue)}
+.cls [data-k]{transition:opacity .35s,transform .35s,background-color .35s,color .35s}.cls [data-k].ahead{opacity:0}
+.cls li[data-k].ahead,.cls p[data-k].ahead{transform:translateY(10px)}
+.cls li[data-k].now,.cls p[data-k].now,.cls tr[data-k].now{background:var(--litown);border-radius:6px}.cls span[data-k].now{color:var(--blue)}
+.cls .grp.now rect{fill-opacity:.32;stroke-width:6;animation:cls-ring .7s ease-out}
+.cls-title{display:grid;gap:6px;align-content:center;justify-items:start;min-height:100%}.cls-title span{color:var(--blue);font-weight:700;font-size:18px}.cls-title h2{font-size:clamp(24px,4vw,38px);line-height:1.15}.cls-title p{color:var(--mute)}
+.cls-tiles{display:grid;grid-template-columns:repeat(4,34px);gap:6px;margin-top:8px}.cls-tiles i{display:grid;place-items:center;height:34px;border-radius:8px;background:var(--soft);color:var(--mute);font-style:normal;font-weight:700;animation:cls-in .4s both;animation-delay:calc(var(--n) * 60ms)}.cls-tiles i.on{background:var(--blue);color:var(--onblue)}
+.cls-cap{position:absolute;left:10px;right:23%;bottom:8px;height:80px;margin:0;overflow:auto;display:grid;align-content:center;justify-items:center;text-align:center;padding:4px 12px;border-radius:12px;background:var(--navy);color:#fff;font-size:16px;line-height:1.45}
+.cls-teacher{position:absolute;right:4px;bottom:8px;width:21%;max-width:180px;pointer-events:none;--hop:.6s;--step:.34s}
+.cls-teacher svg{display:block;width:100%;height:auto;overflow:visible;pointer-events:auto;cursor:pointer}
+.cls .cls-screen .cls-teacher .kk-arm .kk-stick{fill:none;stroke:var(--brass);stroke-width:3}.cls .cls-teacher .kk-arm .kk-tip{fill:var(--blue);stroke:none}
+.cls-teacher.jump svg{animation:cls-hop .6s ease-in-out infinite}
+.cls-teacher.walk svg{animation:cls-walk .9s ease-out}
+/* While she teaches on the board, the Kiki in the corner steps aside. */
+body:has(.cls.live) #kiki .kk-kiki{visibility:hidden}
+.cls-ray{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.cls-ray line{stroke:var(--blue);stroke-width:1.5;stroke-dasharray:2 7;stroke-linecap:round;opacity:0}
+.cls-bar{width:100%;height:5px;accent-color:var(--blue)}
+.cls-keys{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.cls:fullscreen{align-content:center}.cls:fullscreen .cls-screen{height:calc(100vh - 90px)}
+.cvideo{margin:0}.cvideo video{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:#0e1628}.cvideo figcaption{font-size:14px;color:var(--mute);margin-top:4px}
+@keyframes cls-light{from{fill-opacity:.4}}@keyframes cls-ring{from{stroke-width:16;opacity:0}}@keyframes cls-in{from{opacity:0;transform:scale(.4)}}
+/* Kiki as a helper: beside questions, activities, headings and the guided Lab. */
+.mate{display:inline-block;flex:none;width:42px;margin-right:10px;vertical-align:middle;--hop:.6s;--step:.34s;cursor:default}
+.mate svg{display:block;width:100%;height:auto;overflow:visible}
+.mate.jump svg{animation:cls-hop .6s ease-in-out 3}.mate.jump .kk-leg{animation-iteration-count:3}
+.wave .kk-arm.r{animation:cls-kk-wave .7s ease-in-out infinite}
+.hello{display:flex;align-items:center;gap:4px}.hello p{margin:0}.hello .mate,.courses .lhead .mate{width:56px}
+.cfb .mate{float:left;width:34px;margin:0 8px 2px 0}
+.say.guide .kk-step .mate{width:46px;margin-right:2px;cursor:pointer}.say.guide .kk-step .mate svg{width:100%;height:auto}
+@keyframes cls-hop{50%{transform:translateY(-10px)}}@keyframes cls-walk{from{transform:translateX(60px)}}@keyframes cls-kk-wave{0%,100%{transform:rotate(-95deg)}50%{transform:rotate(-135deg)}}
+@media(prefers-reduced-motion:reduce){.mate *,.mate svg{animation:none!important}}
+@media(max-width:700px){.cls-screen{height:640px}.cls-board{inset:40px 8px 180px 8px}.cls-body.two{grid-template-columns:minmax(0,1fr)}.cls-cap{right:36%;left:8px;height:160px;font-size:15px}.cls-teacher{width:33%}}
+@media(prefers-reduced-motion:reduce){.cls *{animation:none!important;transition:none!important}}
+.cplay{display:grid;gap:12px;border:1.5px solid var(--blue);border-radius:16px;padding:14px 16px;background:var(--card)}
+.cplay h3{font-size:17px}.cplay h4{font-size:15px}.prow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.sw{display:grid;justify-items:center;gap:2px;min-width:60px;min-height:56px;padding:6px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--soft);font-size:13px}.sw b{font:600 22px var(--mono)}.sw[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--onblue)}
+.plamp{display:inline-flex;align-items:center;gap:8px}.plamp i{width:22px;height:22px;border-radius:50%;background:var(--line);transition:background-color .2s,box-shadow .2s}.plamp.on i{background:var(--g5);box-shadow:0 0 14px var(--g5)}
+.cplay .big{font-size:19px}.cplay .seg{flex-wrap:wrap;justify-self:start}.pmap{max-width:400px}.cplay tr.hl td{background:var(--soft)}
+.cls .cmaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;align-items:start}
