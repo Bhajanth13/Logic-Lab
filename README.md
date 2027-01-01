@@ -31,6 +31,7 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 **Lab**
 - A 3D digital IC trainer kit: 15 inputs, 15 outputs, six ZIF sockets, clocks, mono pulse, 2-digit display and breadboard. The parts are modelled in millimetres from their usual drawings, and the ICs are drawn larger so that the pins can be read.
 - The breadboard works: 50 columns with joined rows and rails, for ICs, LEDs, resistors, a 7-segment display and wires. The variable supply turns from 0 to 5 V.
+- **Guided practice.** Build any circuit on the empty kit, one move at a time. A recorded voice says each move and why, a dotted line shows the wire, a wrong move is explained, and then you test the outputs row by row. **Show me** does one move for you.
 - The twelve lab programs, in 33 circuits. Each has its own slides, from the theory and the pins to every wire. Then you build it yourself, with dotted lines as hints.
 - **Find the fault.** Practice kit: one hidden fault, a logic probe, and new cords, ICs and LEDs to fix it with. My real kit: say which row is wrong on your own kit, touch the pins it asks for with a probe or a multimeter, and it tells you what to repair. It covers every lab program and works offline.
 - Lab tests that you put together: choose the programs, the time, and an empty kit, ICs in place or a circuit with a fault. Marks are out of 10 for each circuit.
@@ -81,6 +82,7 @@ node test/learn.test.js
 node test/decks.test.js
 node test/lab.test.js
 node test/fault.test.js
+node test/guide.test.js
 node test/kiki.test.js
 ```
 
@@ -98,6 +100,8 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/lab.js`, `js/labwork.js` | What the ICs do, checking, and the lab programs |
 | `js/parts.js`, `js/kit.js`, `js/labui.js` | Solid models of the parts, the trainer kit in 3D, and the lab screens |
 | `js/vector.js`, `js/glyphs.js` | Sharp lettering and lines in 3D, made from letter outlines |
+| `js/guide.js` | Guided practice: the next move, its words and its recording |
+| `tools/lab-voice.py` | Records the guided lines into `voice/lab/`. Run it after you change any of their words |
 | `js/fault.js`, `js/labfix.js` | Hidden faults, the search for a fault, and its screens |
 | `js/stage.js` | The Three.js stage for the slides |
 | `js/splash.js` | The opening scene |
@@ -117,6 +121,6 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 
 ## Third-party parts
 
-The voice of the classes was recorded with Kokoro-82M (Apache 2.0).
+The voices of the classes and of the guided practice were recorded with Kokoro-82M (Apache 2.0).
 
 Three.js 0.180 (MIT) and the IBM Plex fonts (SIL Open Font License). Their licences are in `js/vendor` and `fonts`. The "Hey Kiki" listener was trained on synthetic speech from Kokoro (Apache 2.0) and eSpeak NG, public domain recordings of the Mycroft community, and the Free Spoken Digit Dataset (CC BY-SA 4.0).
