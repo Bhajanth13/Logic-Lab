@@ -538,3 +538,5 @@ dialog.kg{width:min(860px,calc(100vw - 24px));max-height:min(96dvh,760px)}.kg-ca
 .cqm{display:flex;gap:18px;align-items:flex-start}.cqm>div{flex:none}.cqm p{margin:4px 0}
 .course .maps{max-width:320px}.course .cmaps .maps{max-width:100%}
 .course table code,.cqm code{white-space:nowrap}.course td .lit{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:var(--onblue)}.cqm p.cut{border-top:1px solid var(--line);padding-top:6px}
+/* The screen behind the QR code */
+.getapp{display:grid;justify-items:center;gap:16px;text-align:center}.getapp img{border-radius:24px}.getapp p{margin:0;font-size:18px;max-width:28ch}.getapp [data-get]{width:100%}.getapp .btn.main{width:100%;min-height:56px;font-size:19px;display:flex;align-items:center;justify-content:center;background:#1d5fc4;border-color:#1d5fc4;color:#fff}.getapp .btn.main:disabled{opacity:.7}.getapp .steps{text-align:left}dialog.get{width:min(400px,calc(100vw - 28px))}

@@ -69,7 +69,7 @@ When you release a change, raise `VERSION` in `sw.js` so installed copies update
 
 ## Install it
 
-Use the **Install** button. In Chrome and Edge it opens the browser's own install prompt when the browser allows it. In other browsers, including Safari, it shows the steps for that device.
+Use the **Install** button. In Chrome and Edge it opens the browser's own install prompt when the browser allows it. In other browsers, including Safari, it shows the steps for that device. The address with `?install` at the end opens one install screen; use it for QR codes and posters.
 
 ## Tests
 

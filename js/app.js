@@ -751,6 +751,16 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     const me = os(), framed = self !== top, list = [me, ...Object.keys(STEPS).filter(k => k !== me)], one = k => `<ol class="steps">${STEPS[k][1].map(s => `<li>${s}</li>`).join('')}</ol>`;
     openDialog('Install K-map Studio', `${framed || !isSecureContext ? '<p class="err">This is a preview inside another page. Open the app at its own web address to install it.</p>' : ''}<p>It gets its own icon and window, and works without internet.</p><div><h3 style="margin-bottom:8px">On this device: ${STEPS[me][0]}</h3>${one(me)}</div>${list.slice(1).map(k => `<details><summary>${STEPS[k][0]}</summary>${one(k)}</details>`).join('')}`);
   };
+  /* Opened from the QR code (?install): one screen with one Install button. Browsers ask for that one tap themselves. */
+  const scanned = new URLSearchParams(location.search).has('install');
+  if (scanned) setTimeout(() => { history.replaceState(null, '', location.pathname + location.hash); const sp = $('#splash'); if (sp) sp.remove();
+    if (installed()) return void setTimeout(() => toast('K-map Studio is already installed'), 400);
+    const me = os(), inside = /Instagram|LinkedInApp|FBAN|FBAV|; wv\)/.test(navigator.userAgent), how = `<ol class="steps">${STEPS[me][1].map(s => `<li>${s}</li>`).join('')}</ol>`, chrome = `intent://${location.host}${location.pathname}?install#Intent;scheme=https;package=com.android.chrome;end`;
+    openDialog('Install K-map Studio', `<div class="getapp"><img src="icons/icon-192.png" alt="" width="112" height="112"><p>K-maps, a 3D digital lab and Kiki, in one free app.</p><div data-get>${inside ? me === 'android' ? `<a class="btn main" href="${chrome}">Open in Chrome to install</a>` : '<p>Open this page in Safari first: tap the menu, then <b>Open in browser</b>.</p>' : me === 'ios' ? how : '<button class="btn main" type="button" data-now>Install app</button>'}</div></div>`);
+    dlg.classList.add('get'); dlg.addEventListener('close', () => dlg.classList.remove('get'), { once: true }); const box = $('[data-get]'), b = $('[data-now]'); addEventListener('appinstalled', () => { if (box.isConnected) box.innerHTML = '<p><b>Installed.</b> Open K-map Studio from your home screen.</p>'; });
+    const first = $('.btn', box); if (first) first.focus();
+    if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Getting ready…'; for (let i = 0; i < 40 && !offer && !App.install; i++) await new Promise(r => setTimeout(r, 100)); if (!box.isConnected) return; if (offer || App.install) { b.disabled = false; b.textContent = 'Install app'; const e = offer; if (e) { offer = null; try { e.prompt(); const r = await e.userChoice; if (r.outcome === 'accepted') { ib.hidden = true; b.disabled = true; b.textContent = 'Installing…'; } else offer = e; } catch (_) { offer = e; /* the tap is too old: the button is ready for the next one */ } } else App.install(); } else box.innerHTML = how; };
+  });
   /* Offline: every file is stored on the device once the service worker is active. */
   let offline = false;
   if ('serviceWorker' in navigator && self === top && /^https?:$/.test(location.protocol)) {
