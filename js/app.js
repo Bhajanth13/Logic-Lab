@@ -158,10 +158,10 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   let off = []; const onLeave = f => off.push(f);
   const views = {};
   function route() {
-    let h = location.hash.slice(1); if (!views[h]) h = 'solve';
+    let [h, ...part] = location.hash.slice(1).split('-'); if (!views[h]) h = 'solve';
     off.forEach(f => f()); off = []; [...live].forEach(m => m.destroy()); if (dlg.open) dlg.close();
     const tab = { lesson: 'learn', quiz: 'learn', folding: 'learn', memory: 'learn', slides: 'learn', deck: 'learn', check: 'learn', bench: 'lab', labdeck: 'lab', labtest: 'lab', fix: 'lab', fixkit: 'lab', fixmine: 'lab' }[h] || h; $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    showMethod(); main.innerHTML = '<div data-view></div>'; const el = main.firstChild; views[h](el); scrollTo(0, 0);
+    showMethod(); main.innerHTML = '<div data-view></div>'; const el = main.firstChild; views[h](el, part.join('-')); scrollTo(0, 0);
   }
   const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
   addEventListener('hashchange', route);
@@ -708,6 +708,12 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   /* ================= Lab ================= */
   const Lab = KLab({ $, $$, S: () => S, save, go, route, views, onLeave, openDialog, dlg, toast, ic, sign, mark: KI.mark, tool, round, seg, esc, phone, hasGL, stageMod, scene, live, learnView, mountSlide, clearMaps, bad: () => sceneBad });
 
+  /* ================= Courses ================= */
+  views.courses = (el, part) => {
+    const saved = S.courses || (S.courses = { read: {}, best: {} });
+    KCourses.view(el, part, { saved, save, go, mark: KI.mark });
+  };
+
   /* ================= What we remember ================= */
   views.memory = el => {
     const sk = L.SKILLS.filter(s => S.skills[s.id] && S.skills[s.id].score !== null), mis = Object.entries(S.mistakes).sort((a, b) => b[1] - a[1]);
@@ -772,7 +778,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   /* ================= What the guide may do =================
      Only these. Nothing here deletes work without asking. */
   App.do = {
-    page: () => { const h = location.hash.slice(1); return views[h] ? h : 'solve'; }, go, route, calm: () => S.settings.calm, dlg, toast,
+    page: () => { const h = location.hash.slice(1).split('-')[0]; return views[h] ? h : 'solve'; }, go, route, calm: () => S.settings.calm, dlg, toast,
     busy: () => { const h = location.hash.slice(1); return ['check', 'quiz'].includes(h) || (h === 'bench' && S.lab.now && S.lab.now.mode === 'test') || (h === 'lesson' && !!R && R.phase !== 'learn'); },
     method(v) { if (v !== S.method) { const b = $(`[data-method="${v}"]`); if (b) b.click(); } },
     theme(v) { S.settings.theme = v; save(); theme(); },

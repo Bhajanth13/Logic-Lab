@@ -36,6 +36,8 @@ The **K-map / QM** switch at the top changes every section: Solve, Learn and Pra
 - Lab tests that you put together: choose the programs, the time, and an empty kit, ICs in place or a circuit with a fault. Marks are out of 10 for each circuit.
 - "My function" and "Build in lab" turn any function that fits into a circuit of 74-series ICs.
 
+- **Courses.** 15 modules with 121 short lessons, from binary digits to registers and counters. The lessons have pictures, maps and questions that are checked, and every module ends with a test.
+
 ## Kiki, the guide
 
 A small K-shaped character that walks over the page, points at things and talks. Say "Hey Kiki", press the character, or type. On a phone, one press starts listening and a second press opens the chat. She opens pages, topics and lab programs, puts a question into the solver, explains each group, and finds the first wrong point of a lab circuit. These work without the internet when typed. In Practice, and in Solve under "I group", she checks the answer: she circles every mistake, says what is wrong and how to correct it, and talks with the student until the answer is right. The mistakes themselves come from the exact checker in `js/core.js` and `js/coach.js`, so a right answer is never called wrong.
@@ -105,6 +107,7 @@ The solver is compared with a second method on all 65,535 four-variable maps tha
 | `js/kiki.js`, `js/kikibrain.js`, `js/kikikey.js` | The guide: her body, voice and actions, and what she knows |
 | `server/relay.js` | Optional relay that keeps the Gemini key secret |
 | `js/app.js` | Screens, saved data and install button |
+| `js/courses.js`, `js/lessons.js` | The Courses tab, and the words and pictures of its lessons |
 | `sw.js`, `manifest.webmanifest` | Offline use and installation |
 
 ## Third-party parts

@@ -53,7 +53,8 @@
   ]);
   add('any', [
     ['method', 'K-map and QM switch', 'quine mccluskey, method, qm', 'a switch in the dark bar', 'at the top left', 'changes the whole website between the K-map and the Quine-McCluskey method', '.method'],
-    ['menu', 'Main menu', 'tabs, navigation, nav bar, solve learn lab practice', 'four links: Solve, Learn, Lab and Practice', 'at the top on a computer, and at the bottom on a phone', 'opens the four parts of the website', '.tabs'],
+    ['menu', 'Main menu', 'tabs, navigation, nav bar, solve learn lab practice', 'five links: Solve, Learn, Lab, Practice and Courses', 'at the top on a computer, and at the bottom on a phone', 'opens the five parts of the website', '.tabs'],
+    ['courses', 'Courses', 'modules, chapters, module test', 'a tab with an open book', 'in the main menu', 'opens 15 modules, each with lessons and a module test', '.tabs a[href="#courses"]'],
     ['install', 'Install button', 'download app, install app', 'a button with a down arrow', 'at the top right', 'puts the website on the device as an app. It then works without the internet', '#install'],
     ['gear', 'Settings', 'dark mode, light mode, theme, sliders icon, gear', 'a button with two sliders', 'at the top right corner', 'light or dark, map labels, motion and progress', '#gear'],
     ['kiki', 'Kiki', 'you, robot, letter k, assistant, genie, helper', 'a letter K made of white tiles and dark stone with gold edges, two eyes, arms and legs', 'at the right end of the bottom bar on a phone. On a computer I walk about', 'I explain, point, check your groups and build circuits. My chat has a microphone, and its sliders open my voice, my speed, the language and the AI key', '.kk-kiki']
