@@ -1,6 +1,6 @@
 {
-  "name": "K-map Studio",
-  "short_name": "K-map",
+  "name": "LogicLab",
+  "short_name": "LogicLab",
   "description": "Solve and learn Karnaugh maps in 3D and the QM method, with Verilog and VHDL.",
   "id": "./",
   "start_url": "./",
@@ -21,6 +21,6 @@
   ],
   "screenshots": [
     { "src": "icons/screen-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Solving a 4-variable map" },
-    { "src": "icons/screen-phone.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "K-map Studio on a phone" }
+    { "src": "icons/screen-phone.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "LogicLab on a phone" }
   ]
 }

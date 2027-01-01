@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>K-map Studio</title>
+<title>LogicLab</title>
 <meta name="description" content="Solve and learn Karnaugh maps in 3D and the Quine-McCluskey (QM) method, for 2 to 5 variables, with the shortest SOP and POS answers, the circuit, and Verilog and VHDL code. Works offline.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#13203c">
 <script>try{var t=JSON.parse(localStorage.getItem('kmap-studio')).settings.theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(_){}</script>
-<meta name="apple-mobile-web-app-title" content="K-map Studio">
+<meta name="apple-mobile-web-app-title" content="LogicLab">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -16,13 +16,13 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="splash" role="img" aria-label="K-map Studio is opening"><div class="sp3"></div><div class="spname"><img src="icons/icon.svg" alt="" width="96" height="96"><b>K-map Studio</b><span>Digital logic in 3D</span></div></div>
+<div id="splash" role="img" aria-label="LogicLab is opening"><div class="sp3"></div><div class="spname"><img src="icons/icon.svg" alt="" width="96" height="96"><b>LogicLab</b><span>Digital logic in 3D</span></div></div>
 <script>try{if(sessionStorage.getItem('kmap-skip')){sessionStorage.removeItem('kmap-skip');document.getElementById('splash').remove()}}catch(_){}</script>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="brand" href="#solve" aria-label="K-map Studio, home">
+  <a class="brand" href="#solve" aria-label="LogicLab, home">
     <img src="icons/icon.svg" alt="" width="34" height="34">
-    <span>K-map Studio</span>
+    <span>LogicLab</span>
   </a>
   <div class="method" role="group" aria-label="Method"><button type="button" data-method="kmap">K-map</button><button type="button" data-method="qm">QM</button></div>
   <nav class="tabs" aria-label="Main">
@@ -30,13 +30,14 @@
     <a href="#learn"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5zM7 11.5V17c3 2.4 7 2.4 10 0v-5.5"/></svg>Learn</a>
     <a href="#lab"><svg viewBox="0 0 24 24"><path d="M7 8h10v8H7zM9 8V4.5M12 8V4.5M15 8V4.5M9 16v3.5M12 16v3.5M15 16v3.5"/></svg>Lab</a>
     <a href="#practice"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg>Practice</a>
+    <a href="#courses"><svg viewBox="0 0 24 24"><path d="M12 6c-2.3-1.6-5-1.8-8-1v13c3-.8 5.700-.6 8 1 2.300-1.600 5-1.800 8-1V5c-3-.8-5.700-.6-8 1zM12 6v13"/></svg>Courses</a>
   </nav>
   <div class="tools">
     <button id="install" class="install" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></svg><span>Install<i> app</i></span></button>
     <button id="gear" class="icon" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
   </div>
 </header>
-<main id="main" tabindex="-1"><noscript><p class="wrap">K-map Studio needs JavaScript to solve and draw maps.</p></noscript></main>
+<main id="main" tabindex="-1"><noscript><p class="wrap">LogicLab needs JavaScript to solve and draw maps.</p></noscript></main>
 <dialog id="dlg" aria-labelledby="dlgt"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="js/core.js"></script>
@@ -56,6 +57,7 @@
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
 <script src="js/coach.js"></script>
 <script src="js/maker.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/kikibrain.js"></script>
 <script src="js/kikikey.js"></script>
@@ -64,6 +66,9 @@
 <script src="js/kikiwake.js"></script>
 <script src="js/kikipace.js"></script>
 <script src="js/kiki.js"></script>
+<script src="js/courses.js"></script>
+<script src="js/classes.js"></script>
+<script src="js/playground.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

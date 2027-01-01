@@ -158,10 +158,10 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   let off = []; const onLeave = f => off.push(f);
   const views = {};
   function route() {
-    let h = location.hash.slice(1); if (!views[h]) h = 'solve';
+    let [h, ...part] = location.hash.slice(1).split('-'); if (!views[h]) h = 'solve';
     off.forEach(f => f()); off = []; [...live].forEach(m => m.destroy()); if (dlg.open) dlg.close();
     const tab = { lesson: 'learn', quiz: 'learn', folding: 'learn', memory: 'learn', slides: 'learn', deck: 'learn', check: 'learn', bench: 'lab', labdeck: 'lab', labtest: 'lab', fix: 'lab', fixkit: 'lab', fixmine: 'lab' }[h] || h; $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    showMethod(); main.innerHTML = '<div data-view></div>'; const el = main.firstChild; views[h](el); scrollTo(0, 0);
+    showMethod(); main.innerHTML = '<div data-view></div>'; const el = main.firstChild; views[h](el, part.join('-')); scrollTo(0, 0);
   }
   const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
   addEventListener('hashchange', route);
@@ -708,6 +708,12 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   /* ================= Lab ================= */
   const Lab = KLab({ $, $$, S: () => S, save, go, route, views, onLeave, openDialog, dlg, toast, ic, sign, mark: KI.mark, tool, round, seg, esc, phone, hasGL, stageMod, scene, live, learnView, mountSlide, clearMaps, bad: () => sceneBad });
 
+  /* ================= Courses ================= */
+  views.courses = (el, part) => {
+    const saved = S.courses || (S.courses = { read: {}, best: {} });
+    KCourses.view(el, part, { saved, save, go, mark: KI.mark });
+  };
+
   /* ================= What we remember ================= */
   views.memory = el => {
     const sk = L.SKILLS.filter(s => S.skills[s.id] && S.skills[s.id].score !== null), mis = Object.entries(S.mistakes).sort((a, b) => b[1] - a[1]);
@@ -731,7 +737,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   const installed = () => mm('(display-mode: standalone)') || mm('(display-mode: window-controls-overlay)') || navigator.standalone === true;
   if (installed()) ib.hidden = true;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; });
-  addEventListener('appinstalled', () => { offer = null; ib.hidden = true; toast('K-map Studio is installed'); });
+  addEventListener('appinstalled', () => { offer = null; ib.hidden = true; toast('LogicLab is installed'); });
   const STEPS = {
     ios: ['iPhone and iPad', ['Tap the Share button in the browser bar.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']],
     android: ['Android', ['Open the browser menu (three dots).', 'Tap <b>Install app</b> or <b>Add to Home screen</b>.', 'Confirm with <b>Install</b>.']],
@@ -743,15 +749,15 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
     if (App.install && await App.install()) return;
     if (offer) { const e = offer; offer = null; e.prompt(); const r = await e.userChoice; if (r.outcome === 'accepted') ib.hidden = true; else offer = null; return; }
     const me = os(), framed = self !== top, list = [me, ...Object.keys(STEPS).filter(k => k !== me)], one = k => `<ol class="steps">${STEPS[k][1].map(s => `<li>${s}</li>`).join('')}</ol>`;
-    openDialog('Install K-map Studio', `${framed || !isSecureContext ? '<p class="err">This is a preview inside another page. Open the app at its own web address to install it.</p>' : ''}<p>It gets its own icon and window, and works without internet.</p><div><h3 style="margin-bottom:8px">On this device: ${STEPS[me][0]}</h3>${one(me)}</div>${list.slice(1).map(k => `<details><summary>${STEPS[k][0]}</summary>${one(k)}</details>`).join('')}`);
+    openDialog('Install LogicLab', `${framed || !isSecureContext ? '<p class="err">This is a preview inside another page. Open the app at its own web address to install it.</p>' : ''}<p>It gets its own icon and window, and works without internet.</p><div><h3 style="margin-bottom:8px">On this device: ${STEPS[me][0]}</h3>${one(me)}</div>${list.slice(1).map(k => `<details><summary>${STEPS[k][0]}</summary>${one(k)}</details>`).join('')}`);
   };
   /* Opened from the QR code (?install): one screen with one Install button. Browsers ask for that one tap themselves. */
   const scanned = new URLSearchParams(location.search).has('install');
   if (scanned) setTimeout(() => { history.replaceState(null, '', location.pathname + location.hash); const sp = $('#splash'); if (sp) sp.remove();
-    if (installed()) return void setTimeout(() => toast('K-map Studio is already installed'), 400);
+    if (installed()) return void setTimeout(() => toast('LogicLab is already installed'), 400);
     const me = os(), inside = /Instagram|LinkedInApp|FBAN|FBAV|; wv\)/.test(navigator.userAgent), how = `<ol class="steps">${STEPS[me][1].map(s => `<li>${s}</li>`).join('')}</ol>`, chrome = `intent://${location.host}${location.pathname}?install#Intent;scheme=https;package=com.android.chrome;end`;
-    openDialog('Install K-map Studio', `<div class="getapp"><img src="icons/icon-192.png" alt="" width="112" height="112"><p>K-maps, a 3D digital lab and Kiki, in one free app.</p><div data-get>${inside ? me === 'android' ? `<a class="btn main" href="${chrome}">Open in Chrome to install</a>` : '<p>Open this page in Safari first: tap the menu, then <b>Open in browser</b>.</p>' : me === 'ios' ? how : '<button class="btn main" type="button" data-now>Install app</button>'}</div></div>`);
-    dlg.classList.add('get'); dlg.addEventListener('close', () => dlg.classList.remove('get'), { once: true }); const box = $('[data-get]'), b = $('[data-now]'); addEventListener('appinstalled', () => { if (box.isConnected) box.innerHTML = '<p><b>Installed.</b> Open K-map Studio from your home screen.</p>'; });
+    openDialog('Install LogicLab', `<div class="getapp"><img src="icons/icon-192.png" alt="" width="112" height="112"><p>K-maps, a 3D digital lab and Kiki, in one free app.</p><div data-get>${inside ? me === 'android' ? `<a class="btn main" href="${chrome}">Open in Chrome to install</a>` : '<p>Open this page in Safari first: tap the menu, then <b>Open in browser</b>.</p>' : me === 'ios' ? how : '<button class="btn main" type="button" data-now>Install app</button>'}</div></div>`);
+    dlg.classList.add('get'); dlg.addEventListener('close', () => dlg.classList.remove('get'), { once: true }); const box = $('[data-get]'), b = $('[data-now]'); addEventListener('appinstalled', () => { if (box.isConnected) box.innerHTML = '<p><b>Installed.</b> Open LogicLab from your home screen.</p>'; });
     const first = $('.btn', box); if (first) first.focus();
     if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Getting ready…'; for (let i = 0; i < 40 && !offer && !App.install; i++) await new Promise(r => setTimeout(r, 100)); if (!box.isConnected) return; if (offer || App.install) { b.disabled = false; b.textContent = 'Install app'; const e = offer; if (e) { offer = null; try { e.prompt(); const r = await e.userChoice; if (r.outcome === 'accepted') { ib.hidden = true; b.disabled = true; b.textContent = 'Installing…'; } else offer = e; } catch (_) { offer = e; /* the tap is too old: the button is ready for the next one */ } } else App.install(); } else box.innerHTML = how; };
   });
@@ -782,7 +788,7 @@ const v3 = S.settings.view === '3d'; bar.innerHTML = (hasGL() && !sceneBad ? rou
   /* ================= What the guide may do =================
      Only these. Nothing here deletes work without asking. */
   App.do = {
-    page: () => { const h = location.hash.slice(1); return views[h] ? h : 'solve'; }, go, route, calm: () => S.settings.calm, dlg, toast,
+    page: () => { const h = location.hash.slice(1).split('-')[0]; return views[h] ? h : 'solve'; }, go, route, calm: () => S.settings.calm, dlg, toast,
     busy: () => { const h = location.hash.slice(1); return ['check', 'quiz'].includes(h) || (h === 'bench' && S.lab.now && S.lab.now.mode === 'test') || (h === 'lesson' && !!R && R.phase !== 'learn'); },
     method(v) { if (v !== S.method) { const b = $(`[data-method="${v}"]`); if (b) b.click(); } },
     theme(v) { S.settings.theme = v; save(); theme(); },

@@ -7,7 +7,7 @@
   /* at: points of the kit as "kit:a b", or a selector. pad is how far the circle goes round the points, in kit units. */
   add('bench', [
     ['kit', 'Trainer kit', 'digital ic trainer board, kit, lab equipment, machine, box', 'a white folded steel case on four black rubber feet, with a sloped back half and a flat front half, cross-head screws and air slots', 'in the Lab', 'it is a 3D copy of a real digital IC trainer. Join points with patch cords, switch it on and see the outputs', 'kit:l7 u0 vp', { sel: '.kitbox' }],
-    ['title', 'Title plate', 'name, heading, red frame', 'a red frame with DIGITAL IC TRAINER in black, K-map Studio and 74LS in red', 'along the top edge of the sloped half', 'it only names the kit', 'kit:l4 l10', { up: 2.2 }],
+    ['title', 'Title plate', 'name, heading, red frame', 'a red frame with DIGITAL IC TRAINER in black, LogicLab and 74LS in red', 'along the top edge of the sloped half', 'it only names the kit', 'kit:l4 l10', { up: 2.2 }],
     ['bcd', '2-digit 7-segment display', 'bcd display, red digits, number display, tens and units, two digit', 'two dark red digits in a black frame that glow bright red', 'at the left of the sloped half', 'it shows two BCD digits by itself. It has its own decoder inside: give it 4 bits and it shows 0 to 9', 'kit:h0 k3', { pad: .5 }],
     ['tens', 'TENS sockets, A to D', 'yellow socket, yellow holder, amber, bcd input', 'four yellow sockets in a column, marked A, B, C, D', 'at the left side of the 2-digit display', 'the four bits of the left digit. A is worth 1 and D is worth 8', 'kit:k0 k3', { pad: .5, hue: 'yellow' }],
     ['units', 'UNITS sockets, A to D', 'green socket, green holder, bcd input', 'four green sockets in a column, marked A, B, C, D', 'at the right side of the 2-digit display', 'the four bits of the right digit. A is worth 1 and D is worth 8', 'kit:h0 h3', { pad: .5, hue: 'green' }],
@@ -53,7 +53,8 @@
   ]);
   add('any', [
     ['method', 'K-map and QM switch', 'quine mccluskey, method, qm', 'a switch in the dark bar', 'at the top left', 'changes the whole website between the K-map and the Quine-McCluskey method', '.method'],
-    ['menu', 'Main menu', 'tabs, navigation, nav bar, solve learn lab practice', 'four links: Solve, Learn, Lab and Practice', 'at the top on a computer, and at the bottom on a phone', 'opens the four parts of the website', '.tabs'],
+    ['menu', 'Main menu', 'tabs, navigation, nav bar, solve learn lab practice', 'five links: Solve, Learn, Lab, Practice and Courses', 'at the top on a computer, and at the bottom on a phone', 'opens the five parts of the website', '.tabs'],
+    ['courses', 'Courses', 'modules, chapters, module test', 'a tab with an open book', 'in the main menu', 'opens 15 modules, each with lessons and a module test', '.tabs a[href="#courses"]'],
     ['install', 'Install button', 'download app, install app', 'a button with a down arrow', 'at the top right', 'puts the website on the device as an app. It then works without the internet', '#install'],
     ['gear', 'Settings', 'dark mode, light mode, theme, sliders icon, gear', 'a button with two sliders', 'at the top right corner', 'light or dark, map labels, motion and progress', '#gear'],
     ['kiki', 'Kiki', 'you, robot, letter k, assistant, genie, helper', 'a letter K made of white tiles and dark stone with gold edges, two eyes, arms and legs', 'at the right end of the bottom bar on a phone. On a computer I walk about', 'I explain, point, check your groups and build circuits. My chat has a microphone, and its sliders open my voice, my speed, the language and the AI key', '.kk-kiki']
